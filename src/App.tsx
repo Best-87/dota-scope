@@ -13,6 +13,7 @@ import { getHeroNameById } from './utils/constants';
 // Lazy-load heavier routes to make initial bundle tiny & startup instant
 const HeroesPage = lazy(() => import('./pages/HeroesPage'));
 const AnalysisPage = lazy(() => import('./pages/AnalysisPage'));
+const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 const MatchPage = lazy(() => import('./pages/MatchPage'));
 const LegendPage = lazy(() => import('./pages/LegendPage'));
 const GuidesPage = lazy(() => import('./pages/GuidesPage'));
@@ -94,6 +95,13 @@ export const App: React.FC = () => {
         <Route path="heroes/:accountId" element={
           <Suspense fallback={<Loading message="Cargando estadísticas de héroes..." size="lg" />}>
             <HeroesPage />
+          </Suspense>
+        } />
+
+        {/* Profile Page (includes Análisis Pro) */}
+        <Route path="profile/:accountId" element={
+          <Suspense fallback={<Loading message="Cargando perfil del jugador..." size="lg" />}>
+            <ProfilePage />
           </Suspense>
         } />
 
