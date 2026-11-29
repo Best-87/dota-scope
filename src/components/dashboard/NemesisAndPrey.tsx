@@ -40,6 +40,7 @@ function getCounterTip(roles: string[] = []): string {
 export const NemesisAndPrey: React.FC<NemesisAndPreyProps> = ({ accountId }) => {
   const { heroes, getHeroName } = useConstants();
   const [range, setRange] = useState<TimeRange>(15);
+  const [minGames, setMinGames] = useState<number>(3);
   const [stats, setStats] = useState<HeroStats[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [expandedHeroId, setExpandedHeroId] = useState<number | null>(null);
@@ -67,7 +68,6 @@ export const NemesisAndPrey: React.FC<NemesisAndPreyProps> = ({ accountId }) => 
   }, [accountId, range]);
 
   const { nemesis, prey } = useMemo(() => {
-    const minGames = range === 7 ? 1 : 2;
     const valid = stats.filter((h) => h.against_games >= minGames);
 
     const withRate = valid.map((h) => {
@@ -88,7 +88,7 @@ export const NemesisAndPrey: React.FC<NemesisAndPreyProps> = ({ accountId }) => 
       .slice(0, 5);
 
     return { nemesis: nemesisList, prey: preyList };
-  }, [stats, range]);
+  }, [stats, minGames]);
 
   return (
     <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-6 shadow-xl">
@@ -107,22 +107,39 @@ export const NemesisAndPrey: React.FC<NemesisAndPreyProps> = ({ accountId }) => 
           </div>
         </div>
 
-        <div className="flex items-center gap-1 bg-[#090b10] p-1 rounded-xl border border-white/[0.08] text-xs font-semibold">
-          <Calendar className="w-3.5 h-3.5 text-slate-400 ml-2 mr-1" />
-          {TIME_RANGES.map((r) => (
-            <button
-              key={String(r.value)}
-              type="button"
-              onClick={() => setRange(r.value)}
-              className={`px-3 py-1.5 rounded-lg transition-all ${
-                range === r.value
-                  ? 'bg-amber-500 text-slate-950 font-black shadow-sm'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              {r.label}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2.5 bg-[#090b10] px-3 py-1.5 rounded-xl border border-white/[0.08]">
+            <span className="text-[11px] font-mono text-slate-400 whitespace-nowrap">
+              Mín. partidas: <strong className="text-amber-400">{minGames}</strong>
+            </span>
+            <input
+              type="range"
+              min={1}
+              max={20}
+              value={minGames}
+              onChange={(e) => setMinGames(Number(e.target.value))}
+              className="w-24 accent-amber-500 cursor-pointer"
+              aria-label="Mínimo de partidas"
+            />
+          </div>
+
+          <div className="flex items-center gap-1 bg-[#090b10] p-1 rounded-xl border border-white/[0.08] text-xs font-semibold">
+            <Calendar className="w-3.5 h-3.5 text-slate-400 ml-2 mr-1" />
+            {TIME_RANGES.map((r) => (
+              <button
+                key={String(r.value)}
+                type="button"
+                onClick={() => setRange(r.value)}
+                className={`px-3 py-1.5 rounded-lg transition-all ${
+                  range === r.value
+                    ? 'bg-amber-500 text-slate-950 font-black shadow-sm'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
