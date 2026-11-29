@@ -1,10 +1,9 @@
 import React, { useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { AlertCircle, RefreshCw, Lock, ExternalLink } from 'lucide-react';
+import { AlertCircle, RefreshCw, Lock, ExternalLink, User, ArrowRight } from 'lucide-react';
 import { usePlayer } from '../hooks/usePlayer';
 import { useMatches } from '../hooks/useMatches';
 import { usePlayerContext } from '../context/PlayerContext';
-import OverviewCard from '../components/dashboard/OverviewCard';
 import HeroGrid from '../components/dashboard/HeroGrid';
 import RecentMatches from '../components/dashboard/RecentMatches';
 import PlayerBreakdownStats from '../components/dashboard/PlayerBreakdownStats';
@@ -138,13 +137,26 @@ export const DashboardPage: React.FC = () => {
         </div>
       )}
 
-      {/* Profile Overview Card — always shown if player loaded */}
-      <OverviewCard
-        player={player}
-        winLoss={winLoss}
-        totals={totals}
-        loading={statsLoading}
-      />
+      {/* Compact Dashboard Header (avoids duplicating ProfilePage's Win Rate / W-L summary) */}
+      <div className="flex items-center justify-between gap-3 flex-wrap bg-[#0d1018]/80 border border-white/[0.06] rounded-2xl px-5 py-3.5">
+        <div>
+          <h1 className="text-lg font-black text-white tracking-tight">
+            Resumen e Historial — {player?.profile?.personaname || `Jugador #${accountId}`}
+          </h1>
+          <p className="text-xs text-slate-400">
+            Desglose por modos, héroes históricos y registro completo de partidas
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => navigate(`/profile/${accountId}`)}
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-400 hover:text-amber-300 bg-amber-500/10 hover:bg-amber-500/15 border border-amber-500/20 px-3.5 py-2 rounded-xl transition"
+        >
+          <User className="w-3.5 h-3.5" />
+          <span>Ir al Perfil</span>
+          <ArrowRight className="w-3.5 h-3.5" />
+        </button>
+      </div>
 
       {/* Most Played Heroes Grid */}
       <HeroGrid heroes={heroes} accountId={accountId} limit={6} loading={statsLoading} />
