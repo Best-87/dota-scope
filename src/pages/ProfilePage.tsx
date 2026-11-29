@@ -272,46 +272,34 @@ export const ProfilePage: React.FC = () => {
         <AnalysisPage />
       ) : (
         <div className="space-y-6">
-          {/* Player Summary Card */}
-          <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-5 shadow-xl">
-            <div className="flex items-center justify-between gap-4 flex-wrap">
-              <div className="flex items-center gap-4">
-                {player?.profile?.avatarfull && (
-                  <img
-                    src={player.profile.avatarfull}
-                    alt={player.profile.personaname}
-                    className="w-14 h-14 rounded-2xl border border-amber-500/30 object-cover"
-                  />
-                )}
-                <div>
-                  <h1 className="text-xl font-black text-white tracking-tight">
-                    {player?.profile?.personaname || `Jugador #${accountId}`}
-                  </h1>
-                  <p className="text-xs font-mono text-amber-400 font-bold">
-                    {getRankName(player?.rank_tier ?? null)}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-6 text-center">
-                <div>
-                  <div className={`text-lg font-black font-mono ${Number(overallWr) >= 50 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                    {overallWr}%
-                  </div>
-                  <div className="text-[11px] text-slate-400">Win Rate</div>
-                </div>
-                <div>
-                  <div className="text-lg font-black font-mono text-white">{totalMatches}</div>
-                  <div className="text-[11px] text-slate-400">Partidas</div>
-                </div>
-                <div>
-                  <div className="text-lg font-black font-mono text-slate-200">
-                    {winLoss?.win || 0}-{winLoss?.lose || 0}
-                  </div>
-                  <div className="text-[11px] text-slate-400">W-L</div>
-                </div>
+          {/* Compact Player Header (links to global stats in Dashboard) */}
+          <div className="flex items-center justify-between gap-3 flex-wrap bg-[#0d1018]/80 border border-white/[0.06] rounded-2xl px-4 py-3">
+            <div className="flex items-center gap-3 min-w-0">
+              {player?.profile?.avatarfull && (
+                <img
+                  src={player.profile.avatarfull}
+                  alt={player.profile.personaname}
+                  className="w-10 h-10 rounded-xl border border-amber-500/30 object-cover flex-shrink-0"
+                />
+              )}
+              <div className="min-w-0">
+                <h1 className="text-base font-black text-white tracking-tight truncate">
+                  {player?.profile?.personaname || `Jugador #${accountId}`}
+                </h1>
+                <p className="text-[11px] font-mono text-amber-400 font-bold">
+                  {getRankName(player?.rank_tier ?? null)}
+                </p>
               </div>
             </div>
+
+            <button
+              type="button"
+              onClick={() => navigate(`/dashboard/${accountId}`)}
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-400 hover:text-sky-300 bg-sky-500/10 hover:bg-sky-500/15 border border-sky-500/20 px-3 py-1.5 rounded-xl transition"
+            >
+              <span>Estadísticas globales</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
           </div>
 
           {/* Last Match Highlight Card */}
