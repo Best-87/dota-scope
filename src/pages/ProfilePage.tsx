@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { User, TrendingUp, Calendar, Flame, ShieldAlert } from 'lucide-react';
+import { User, TrendingUp, Flame, ShieldAlert } from 'lucide-react';
 import { usePlayer } from '../hooks/usePlayer';
 import { usePlayerContext } from '../context/PlayerContext';
 import { useMatches } from '../hooks/useMatches';
@@ -41,17 +41,22 @@ export const ProfilePage: React.FC = () => {
     };
   }, [accountId]);
 
-  const last7Days = useMemo(() => {
+  const [chartDays, setChartDays] = useState<7 | 14 | 21 | 30>(7);
+
+  const chartData = useMemo(() => {
     const now = Math.floor(Date.now() / 1000);
-    const sevenDaysAgo = now - 7 * 86400;
-    const recent = matches.filter((m) => m.start_time >= sevenDaysAgo);
+    const cutoff = now - chartDays * 86400;
+    const recent = matches.filter((m) => m.start_time >= cutoff);
     let wins = 0;
     let losses = 0;
 
     const daysMap: { label: string; wins: number; losses: number }[] = [];
-    for (let i = 6; i >= 0; i--) {
+    for (let i = chartDays - 1; i >= 0; i--) {
       const d = new Date((now - i * 86400) * 1000);
-      const dayLabel = d.toLocaleDateString('es-ES', { weekday: 'narrow' }).toUpperCase();
+      const dayLabel =
+        chartDays === 7
+          ? d.toLocaleDateString('es-ES', { weekday: 'narrow' }).toUpperCase()
+          : `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
       daysMap.push({ label: dayLabel, wins: 0, losses: 0 });
     }
 
@@ -60,8 +65,8 @@ export const ProfilePage: React.FC = () => {
       if (won) wins++;
       else losses++;
 
-      const daysAgo = Math.min(6, Math.max(0, Math.floor((now - m.start_time) / 86400)));
-      const idx = 6 - daysAgo;
+      const daysAgo = Math.min(chartDays - 1, Math.max(0, Math.floor((now - m.start_time) / 86400)));
+      const idx = chartDays - 1 - daysAgo;
       if (daysMap[idx]) {
         if (won) daysMap[idx].wins++;
         else daysMap[idx].losses++;
@@ -72,7 +77,7 @@ export const ProfilePage: React.FC = () => {
     const wr = total > 0 ? Math.round((wins / total) * 100) : 0;
     const maxDay = Math.max(1, ...daysMap.map((d) => d.wins + d.losses));
     return { wins, losses, total, wr, daysMap, maxDay };
-  }, [matches]);
+  }, [matches, chartDays]);
 
   const heroPool = useMemo(() => {
     const valid = recentHeroes
@@ -186,46 +191,99 @@ export const ProfilePage: React.FC = () => {
             </div>
           </div>
 
-          {/* Last 7 Days Card */}
-          <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-6 shadow-xl">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2 text-sm font-bold text-white">
-                <Calendar className="w-4 h-4 text-amber-400" />
-                <span>Últimos 7 días</span>
+          {/* Activity Chart — Dota Plus style */}
+          <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-5 shadow-xl">
+            {/* Big W–L header */}
+            <div className="flex items-start justify-between gap-3 mb-5 flex-wrap">
+              <div>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-4xl font-black font-mono text-emerald-400 leading-none">{chartData.wins}</span>
+                  <span className="text-3xl font-black text-slate-500 leading-none">–</span>
+                  <span className="text-4xl font-black font-mono text-rose-400 leading-none">{chartData.losses}</span>
+                </div>
+                <div className="text-xs font-mono mt-1.5">
+                  <span className={chartData.wr >= 50 ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold'}>
+                    {chartData.wr}% win rate
+                  </span>
+                  <span className="ml-2 text-slate-500">· últimos {chartDays} días</span>
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="text-xl font-black font-mono text-emerald-400">{last7Days.wins}</span>
-                <span className="text-slate-500 font-bold">-</span>
-                <span className="text-xl font-black font-mono text-rose-400">{last7Days.losses}</span>
-                <span className="text-xs font-mono text-slate-300 ml-2">
-                  ({last7Days.wr}% WR)
-                </span>
+
+              {/* Range selector */}
+              <div className="flex items-center gap-0.5 bg-[#090b10] p-1 rounded-xl border border-white/[0.08]">
+                {([7, 14, 21, 30] as const).map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setChartDays(d)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+                      chartDays === d
+                        ? 'bg-amber-500 text-slate-950 font-black shadow-sm'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    {d}d
+                  </button>
+                ))}
               </div>
             </div>
 
-            <div className="grid grid-cols-7 gap-2 items-end h-24 pt-2">
-              {last7Days.daysMap.map((day, idx) => {
+            {/* Bars: red (losses) on top, green (wins) on bottom — Dota Plus style */}
+            <div className="flex items-end gap-[4px] overflow-x-auto" style={{ height: '90px' }}>
+              {chartData.daysMap.map((day, idx) => {
                 const total = day.wins + day.losses;
-                const hPct = total > 0 ? Math.max(18, Math.round((total / last7Days.maxDay) * 100)) : 8;
+                const hPct = total > 0 ? Math.max(20, Math.round((total / chartData.maxDay) * 100)) : 5;
                 const winPct = total > 0 ? Math.round((day.wins / total) * 100) : 0;
+                const lossPct = 100 - winPct;
+                const minW = chartDays <= 7 ? 36 : chartDays <= 14 ? 24 : chartDays <= 21 ? 18 : 14;
                 return (
-                  <div key={idx} className="flex flex-col items-center gap-1.5 h-full justify-end">
+                  <div
+                    key={idx}
+                    className="flex flex-col items-center gap-[4px] flex-1 h-full justify-end"
+                    style={{ minWidth: minW }}
+                  >
+                    {/* Stacked bar */}
                     <div
-                      className="w-full max-w-[36px] rounded-lg overflow-hidden bg-slate-800/60 flex flex-col-reverse"
+                      className="w-full rounded-[6px] overflow-hidden flex flex-col"
                       style={{ height: `${hPct}%` }}
-                      title={`${day.wins}V - ${day.losses}D`}
+                      title={`${day.label}: ${day.wins}V – ${day.losses}D`}
                     >
-                      {total > 0 && (
+                      {total > 0 ? (
                         <>
-                          <div className="bg-emerald-500/85 w-full" style={{ height: `${winPct}%` }} />
-                          <div className="bg-rose-500/85 w-full" style={{ height: `${100 - winPct}%` }} />
+                          {/* Red losses — top */}
+                          <div
+                            className="w-full bg-rose-500"
+                            style={{ height: `${lossPct}%` }}
+                          />
+                          {/* Green wins — bottom */}
+                          <div
+                            className="w-full bg-emerald-500 flex-1"
+                            style={{ height: `${winPct}%` }}
+                          />
                         </>
+                      ) : (
+                        <div className="w-full h-full bg-slate-800/40" />
                       )}
                     </div>
-                    <span className="text-[10px] font-mono text-slate-400">{day.label}</span>
+                    {/* Day label */}
+                    <span className={`font-mono text-slate-500 leading-none select-none ${chartDays <= 7 ? 'text-[10px]' : chartDays <= 14 ? 'text-[9px]' : 'text-[8px]'}`}>
+                      {day.label}
+                    </span>
                   </div>
                 );
               })}
+            </div>
+
+            {/* Legend */}
+            <div className="flex items-center gap-4 mt-3 text-[11px] font-mono text-slate-500">
+              <span className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500 inline-block" />
+                Victoria
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-sm bg-rose-500 inline-block" />
+                Derrota
+              </span>
             </div>
           </div>
 

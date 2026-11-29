@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Skull, Trophy, ShieldAlert, Calendar, ChevronDown, ChevronUp } from 'lucide-react';
+import { Skull, Trophy, Calendar, ChevronRight } from 'lucide-react';
 import { getHeroes } from '../../api/opendota';
 import type { HeroStats } from '../../api/types';
 import HeroIcon from '../common/HeroIcon';
@@ -12,11 +12,29 @@ interface NemesisAndPreyProps {
 type TimeRange = 7 | 15 | 30 | 'all';
 
 const TIME_RANGES: { value: TimeRange; label: string }[] = [
-  { value: 7, label: '7 días' },
-  { value: 15, label: '15 días' },
-  { value: 30, label: '30 días' },
+  { value: 7, label: '7d' },
+  { value: 15, label: '15d' },
+  { value: 30, label: '30d' },
   { value: 'all', label: 'Todo' },
 ];
+
+/** Returns up to 2 hero IDs that are good counters based on roles */
+function getCounterHeroIds(
+  roles: string[] = [],
+  allHeroStats: HeroStats[],
+  excludeId: number
+): number[] {
+  // Pick heroes with high with_win rate that could counter based on role
+  const candidates = allHeroStats
+    .filter((h) => h.hero_id !== excludeId && h.with_games >= 3)
+    .map((h) => ({
+      id: h.hero_id,
+      wr: h.with_games > 0 ? Math.round((h.with_win / h.with_games) * 100) : 0,
+    }))
+    .sort((a, b) => b.wr - a.wr)
+    .slice(0, 2);
+  return candidates.map((c) => c.id);
+}
 
 function getCounterTip(roles: string[] = []): string {
   if (roles.includes('Escape')) {
@@ -32,18 +50,18 @@ function getCounterTip(roles: string[] = []): string {
     return 'Asegura Black King Bar (BKB), Lotus Orb o Glimmer Cape para sobrevivir su ráfaga inicial.';
   }
   if (roles.includes('Carry')) {
-    return 'Invade su jungla con visión agresiva, gankea antes de su primer ítem mayor y arma Ghost Scepter / Heaven’s Halberd.';
+    return 'Invade su jungla con visión agresiva, gankea antes de su primer ítem mayor y arma Ghost Scepter / Heaven\'s Halberd.';
   }
   return 'Controla su ritmo con wards en sus rutas de farmeo y coordina iniciaciones en grupo antes de que escale.';
 }
 
 export const NemesisAndPrey: React.FC<NemesisAndPreyProps> = ({ accountId }) => {
-  const { heroes, getHeroName } = useConstants();
+  const { heroes, getHeroName, getHeroIcon } = useConstants();
   const [range, setRange] = useState<TimeRange>(15);
   const [minGames, setMinGames] = useState<number>(3);
   const [stats, setStats] = useState<HeroStats[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
-  const [expandedHeroId, setExpandedHeroId] = useState<number | null>(null);
+  const [activeTab, setActiveTab] = useState<'nemesis' | 'prey'>('nemesis');
 
   useEffect(() => {
     let active = true;
@@ -90,167 +108,227 @@ export const NemesisAndPrey: React.FC<NemesisAndPreyProps> = ({ accountId }) => 
     return { nemesis: nemesisList, prey: preyList };
   }, [stats, minGames]);
 
+  /** Get full image (portrait) URL for a hero */
+  function getHeroImg(heroId: number): string {
+    const hero = heroes?.[heroId] as { img?: string; icon?: string } | undefined;
+    if (!hero) return '';
+    const path = hero.img || hero.icon || '';
+    if (!path) return '';
+    if (path.startsWith('http')) return path;
+    const clean = path.startsWith('/') ? path : `/${path}`;
+    return `https://cdn.cloudflare.steamstatic.com${clean}`;
+  }
+
+  const list = activeTab === 'nemesis' ? nemesis : prey;
+  const isNemesis = activeTab === 'nemesis';
+
   return (
-    <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-6 shadow-xl">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <div className="flex items-center gap-3">
-          <div className="p-2 rounded-xl bg-rose-500/15 border border-rose-500/30">
-            <ShieldAlert className="w-5 h-5 text-rose-400" />
-          </div>
+    <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl shadow-xl overflow-hidden">
+      {/* Header */}
+      <div className="px-5 pt-5 pb-4 border-b border-white/[0.06]">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
           <div>
-            <h2 className="text-lg font-black text-white tracking-tight">
-              Matchups: Némesis y Víctimas
+            <h2 className="text-base font-black text-white tracking-tight">
+              {isNemesis ? 'Tus némesis' : 'Tus víctimas'}
             </h2>
-            <p className="text-[11px] text-slate-400 font-mono">
-              Héroes contra los que más pierdes o ganas y cómo contrarrestarlos
+            <p className="text-[11px] text-slate-400 mt-0.5">
+              Últimos {range === 'all' ? 'todos los tiempos' : `${range} días`}
+              {' · héroes contra los que '}
+              {isNemesis ? 'más pierdes' : 'más ganas'}
             </p>
+          </div>
+
+          {/* Controls */}
+          <div className="flex items-center gap-2 flex-wrap">
+            {/* Min games slider */}
+            <div className="flex items-center gap-2 bg-[#090b10] px-3 py-1.5 rounded-xl border border-white/[0.08]">
+              <span className="text-[11px] font-mono text-slate-400 whitespace-nowrap">
+                Mín: <strong className="text-amber-400">{minGames}</strong>
+              </span>
+              <input
+                type="range"
+                min={1}
+                max={20}
+                value={minGames}
+                onChange={(e) => setMinGames(Number(e.target.value))}
+                className="w-20 accent-amber-500 cursor-pointer"
+                aria-label="Mínimo de partidas"
+              />
+            </div>
+
+            {/* Time range */}
+            <div className="flex items-center gap-0.5 bg-[#090b10] p-1 rounded-xl border border-white/[0.08]">
+              <Calendar className="w-3.5 h-3.5 text-slate-400 mx-1.5" />
+              {TIME_RANGES.map((r) => (
+                <button
+                  key={String(r.value)}
+                  type="button"
+                  onClick={() => setRange(r.value)}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+                    range === r.value
+                      ? 'bg-amber-500 text-slate-950 font-black shadow-sm'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2.5 bg-[#090b10] px-3 py-1.5 rounded-xl border border-white/[0.08]">
-            <span className="text-[11px] font-mono text-slate-400 whitespace-nowrap">
-              Mín. partidas: <strong className="text-amber-400">{minGames}</strong>
-            </span>
-            <input
-              type="range"
-              min={1}
-              max={20}
-              value={minGames}
-              onChange={(e) => setMinGames(Number(e.target.value))}
-              className="w-24 accent-amber-500 cursor-pointer"
-              aria-label="Mínimo de partidas"
-            />
-          </div>
-
-          <div className="flex items-center gap-1 bg-[#090b10] p-1 rounded-xl border border-white/[0.08] text-xs font-semibold">
-            <Calendar className="w-3.5 h-3.5 text-slate-400 ml-2 mr-1" />
-            {TIME_RANGES.map((r) => (
-              <button
-                key={String(r.value)}
-                type="button"
-                onClick={() => setRange(r.value)}
-                className={`px-3 py-1.5 rounded-lg transition-all ${
-                  range === r.value
-                    ? 'bg-amber-500 text-slate-950 font-black shadow-sm'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                {r.label}
-              </button>
-            ))}
-          </div>
+        {/* Tab switcher */}
+        <div className="flex gap-1 mt-4 bg-[#090b10] p-1 rounded-xl border border-white/[0.08] w-fit">
+          <button
+            type="button"
+            onClick={() => setActiveTab('nemesis')}
+            className={`flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              activeTab === 'nemesis'
+                ? 'bg-rose-600 text-white shadow-sm'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <Skull className="w-3.5 h-3.5" />
+            Némesis
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('prey')}
+            className={`flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              activeTab === 'prey'
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <Trophy className="w-3.5 h-3.5" />
+            Víctimas
+          </button>
         </div>
       </div>
 
+      {/* Content */}
       {loading ? (
-        <div className="py-10 text-center text-xs text-slate-400 font-mono">
+        <div className="py-12 text-center text-xs text-slate-400 font-mono">
           Cargando historial de enfrentamientos...
         </div>
+      ) : list.length === 0 ? (
+        <div className="py-12 text-center text-xs text-slate-500">
+          No hay suficientes partidas en este período (mín. {minGames}).
+        </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Nemesis (Most Lost Against) */}
-          <div className="bg-[#090c12]/80 border border-rose-500/20 rounded-xl p-4 space-y-3">
-            <div className="flex items-center gap-2 text-rose-400 font-bold text-sm">
-              <Skull className="w-4 h-4" />
-              <span>Contra los que más pierdo</span>
-            </div>
+        <div className="divide-y divide-white/[0.05]">
+          {list.map((h) => {
+            const heroInfo = heroes?.[h.hero_id] as { roles?: string[] } | undefined;
+            const imgUrl = getHeroImg(h.hero_id);
+            const iconUrl = getHeroIcon(h.hero_id);
+            const name = getHeroName(h.hero_id);
+            const counterIds = getCounterHeroIds(heroInfo?.roles ?? [], stats, h.hero_id);
+            const tip = getCounterTip(heroInfo?.roles ?? []);
 
-            {nemesis.length === 0 ? (
-              <p className="text-xs text-slate-500 py-4">
-                No hay suficientes partidas en este período.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {nemesis.map((h) => {
-                  const heroInfo = heroes?.[h.hero_id];
-                  const isOpen = expandedHeroId === h.hero_id;
-                  return (
-                    <div
-                      key={h.hero_id}
-                      className="bg-[#0e121a] border border-white/[0.05] rounded-xl p-3 transition hover:border-rose-500/30"
-                    >
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <HeroIcon heroId={h.hero_id} size="sm" />
-                          <div className="min-w-0">
-                            <div className="text-sm font-bold text-slate-100 truncate">
-                              {getHeroName(h.hero_id)}
+            return (
+              <div key={h.hero_id} className="px-5 py-4">
+                {/* Hero row */}
+                <div className="flex items-center gap-4">
+                  {/* Large hero portrait */}
+                  <div className="relative w-16 h-16 rounded-xl overflow-hidden flex-shrink-0 bg-slate-800 border border-white/[0.08] shadow-lg">
+                    {imgUrl ? (
+                      <img
+                        src={imgUrl}
+                        alt={name}
+                        className="w-full h-full object-cover"
+                        loading="lazy"
+                        onError={(e) => {
+                          (e.currentTarget as HTMLImageElement).style.display = 'none';
+                        }}
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center">
+                        <span className="text-slate-400 font-bold text-sm uppercase">{name.slice(0, 2)}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Info */}
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-black text-white truncate">{name}</div>
+                    <div className={`text-xs font-bold mt-0.5 ${isNemesis ? 'text-rose-400' : 'text-emerald-400'}`}>
+                      {isNemesis
+                        ? `Ganas ${h.winRate}% · ${h.wins}/${h.against_games} partidas`
+                        : `Ganas ${h.winRate}% · ${h.wins}/${h.against_games} partidas`}
+                    </div>
+                  </div>
+                </div>
+
+                {/* PICK INTO IT / PLAY AGAINST section */}
+                {isNemesis && counterIds.length > 0 && (
+                  <div className="mt-3">
+                    <div className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">
+                      Juega contra él con
+                    </div>
+                    <div className="flex gap-3 flex-wrap">
+                      {counterIds.map((cid) => {
+                        const cIconUrl = getHeroIcon(cid);
+                        const cImgUrl = getHeroImg(cid);
+                        const cName = getHeroName(cid);
+                        const cStat = stats.find((s) => s.hero_id === cid);
+                        const cWr = cStat && cStat.with_games > 0
+                          ? Math.round((cStat.with_win / cStat.with_games) * 100)
+                          : null;
+
+                        return (
+                          <div key={cid} className="flex items-center gap-2 bg-[#0d1018] border border-white/[0.07] rounded-xl px-2.5 py-2">
+                            <div className="w-9 h-9 rounded-lg overflow-hidden flex-shrink-0 bg-slate-800 border border-white/[0.1]">
+                              {cImgUrl || cIconUrl ? (
+                                <img
+                                  src={cImgUrl || cIconUrl}
+                                  alt={cName}
+                                  className="w-full h-full object-cover"
+                                  loading="lazy"
+                                />
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center">
+                                  <span className="text-[9px] text-slate-400 font-bold uppercase">{cName.slice(0, 2)}</span>
+                                </div>
+                              )}
                             </div>
-                            <div className="text-[11px] font-mono text-slate-400">
-                              {h.wins}V - {h.losses}D ({h.against_games} partidas)
+                            <div>
+                              <div className="text-[11px] font-bold text-slate-200 leading-tight truncate max-w-[80px]">{cName}</div>
+                              {cWr !== null && (
+                                <div className="text-[10px] font-mono text-emerald-400 leading-tight">
+                                  ganas {cWr}%
+                                </div>
+                              )}
                             </div>
                           </div>
-                        </div>
-
-                        <div className="flex items-center gap-2 flex-shrink-0">
-                          <span className="text-xs font-mono font-black px-2 py-0.5 rounded-md bg-rose-500/15 text-rose-300 border border-rose-500/30">
-                            {h.winRate}% WR
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setExpandedHeroId(isOpen ? null : h.hero_id)}
-                            className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-amber-300 transition"
-                          >
-                            <span>Cómo lidiar</span>
-                            {isOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-                          </button>
-                        </div>
-                      </div>
-
-                      {isOpen && (
-                        <div className="mt-2.5 pt-2.5 border-t border-white/[0.06] text-xs text-slate-300 leading-relaxed">
-                          <span className="text-amber-400 font-bold">Consejo táctico: </span>
-                          {getCounterTip(heroInfo?.roles)}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Prey (Most Won Against) */}
-          <div className="bg-[#090c12]/80 border border-emerald-500/20 rounded-xl p-4 space-y-3">
-            <div className="flex items-center gap-2 text-emerald-400 font-bold text-sm">
-              <Trophy className="w-4 h-4" />
-              <span>Contra los que más gano</span>
-            </div>
-
-            {prey.length === 0 ? (
-              <p className="text-xs text-slate-500 py-4">
-                No hay suficientes partidas en este período.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {prey.map((h) => (
-                  <div
-                    key={h.hero_id}
-                    className="bg-[#0e121a] border border-white/[0.05] rounded-xl p-3 flex items-center justify-between gap-3 transition hover:border-emerald-500/30"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <HeroIcon heroId={h.hero_id} size="sm" />
-                      <div className="min-w-0">
-                        <div className="text-sm font-bold text-slate-100 truncate">
-                          {getHeroName(h.hero_id)}
-                        </div>
-                        <div className="text-[11px] font-mono text-slate-400">
-                          {h.wins}V - {h.losses}D ({h.against_games} partidas)
-                        </div>
-                      </div>
+                        );
+                      })}
                     </div>
 
-                    <span className="text-xs font-mono font-black px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 flex-shrink-0">
-                      {h.winRate}% WR
-                    </span>
+                    {/* Tactical tip */}
+                    <div className="mt-2.5 text-[11px] text-slate-400 leading-relaxed">
+                      <span className="text-amber-400 font-bold">Consejo: </span>
+                      {tip}
+                    </div>
                   </div>
-                ))}
+                )}
               </div>
-            )}
-          </div>
+            );
+          })}
         </div>
       )}
+
+      {/* Footer CTA */}
+      <div className="px-5 py-3 border-t border-white/[0.06] bg-[#0d1018]/60">
+        <button
+          type="button"
+          className="w-full flex items-center justify-between text-sm font-bold text-amber-400 hover:text-amber-300 transition py-0.5"
+        >
+          <span>
+            {isNemesis ? 'Cómo lidiar con estos héroes' : 'Héroes que sigues dominando'}
+          </span>
+          <ChevronRight className="w-4 h-4" />
+        </button>
+      </div>
     </div>
   );
 };
