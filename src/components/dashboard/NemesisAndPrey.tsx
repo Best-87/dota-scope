@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Skull, Trophy, Calendar, ChevronRight } from 'lucide-react';
 import { getHeroes } from '../../api/opendota';
 import type { HeroStats } from '../../api/types';
@@ -56,6 +57,7 @@ function getCounterTip(roles: string[] = []): string {
 }
 
 export const NemesisAndPrey: React.FC<NemesisAndPreyProps> = ({ accountId }) => {
+  const navigate = useNavigate();
   const { heroes, getHeroName, getHeroIcon } = useConstants();
   const [range, setRange] = useState<TimeRange>(15);
   const [minGames, setMinGames] = useState<number>(3);
@@ -321,6 +323,7 @@ export const NemesisAndPrey: React.FC<NemesisAndPreyProps> = ({ accountId }) => 
       <div className="px-5 py-3 border-t border-white/[0.06] bg-[#0d1018]/60">
         <button
           type="button"
+          onClick={() => navigate('/guides')}
           className="w-full flex items-center justify-between text-sm font-bold text-amber-400 hover:text-amber-300 transition py-0.5"
         >
           <span>

@@ -1,17 +1,34 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { User, TrendingUp, Flame, ShieldAlert } from 'lucide-react';
+import {
+  User,
+  TrendingUp,
+  Flame,
+  ShieldAlert,
+  ArrowRight,
+  CheckCircle2,
+  Circle,
+  Swords,
+  Clock,
+  Sparkles,
+} from 'lucide-react';
 import { usePlayer } from '../hooks/usePlayer';
 import { usePlayerContext } from '../context/PlayerContext';
 import { useMatches } from '../hooks/useMatches';
 import { getHeroes } from '../api/opendota';
 import type { HeroStats } from '../api/types';
-import { didWin, getRankName } from '../utils/formatting';
+import { didWin, getRankName, formatDuration } from '../utils/formatting';
 import HeroIcon from '../components/common/HeroIcon';
 import Loading from '../components/common/Loading';
 import NemesisAndPrey from '../components/dashboard/NemesisAndPrey';
 import AnalysisPage from './AnalysisPage';
 import { useConstants } from '../hooks/useConstants';
+
+const CHECKLIST_ITEMS = [
+  { id: 'picks', label: 'Revisar tus picks recomendados de hoy' },
+  { id: 'draft', label: 'Preparar foco de draft para la siguiente partida', route: '/draft' },
+  { id: 'lastMatch', label: 'Revisar el resultado de tu última partida' },
+] as const;
 
 export const ProfilePage: React.FC = () => {
   const { accountId: routeAccountId } = useParams<{ accountId: string }>();
@@ -23,8 +40,29 @@ export const ProfilePage: React.FC = () => {
   const { winLoss, loading: playerLoading } = usePlayer(accountId);
   const matchFilters = useMemo(() => ({ limit: 50 }), []);
   const { matches } = useMatches(accountId, matchFilters);
-  const { getHeroName } = useConstants();
+  const { heroes, getHeroName } = useConstants();
   const [recentHeroes, setRecentHeroes] = useState<HeroStats[]>([]);
+
+  const [checklist, setChecklist] = useState<Record<string, boolean>>(() => {
+    try {
+      const saved = localStorage.getItem('dotascope_queue_checklist');
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const toggleChecklist = (id: string) => {
+    setChecklist((prev) => {
+      const next = { ...prev, [id]: !prev[id] };
+      try {
+        localStorage.setItem('dotascope_queue_checklist', JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (!accountId) return;
@@ -79,6 +117,78 @@ export const ProfilePage: React.FC = () => {
     return { wins, losses, total, wr, daysMap, maxDay };
   }, [matches, chartDays]);
 
+  // Daily streak: consecutive days with at least 1 match ending today/yesterday
+  const dailyStreak = useMemo(() => {
+    if (matches.length === 0) return 0;
+    const daySet = new Set(
+      matches.map((m) => {
+        const d = new Date(m.start_time * 1000);
+        return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+      })
+    );
+    let streak = 0;
+    const now = new Date();
+    for (let i = 0; i < 60; i++) {
+      const d = new Date(now.getTime() - i * 86400000);
+      const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+      if (daySet.has(key)) {
+        streak++;
+      } else if (i > 0) {
+        break;
+      }
+    }
+    return streak;
+  }, [matches]);
+
+  // Today's picks from recentHeroes
+  const todaysPicks = useMemo(() => {
+    const valid = recentHeroes.filter((h) => h.games >= 3);
+    if (valid.length === 0) return [];
+
+    const byWr = [...valid].sort((a, b) => b.win / b.games - a.win / a.games || b.games - a.games);
+    const byGames = [...valid].sort((a, b) => b.games - a.games);
+
+    const picks: { hero: HeroStats; tag: string; tagColor: string; desc: string }[] = [];
+    const used = new Set<number>();
+
+    if (byWr[0]) {
+      const h = byWr[0];
+      const wr = Math.round((h.win / h.games) * 100);
+      picks.push({
+        hero: h,
+        tag: 'Safe Pick',
+        tagColor: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+        desc: `${wr}% win rate en ${h.games} partidas recientes.`,
+      });
+      used.add(h.hero_id);
+    }
+
+    const comfort = byGames.find((h) => !used.has(h.hero_id)) || byGames[0];
+    if (comfort && !used.has(comfort.hero_id)) {
+      const wr = Math.round((comfort.win / comfort.games) * 100);
+      picks.push({
+        hero: comfort,
+        tag: 'Comfort Pick',
+        tagColor: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+        desc: `${comfort.games} partidas jugadas (${wr}% WR). Tu héroe más constante.`,
+      });
+      used.add(comfort.hero_id);
+    }
+
+    const third = byWr.find((h) => !used.has(h.hero_id));
+    if (third) {
+      const wr = Math.round((third.win / third.games) * 100);
+      picks.push({
+        hero: third,
+        tag: 'En Racha',
+        tagColor: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+        desc: `${wr}% win rate en tus últimas ${third.games} partidas.`,
+      });
+    }
+
+    return picks;
+  }, [recentHeroes]);
+
   const heroPool = useMemo(() => {
     const valid = recentHeroes
       .filter((h) => h.games >= 3)
@@ -93,6 +203,16 @@ export const ProfilePage: React.FC = () => {
       avoid: valid.filter((h) => h.wr < 45).sort((a, b) => a.wr - b.wr).slice(0, 6),
     };
   }, [recentHeroes]);
+
+  function getHeroImg(heroId: number): string {
+    const hero = heroes?.[heroId] as { img?: string; icon?: string } | undefined;
+    if (!hero) return '';
+    const path = hero.img || hero.icon || '';
+    if (!path) return '';
+    if (path.startsWith('http')) return path;
+    const clean = path.startsWith('/') ? path : `/${path}`;
+    return `https://cdn.cloudflare.steamstatic.com${clean}`;
+  }
 
   if (!accountId || isNaN(accountId)) {
     return (
@@ -114,6 +234,9 @@ export const ProfilePage: React.FC = () => {
 
   const totalMatches = (winLoss?.win || 0) + (winLoss?.lose || 0);
   const overallWr = totalMatches > 0 ? (((winLoss?.win || 0) / totalMatches) * 100).toFixed(1) : '0.0';
+  const lastMatch = matches[0];
+  const lastMatchWon = lastMatch ? didWin(lastMatch.player_slot, lastMatch.radiant_win) : false;
+  const completedCount = CHECKLIST_ITEMS.filter((item) => checklist[item.id]).length;
 
   return (
     <div className="space-y-6">
@@ -191,9 +314,145 @@ export const ProfilePage: React.FC = () => {
             </div>
           </div>
 
+          {/* Last Match Highlight Card */}
+          {lastMatch && (
+            <div className="bg-gradient-to-br from-[#131826] via-[#0e121b] to-[#0a0d14] border border-white/[0.08] rounded-2xl p-5 shadow-xl">
+              <div className="flex items-start justify-between gap-4">
+                <div className="space-y-2 flex-1 min-w-0">
+                  <div className="flex items-center gap-2 text-[11px] font-mono text-slate-400 uppercase tracking-wider">
+                    <span>Última partida</span>
+                    <span>·</span>
+                    <span
+                      className={`px-2 py-0.5 rounded font-black text-[10px] ${
+                        lastMatchWon
+                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                          : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+                      }`}
+                    >
+                      {lastMatchWon ? 'VICTORIA' : 'DERROTA'}
+                    </span>
+                    <span className="text-slate-300 font-bold truncate">
+                      {getHeroName(lastMatch.hero_id)}
+                    </span>
+                  </div>
+
+                  <h2 className="text-xl font-black text-white tracking-tight">
+                    {lastMatchWon
+                      ? lastMatch.kills >= 10
+                        ? 'Dominio total en la partida'
+                        : 'Victoria sólida'
+                      : lastMatch.deaths >= 8
+                        ? 'Demasiadas muertes clave'
+                        : 'Derrota ajustada'}
+                  </h2>
+
+                  <div className="grid grid-cols-4 gap-3 pt-1 max-w-sm">
+                    <div>
+                      <div className="text-[10px] text-slate-500 uppercase font-bold">Kills</div>
+                      <div className="text-base font-black font-mono text-white">{lastMatch.kills}</div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-slate-500 uppercase font-bold">Deaths</div>
+                      <div className="text-base font-black font-mono text-rose-400">{lastMatch.deaths}</div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-slate-500 uppercase font-bold">Assists</div>
+                      <div className="text-base font-black font-mono text-white">{lastMatch.assists}</div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-slate-500 uppercase font-bold">Duración</div>
+                      <div className="text-base font-black font-mono text-slate-200">
+                        {formatDuration(lastMatch.duration)}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {getHeroImg(lastMatch.hero_id) && (
+                  <img
+                    src={getHeroImg(lastMatch.hero_id)}
+                    alt={getHeroName(lastMatch.hero_id)}
+                    className="w-20 h-20 rounded-xl object-cover border border-white/[0.1] shadow-lg hidden sm:block"
+                  />
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => navigate(`/match/${lastMatch.match_id}`)}
+                className="mt-4 w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-sm transition shadow-md"
+              >
+                <span>{lastMatchWon ? 'Ver análisis de la victoria' : 'Ver por qué perdiste'}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
+          {/* Daily Streak Banner */}
+          <div className="bg-gradient-to-r from-amber-500/10 via-[#111520] to-[#0c0f16] border border-amber-500/25 rounded-2xl px-5 py-3.5 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <span className="text-lg font-black font-mono text-amber-400">{dailyStreak}</span>
+              <span className="text-sm font-bold text-slate-200">
+                Racha diaria: {dailyStreak} {dailyStreak === 1 ? 'día' : 'días'}
+              </span>
+            </div>
+            <Flame className="w-5 h-5 text-amber-400" />
+          </div>
+
+          {/* Today's Picks */}
+          {todaysPicks.length > 0 && (
+            <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-5 shadow-xl space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-sky-400" />
+                  <h2 className="text-base font-black text-white tracking-tight">Picks recomendados para hoy</h2>
+                </div>
+              </div>
+
+              <div className="divide-y divide-white/[0.05]">
+                {todaysPicks.map(({ hero, tag, tagColor, desc }) => {
+                  const wr = Math.round((hero.win / hero.games) * 100);
+                  return (
+                    <div
+                      key={hero.hero_id}
+                      onClick={() => navigate('/draft')}
+                      className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3 cursor-pointer hover:bg-white/[0.02] rounded-xl px-2 -mx-2 transition"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <HeroIcon heroId={hero.hero_id} size="md" />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-sm font-black text-white">{getHeroName(hero.hero_id)}</span>
+                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${tagColor}`}>
+                              {tag}
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-400 mt-0.5 truncate">{desc}</p>
+                        </div>
+                      </div>
+                      <div className="text-right flex-shrink-0">
+                        <div className="text-sm font-black font-mono text-emerald-400">{wr}%</div>
+                        <div className="text-[10px] text-slate-500 font-mono">{hero.games}g</div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => navigate('/draft')}
+                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-sm transition"
+              >
+                <Swords className="w-4 h-4" />
+                <span>Iniciar Draft ahora</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
           {/* Activity Chart — Dota Plus style */}
           <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-5 shadow-xl">
-            {/* Big W–L header */}
             <div className="flex items-start justify-between gap-3 mb-5 flex-wrap">
               <div>
                 <div className="flex items-baseline gap-2">
@@ -209,7 +468,6 @@ export const ProfilePage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Range selector */}
               <div className="flex items-center gap-0.5 bg-[#090b10] p-1 rounded-xl border border-white/[0.08]">
                 {([7, 14, 21, 30] as const).map((d) => (
                   <button
@@ -228,7 +486,6 @@ export const ProfilePage: React.FC = () => {
               </div>
             </div>
 
-            {/* Bars: red (losses) on top, green (wins) on bottom — Dota Plus style */}
             <div className="flex items-end gap-[4px] overflow-x-auto" style={{ height: '90px' }}>
               {chartData.daysMap.map((day, idx) => {
                 const total = day.wins + day.losses;
@@ -242,7 +499,6 @@ export const ProfilePage: React.FC = () => {
                     className="flex flex-col items-center gap-[4px] flex-1 h-full justify-end"
                     style={{ minWidth: minW }}
                   >
-                    {/* Stacked bar */}
                     <div
                       className="w-full rounded-[6px] overflow-hidden flex flex-col"
                       style={{ height: `${hPct}%` }}
@@ -250,22 +506,13 @@ export const ProfilePage: React.FC = () => {
                     >
                       {total > 0 ? (
                         <>
-                          {/* Red losses — top */}
-                          <div
-                            className="w-full bg-rose-500"
-                            style={{ height: `${lossPct}%` }}
-                          />
-                          {/* Green wins — bottom */}
-                          <div
-                            className="w-full bg-emerald-500 flex-1"
-                            style={{ height: `${winPct}%` }}
-                          />
+                          <div className="w-full bg-rose-500" style={{ height: `${lossPct}%` }} />
+                          <div className="w-full bg-emerald-500 flex-1" style={{ height: `${winPct}%` }} />
                         </>
                       ) : (
                         <div className="w-full h-full bg-slate-800/40" />
                       )}
                     </div>
-                    {/* Day label */}
                     <span className={`font-mono text-slate-500 leading-none select-none ${chartDays <= 7 ? 'text-[10px]' : chartDays <= 14 ? 'text-[9px]' : 'text-[8px]'}`}>
                       {day.label}
                     </span>
@@ -274,7 +521,6 @@ export const ProfilePage: React.FC = () => {
               })}
             </div>
 
-            {/* Legend */}
             <div className="flex items-center gap-4 mt-3 text-[11px] font-mono text-slate-500">
               <span className="flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500 inline-block" />
@@ -290,6 +536,55 @@ export const ProfilePage: React.FC = () => {
           {/* Matchups: Nemesis & Prey */}
           <NemesisAndPrey accountId={accountId} />
 
+          {/* Before You Queue Checklist */}
+          <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-5 shadow-xl space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-black text-white tracking-tight">Antes de buscar partida</h2>
+              <span className="text-xs font-mono text-slate-400">{completedCount}/{CHECKLIST_ITEMS.length}</span>
+            </div>
+            <div className="space-y-2">
+              {CHECKLIST_ITEMS.map((item) => {
+                const checked = Boolean(checklist[item.id]);
+                const targetRoute =
+                  item.id === 'lastMatch' && lastMatch
+                    ? `/match/${lastMatch.match_id}`
+                    : 'route' in item
+                      ? item.route
+                      : undefined;
+                return (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between gap-3 bg-[#090c12]/80 border border-white/[0.06] rounded-xl px-3.5 py-2.5"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleChecklist(item.id)}
+                      className="flex items-center gap-3 text-left flex-1 min-w-0"
+                    >
+                      {checked ? (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+                      ) : (
+                        <Circle className="w-4 h-4 text-slate-500 flex-shrink-0" />
+                      )}
+                      <span className={`text-xs font-semibold truncate ${checked ? 'line-through text-slate-500' : 'text-slate-200'}`}>
+                        {item.label}
+                      </span>
+                    </button>
+                    {targetRoute && (
+                      <button
+                        type="button"
+                        onClick={() => navigate(targetRoute)}
+                        className="text-[11px] font-bold text-sky-400 hover:text-sky-300 flex-shrink-0"
+                      >
+                        Ir →
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Personal Hero Pool (30 days) */}
           <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-6 shadow-xl space-y-5">
             <div className="flex items-center gap-2">
@@ -300,7 +595,6 @@ export const ProfilePage: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {/* Keep Playing */}
               <div className="bg-[#090c12]/80 border border-emerald-500/20 rounded-xl p-4 space-y-3">
                 <div className="text-xs font-black text-emerald-400 uppercase tracking-wider">
                   Seguir Jugando (≥55% WR)
@@ -319,7 +613,6 @@ export const ProfilePage: React.FC = () => {
                 )}
               </div>
 
-              {/* Practice More */}
               <div className="bg-[#090c12]/80 border border-amber-500/20 rounded-xl p-4 space-y-3">
                 <div className="text-xs font-black text-amber-400 uppercase tracking-wider">
                   Practicar Más (45–54% WR)
@@ -338,7 +631,6 @@ export const ProfilePage: React.FC = () => {
                 )}
               </div>
 
-              {/* Avoid For Now */}
               <div className="bg-[#090c12]/80 border border-rose-500/20 rounded-xl p-4 space-y-3">
                 <div className="flex items-center gap-2 text-xs font-black text-rose-400 uppercase tracking-wider">
                   <ShieldAlert className="w-3.5 h-3.5" />
@@ -359,6 +651,50 @@ export const ProfilePage: React.FC = () => {
               </div>
             </div>
           </div>
+
+          {/* Post-Match Quick Review */}
+          {matches.length > 0 && (
+            <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-5 shadow-xl space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-base font-black text-white tracking-tight">Revisión rápida post-partida</h2>
+                <Clock className="w-4 h-4 text-slate-500" />
+              </div>
+              <div className="divide-y divide-white/[0.05]">
+                {matches.slice(0, 3).map((m) => {
+                  const won = didWin(m.player_slot, m.radiant_win);
+                  return (
+                    <button
+                      key={m.match_id}
+                      type="button"
+                      onClick={() => navigate(`/match/${m.match_id}`)}
+                      className="w-full py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-left hover:bg-white/[0.02] rounded-xl px-2 -mx-2 transition"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <HeroIcon heroId={m.hero_id} size="sm" />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className={`text-[10px] font-black ${won ? 'text-emerald-400' : 'text-rose-400'}`}>
+                              {won ? 'WIN' : 'LOSS'}
+                            </span>
+                            <span className="text-xs font-bold text-white truncate">{getHeroName(m.hero_id)}</span>
+                          </div>
+                          <div className="text-[10px] font-mono text-slate-500">
+                            {formatDuration(m.duration)}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 flex-shrink-0">
+                        <span className="text-xs font-mono font-bold text-slate-300">
+                          {m.kills}/{m.deaths}/{m.assists}
+                        </span>
+                        <ArrowRight className="w-3.5 h-3.5 text-slate-500" />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
