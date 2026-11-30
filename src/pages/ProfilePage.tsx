@@ -11,6 +11,7 @@ import {
   Swords,
   Clock,
   Sparkles,
+  AlertTriangle,
 } from 'lucide-react';
 import { usePlayer } from '../hooks/usePlayer';
 import { usePlayerContext } from '../context/PlayerContext';
@@ -255,6 +256,18 @@ export const ProfilePage: React.FC = () => {
   }, [matches]);
 
 
+  // Racha de resultados: últimas 20 partidas W/L + detector de tilt (≥5 derrotas consecutivas)
+  const resultStreak = useMemo(() => {
+    const last20 = matches.slice(0, 20);
+    const pills = last20.map((m) => didWin(m.player_slot, m.radiant_win));
+    // Contar derrotas consecutivas desde la última partida
+    let consecutiveLosses = 0;
+    for (const won of pills) {
+      if (!won) consecutiveLosses++;
+      else break;
+    }
+    return { pills, consecutiveLosses, tilt: consecutiveLosses >= 5 };
+  }, [matches]);
 
   const heroPool = useMemo(() => {
     const valid = recentHeroes
@@ -599,6 +612,64 @@ export const ProfilePage: React.FC = () => {
               </span>
             </div>
           </div>
+          {/* Racha de Resultados (últimas 20 partidas) + Tilt Detector */}
+          {resultStreak.pills.length > 0 && (
+            <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-5 shadow-xl space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-base font-black text-white tracking-tight">Racha de Resultados</h2>
+                <span className="text-xs font-mono text-slate-500">últimas {resultStreak.pills.length} partidas</span>
+              </div>
+
+              {/* Pills V/D */}
+              <div className="flex flex-wrap gap-1.5">
+                {resultStreak.pills.map((won, i) => (
+                  <div
+                    key={i}
+                    className={`w-7 h-7 rounded-lg flex items-center justify-center text-[11px] font-black border ${
+                      won
+                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                        : 'bg-rose-500/15 border-rose-500/40 text-rose-300'
+                    }`}
+                    title={i === 0 ? 'Última partida' : `Hace ${i + 1} partidas`}
+                  >
+                    {won ? 'V' : 'D'}
+                  </div>
+                ))}
+              </div>
+
+              {/* Contador de racha actual */}
+              <div className="flex items-center gap-2 text-xs font-mono text-slate-500">
+                {resultStreak.consecutiveLosses > 0 ? (
+                  <span className="text-rose-400 font-bold">{resultStreak.consecutiveLosses} derrota{resultStreak.consecutiveLosses > 1 ? 's' : ''} consecutiva{resultStreak.consecutiveLosses > 1 ? 's' : ''}</span>
+                ) : (
+                  (() => {
+                    let winRun = 0;
+                    for (const won of resultStreak.pills) {
+                      if (won) winRun++; else break;
+                    }
+                    return winRun > 0 ? (
+                      <span className="text-emerald-400 font-bold">{winRun} victoria{winRun > 1 ? 's' : ''} consecutiva{winRun > 1 ? 's' : ''}</span>
+                    ) : null;
+                  })()
+                )}
+              </div>
+
+              {/* Banner de tilt si ≥5 derrotas consecutivas */}
+              {resultStreak.tilt && (
+                <div className="flex items-start gap-3 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3">
+                  <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-sm font-black text-amber-300">
+                      {resultStreak.consecutiveLosses} derrotas consecutivas
+                    </p>
+                    <p className="text-xs text-amber-400/70 mt-0.5">
+                      Considera tomar un descanso antes de la próxima partida. El tilt empeora el rendimiento.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Matchups: Nemesis & Prey */}
           <NemesisAndPrey accountId={accountId} />
