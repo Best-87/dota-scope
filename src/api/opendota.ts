@@ -50,14 +50,23 @@ export class OpenDotaApiError extends Error {
  * batches to stay within OpenDota's free-tier rate limits (~60 req/min).
  */
 const MAX_CONCURRENT = 5;
+const MIN_REQUEST_SPACING_MS = 120;
 
 class RequestPool {
   private active = 0;
   private queue: Array<() => void> = [];
+  private lastLaunchAt = 0;
 
   public enqueue<T>(fn: () => Promise<T>): Promise<T> {
     return new Promise<T>((resolve, reject) => {
-      const run = () => {
+      const execute = () => {
+        const now = Date.now();
+        const waitMs = Math.max(0, this.lastLaunchAt + MIN_REQUEST_SPACING_MS - now);
+        if (waitMs > 0) {
+          setTimeout(execute, waitMs);
+          return;
+        }
+        this.lastLaunchAt = Date.now();
         this.active++;
         fn()
           .then(resolve)
@@ -72,9 +81,9 @@ class RequestPool {
       };
 
       if (this.active < MAX_CONCURRENT) {
-        run();
+        execute();
       } else {
-        this.queue.push(run);
+        this.queue.push(execute);
       }
     });
   }

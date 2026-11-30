@@ -22,7 +22,7 @@ export const usePlayer = (accountId: number | null | undefined): UsePlayerResult
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<Error | null>(null);
 
-  const fetchPlayerData = useCallback(async (id: number) => {
+  const fetchPlayerData = useCallback(async (id: number, isCancelled?: () => boolean) => {
     setLoading(true);
     setError(null);
     try {
@@ -33,6 +33,8 @@ export const usePlayer = (accountId: number | null | undefined): UsePlayerResult
         getRankings(id),
         getCounts(id),
       ]);
+
+      if (isCancelled?.()) return;
 
       setWinLoss(wlRes.status === 'fulfilled' && wlRes.value ? wlRes.value : null);
       setHeroes(heroesRes.status === 'fulfilled' && Array.isArray(heroesRes.value) ? heroesRes.value : []);
@@ -46,16 +48,19 @@ export const usePlayer = (accountId: number | null | undefined): UsePlayerResult
         setError(new Error('No se pudieron obtener las estadísticas del jugador'));
       }
     } catch (err: unknown) {
+      if (isCancelled?.()) return;
       const formattedError =
         err instanceof Error ? err : new Error(String(err) || 'Failed to fetch player stats');
       setError(formattedError);
     } finally {
-      setLoading(false);
+      if (!isCancelled?.()) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    let active = true;
+    let cancelled = false;
 
     if (!accountId || accountId <= 0) {
       setWinLoss(null);
@@ -68,44 +73,12 @@ export const usePlayer = (accountId: number | null | undefined): UsePlayerResult
       return;
     }
 
-    setLoading(true);
-    setError(null);
-
-    Promise.allSettled([
-      getWinLoss(accountId),
-      getHeroes(accountId),
-      getTotals(accountId),
-      getRankings(accountId),
-      getCounts(accountId),
-    ])
-      .then(([wlRes, heroesRes, totalsRes, rankingsRes, countsRes]) => {
-        if (active) {
-          setWinLoss(wlRes.status === 'fulfilled' && wlRes.value ? wlRes.value : null);
-          setHeroes(heroesRes.status === 'fulfilled' && Array.isArray(heroesRes.value) ? heroesRes.value : []);
-          setTotals(totalsRes.status === 'fulfilled' && Array.isArray(totalsRes.value) ? totalsRes.value : []);
-          setRankings(rankingsRes.status === 'fulfilled' && Array.isArray(rankingsRes.value) ? rankingsRes.value : []);
-          setCounts(countsRes.status === 'fulfilled' && countsRes.value ? countsRes.value : null);
-
-          const allFailed = [wlRes, heroesRes, totalsRes, rankingsRes, countsRes].every((r) => r.status === 'rejected');
-          if (allFailed) {
-            setError(new Error('No se pudieron obtener las estadísticas del jugador'));
-          }
-          setLoading(false);
-        }
-      })
-      .catch((err: unknown) => {
-        if (active) {
-          const formattedError =
-            err instanceof Error ? err : new Error(String(err) || 'Failed to fetch player stats');
-          setError(formattedError);
-          setLoading(false);
-        }
-      });
+    fetchPlayerData(accountId, () => cancelled);
 
     return () => {
-      active = false;
+      cancelled = true;
     };
-  }, [accountId]);
+  }, [accountId, fetchPlayerData]);
 
   const refetch = useCallback(async () => {
     if (accountId && accountId > 0) {

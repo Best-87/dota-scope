@@ -67,6 +67,9 @@ export function useMatchPoller({
 
   const poll = useCallback(async () => {
     if (!accountId) return;
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+      return;
+    }
     try {
       const matches = await getRecentMatches(accountId);
       if (!Array.isArray(matches) || matches.length === 0) return;
@@ -82,9 +85,8 @@ export function useMatchPoller({
       }
 
       // Detect newly parsed matches (version > 0 means parsed by OpenDota)
-      // A match is "parsed" when it has version field > 0
       matches.slice(0, 10).forEach((m) => {
-        const isParsed = (m as any).version && (m as any).version > 0;
+        const isParsed = typeof m.version === 'number' && m.version > 0;
         if (isParsed && !state.knownParsed.includes(m.match_id)) {
           state.knownParsed.push(m.match_id);
           onMatchParsedRef.current(m);
@@ -114,7 +116,7 @@ export function useMatchPoller({
         // First time: seed state without firing callbacks
         state.lastMatchId = matches[0]?.match_id ?? null;
         matches.slice(0, 10).forEach((m) => {
-          const isParsed = (m as any).version && (m as any).version > 0;
+          const isParsed = typeof m.version === 'number' && m.version > 0;
           if (isParsed && !state.knownParsed.includes(m.match_id)) {
             state.knownParsed.push(m.match_id);
           }
@@ -142,10 +144,26 @@ export function useMatchPoller({
       timerRef.current = setInterval(poll, intervalMs);
     });
 
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        const elapsed = Date.now() - stateRef.current.lastChecked;
+        if (elapsed >= intervalMs) {
+          poll();
+        }
+      }
+    };
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+
     return () => {
       if (timerRef.current) {
         clearInterval(timerRef.current);
         timerRef.current = null;
+      }
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
       }
     };
   }, [enabled, accountId, intervalMs, poll]);

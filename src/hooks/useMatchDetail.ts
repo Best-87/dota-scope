@@ -16,6 +16,63 @@ export interface UseMatchDetailResult {
   refetch: () => Promise<void>;
 }
 
+const MATCH_CACHE_KEY = 'dotascope_match_cache_v1';
+const MATCH_CACHE_MAX = 8;
+const MATCH_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+interface MatchCacheStore {
+  order: number[];
+  items: Record<string, { data: MatchDetail; savedAt: number }>;
+}
+
+function readMatchCache(): MatchCacheStore {
+  try {
+    const raw = localStorage.getItem(MATCH_CACHE_KEY);
+    if (!raw) return { order: [], items: {} };
+    const parsed = JSON.parse(raw) as MatchCacheStore;
+    if (!Array.isArray(parsed?.order) || !parsed?.items) return { order: [], items: {} };
+    return parsed;
+  } catch {
+    return { order: [], items: {} };
+  }
+}
+
+function getCachedMatch(id: number): MatchDetail | null {
+  const store = readMatchCache();
+  const entry = store.items[String(id)];
+  if (!entry) return null;
+  if (Date.now() - entry.savedAt > MATCH_CACHE_TTL_MS) return null;
+  // Only serve from persistent cache if the match has parsed replay data
+  if (typeof entry.data.version === 'number' && entry.data.version > 0) {
+    return entry.data;
+  }
+  return null;
+}
+
+function saveCachedMatch(data: MatchDetail): void {
+  if (!data?.match_id) return;
+  if (typeof data.version !== 'number' || data.version <= 0) return;
+
+  try {
+    const store = readMatchCache();
+    const key = String(data.match_id);
+    store.order = store.order.filter((x) => x !== data.match_id);
+    store.order.push(data.match_id);
+    store.items[key] = { data, savedAt: Date.now() };
+
+    while (store.order.length > MATCH_CACHE_MAX) {
+      const oldest = store.order.shift();
+      if (oldest !== undefined) {
+        delete store.items[String(oldest)];
+      }
+    }
+
+    localStorage.setItem(MATCH_CACHE_KEY, JSON.stringify(store));
+  } catch {
+    // Ignore storage quota errors cleanly
+  }
+}
+
 export const useMatchDetail = (
   matchId: number | string | null | undefined
 ): UseMatchDetailResult => {
@@ -40,6 +97,7 @@ export const useMatchDetail = (
     setError(null);
     try {
       const data = await getMatch(id);
+      if (data) saveCachedMatch(data);
       setMatch(data ?? null);
     } catch (err: unknown) {
       const formattedError =
@@ -69,7 +127,7 @@ export const useMatchDetail = (
     };
   }, [matchId, clearPollers]);
 
-  // Initial fetch
+  // Initial fetch (uses persistent cache if parsed)
   useEffect(() => {
     let active = true;
     clearPollers();
@@ -87,12 +145,21 @@ export const useMatchDetail = (
       return;
     }
 
+    const cached = getCachedMatch(numericId);
+    if (cached) {
+      setMatch(cached);
+      setLoading(false);
+      setError(null);
+      return;
+    }
+
     setLoading(true);
     setError(null);
 
     getMatch(numericId)
       .then((data) => {
         if (active) {
+          if (data) saveCachedMatch(data);
           setMatch(data ?? null);
           setLoading(false);
         }
@@ -181,12 +248,12 @@ export const useMatchDetail = (
 
           const updated = await getMatch(numericId);
           const hasParsedData =
-            Boolean(updated?.radiant_gold_adv && updated.radiant_gold_adv.length > 0) ||
-            Boolean((updated as any)?.version && (updated as any).version > 0);
+            typeof updated?.version === 'number' && updated.version > 0;
 
           if (hasParsedData && updated) {
             // Successfully parsed!
             clearPollers();
+            saveCachedMatch(updated);
             setMatch(updated);
             setParseRequested(false);
             setParseJobStatus('¡Completado con éxito!');
