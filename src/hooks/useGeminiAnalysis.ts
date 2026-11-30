@@ -5,12 +5,15 @@ import { getStoredGeminiKey } from '../config/ai';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
+export type AiProviderType = 'gemini' | 'pollinations' | 'local';
+
 export interface GeminiAnalysis {
   summary: string;
   keyMoments: string[];
   perRoleAdvice: { role: string; advice: string }[];
   generalTips: string[];
   provider?: string;
+  providerType?: AiProviderType;
 }
 
 export type AiStatus = 'idle' | 'loading' | 'done' | 'error';
@@ -90,7 +93,7 @@ Responde ÚNICAMENTE en formato JSON válido (sin explicaciones antes ni despué
 
 // ─── Helpers: Parser ──────────────────────────────────────────────────────────
 
-function parseAiJson(rawText: string, providerName: string): GeminiAnalysis {
+function parseAiJson(rawText: string, providerName: string, providerType: AiProviderType): GeminiAnalysis {
   let clean = rawText.trim();
   clean = clean.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
 
@@ -108,6 +111,7 @@ function parseAiJson(rawText: string, providerName: string): GeminiAnalysis {
     perRoleAdvice: Array.isArray(parsed.perRoleAdvice) ? parsed.perRoleAdvice : [],
     generalTips: Array.isArray(parsed.generalTips) ? parsed.generalTips : [],
     provider: providerName,
+    providerType,
   };
 }
 
@@ -150,8 +154,8 @@ function generateLocalCoachAnalysis(
     keyMoments.push(`${df.timestamp ? `Alrededor del ${df.timestamp}: ` : ''}${df.title} — ${df.description}`);
   });
   if (keyMoments.length === 0) {
-    keyMoments.push(`Minuto 10:00: Cierre de la fase de líneas con balance de ${teamScores.laning}/100.`);
-    keyMoments.push(`Minuto ${Math.floor(durationMin * 0.6)}:00: Escaramuzas de medio juego determinantes.`);
+    keyMoments.push(`Balance general de fase de líneas: ${teamScores.laning}/100 (sin eventos críticos de oro registrados en los datos disponibles).`);
+    keyMoments.push(`Rendimiento en peleas grupales: ${teamScores.teamfight}/100 | Presión a objetivos: ${teamScores.objectives}/100.`);
   }
 
   // 3. Per Role Advice
@@ -187,13 +191,19 @@ function generateLocalCoachAnalysis(
     };
   });
 
-  // 4. General Tips
+  // 4. General Tips (grounded in actual teamScores)
   const generalTips = [
-    teamScores.vision === null || teamScores.vision < 50
-      ? 'Guerra de Visión: Colocar Observer Wards en entradas de jungla antes de farmear zonas alejadas para evitar ganks sorpresa.'
-      : 'Control de Visión: Mantener centinelas (Sentries) en cuellos de botella del mapa para denegar visión rival.',
-    'Sincronización de Objetivos: Tras ganar una escaramuza, convertir las bajas enemigas en torres o Roshan inmediatamente en vez de volver a la jungla.',
-    'Smoke of Deceit: Utilizar Smoke en minutos pares (cuando salen runas) para forzar peleas con ventaja numérica antes de que el carry rival complete ítems.'
+    teamScores.vision === null
+      ? 'Telemetría de visión no disponible (partida sin parsear en OpenDota). Solicita el parseo para evaluar wards colocados.'
+      : teamScores.vision < 50
+        ? 'Guerra de Visión: Colocar Observer Wards en entradas de jungla antes de farmear zonas alejadas para evitar ganks sorpresa.'
+        : 'Control de Visión: Mantener centinelas (Sentries) en cuellos de botella del mapa para denegar visión rival.',
+    teamScores.objectives < 55
+      ? 'Conversión de Objetivos: Tras ganar una escaramuza, priorizar el empuje inmediato de torres cercanas en lugar de dispersarse a la jungla.'
+      : 'Control de Mapa: Aprovechar la presión ejercida en estructuras para asegurar visión profunda y control de Roshan.',
+    teamScores.economy < 55
+      ? 'Eficiencia Económica: Reducir rotaciones sin objetivo claro y coordinar el farmeo de líneas seguras con campamentos cercanos.'
+      : 'Disciplina de Ventaja: Evitar peleas aisladas sin visión cuando el equipo lidera en valor neto.'
   ];
 
   return {
@@ -201,7 +211,8 @@ function generateLocalCoachAnalysis(
     keyMoments,
     perRoleAdvice,
     generalTips,
-    provider: 'Coach Táctico DotaScope',
+    provider: 'Coach Táctico Local (Reglas)',
+    providerType: 'local',
   };
 }
 
@@ -223,8 +234,10 @@ async function callPollinationsAi(prompt: string, signal: AbortSignal): Promise<
     model: 'openai'
   };
 
-  // Try local proxy first to avoid browser 403, fallback to direct
-  const urls = ['/api/ai-text/', 'https://text.pollinations.ai/'];
+  // Try local proxy only in Vite dev mode to avoid 404s in production (GitHub Pages)
+  const urls = import.meta.env.DEV
+    ? ['/api/ai-text/', 'https://text.pollinations.ai/']
+    : ['https://text.pollinations.ai/'];
   let lastErr: Error | null = null;
 
   for (const url of urls) {
@@ -242,7 +255,7 @@ async function callPollinationsAi(prompt: string, signal: AbortSignal): Promise<
       }
 
       const raw = await response.text();
-      return parseAiJson(raw, 'AI Coach (Pollinations)');
+      return parseAiJson(raw, 'Pollinations AI', 'pollinations');
     } catch (err: unknown) {
       if (err instanceof Error && err.name === 'AbortError') throw err;
       lastErr = err instanceof Error ? err : new Error(String(err));
@@ -286,7 +299,7 @@ async function callGeminiApi(prompt: string, apiKey: string, signal: AbortSignal
       const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
       if (!raw) throw new Error('Respuesta vacía');
 
-      return parseAiJson(raw, `Gemini (${model})`);
+      return parseAiJson(raw, `Gemini AI (${model})`, 'gemini');
     } catch (err: unknown) {
       if (err instanceof Error && err.name === 'AbortError') throw err;
       lastError = err instanceof Error ? err : new Error(String(err));

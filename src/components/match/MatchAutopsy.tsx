@@ -603,9 +603,25 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({ match, focusAccountI
         {aiStatus === 'done' && aiAnalysis && (
           <>
             {/* AI Summary banner */}
-            <div className="bg-indigo-950/30 border border-indigo-500/20 rounded-xl p-4 space-y-2">
-              <div className="flex items-center gap-2 text-xs font-bold text-indigo-400 uppercase tracking-wider mb-1">
-                <Sparkles className="w-3.5 h-3.5" /> {aiAnalysis.provider ? `Análisis ${aiAnalysis.provider}` : 'Análisis Coach IA'}
+            <div className={`rounded-xl p-4 space-y-2 border ${
+              aiAnalysis.providerType === 'local'
+                ? 'bg-slate-900/60 border-amber-500/30'
+                : 'bg-indigo-950/30 border-indigo-500/20'
+            }`}>
+              <div className="flex items-center justify-between gap-2 flex-wrap mb-1">
+                <div className={`flex items-center gap-2 text-xs font-bold uppercase tracking-wider ${
+                  aiAnalysis.providerType === 'local' ? 'text-amber-400' : 'text-indigo-400'
+                }`}>
+                  {aiAnalysis.providerType !== 'local' && <Sparkles className="w-3.5 h-3.5" />}
+                  {aiAnalysis.provider ? aiAnalysis.provider : 'Análisis Coach'}
+                </div>
+                <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
+                  aiAnalysis.providerType === 'local'
+                    ? 'bg-amber-950/50 text-amber-300 border-amber-500/30'
+                    : 'bg-indigo-950/60 text-indigo-300 border-indigo-500/30'
+                }`}>
+                  {aiAnalysis.providerType === 'local' ? 'Motor Local · Reglas Determinísticas' : 'IA Generativa'}
+                </span>
               </div>
               <p className="text-sm text-gray-300 leading-relaxed">{aiAnalysis.summary}</p>
             </div>
