@@ -37,6 +37,9 @@ export interface TippingPoint {
   minute: number;
   goldSwing: number;
   description: string;
+  observedFact?: string;
+  interpretation?: string;
+  confidence?: 'high' | 'medium' | 'low';
   severity: 'critical' | 'major' | 'moderate';
 }
 
@@ -98,6 +101,28 @@ const OFF_AURA_ITEMS = new Set([
 ]);
 
 /**
+ * Carries that frequently and legitimately skip Black King Bar (BKB)
+ * depending on the draft (illusion heroes, built-in survivability, or kit).
+ */
+const HEROES_BKB_OPTIONAL = new Set([
+  12, // Phantom Lancer
+  61, // Broodmother
+  67, // Spectre
+  80, // Lone Druid
+  89, // Naga Siren
+  94, // Medusa
+]);
+
+/**
+ * Carries whose primary win condition is teamfight/pickoff rather than direct tower siege.
+ */
+const HEROES_TOWER_DAMAGE_IRRELEVANT = new Set([
+  12, // Phantom Lancer
+  67, // Spectre
+  94, // Medusa
+]);
+
+/**
  * Standard competitive Dota 2 primary position mappings for heroes.
  * Used for accurate assignment especially when matches are unparsed or lane data is missing.
  */
@@ -137,7 +162,6 @@ export const HERO_PRIMARY_ROLE: Record<number, DotaPosition> = {
   145: 1, // Kez
 
   // Pos 2 (Midlaners / Tempo Cores)
-  9: 2,   // Mirana
   11: 2,  // Shadow Fiend
   13: 2,  // Puck
   15: 2,  // Razor
@@ -159,7 +183,6 @@ export const HERO_PRIMARY_ROLE: Record<number, DotaPosition> = {
   74: 2,  // Invoker
   76: 2,  // Outworld Destroyer
   82: 2,  // Meepo
-  92: 2,  // Arc Warden (legacy ID)
   106: 2, // Ember Spirit
   120: 2, // Pangolier
   126: 2, // Void Spirit
@@ -178,6 +201,7 @@ export const HERO_PRIMARY_ROLE: Record<number, DotaPosition> = {
   69: 3,  // Doom
   71: 3,  // Spirit Breaker
   78: 3,  // Brewmaster
+  92: 3,  // Visage
   96: 3,  // Centaur Warrunner
   97: 3,  // Magnus
   98: 3,  // Timbersaw
@@ -191,6 +215,7 @@ export const HERO_PRIMARY_ROLE: Record<number, DotaPosition> = {
 
   // Pos 4 (Soft Supports / Roamers / Utility)
   7: 4,   // Earthshaker
+  9: 4,   // Mirana
   14: 4,  // Pudge
   19: 4,  // Tiny
   20: 4,  // Vengeful Spirit
@@ -206,9 +231,8 @@ export const HERO_PRIMARY_ROLE: Record<number, DotaPosition> = {
   110: 4, // Phoenix
   119: 4, // Dark Willow
   123: 4, // Hoodwink
-  131: 4, // Ring Master
+  131: 4, // Ringmaster
   136: 4, // Marci
-  139: 4, // Ringmaster
   155: 4, // Largo
 
   // Pos 5 (Hard Supports / Safe Lane Support)
@@ -449,10 +473,10 @@ export function analyzeMatchLoss(
   const enemyKills = enemyPlayers.reduce((acc, p) => acc + (p.kills || 0), 0);
   const teamHeroDmg = Math.max(1, teamPlayers.reduce((acc, p) => acc + (p.hero_damage || 0), 0));
 
-  // Check if replay was parsed by OpenDota
-  const hasParsedTelemetry = teamPlayers.some(
-    (p) => p.obs_placed !== undefined || p.stuns !== undefined || (match.radiant_gold_adv && match.radiant_gold_adv.length > 0)
-  );
+  // Check if replay was parsed by OpenDota (radiant_gold_adv can exist on unparsed summaries, so rely on version or parsed player fields)
+  const hasParsedTelemetry =
+    (match.version !== null && match.version !== undefined) ||
+    teamPlayers.some((p) => p.obs_placed !== undefined && p.stuns !== undefined);
 
   // Assign roles (Pos 1 to Pos 5)
   const posMap = assignPositions(teamPlayers, customRoleOverrides);
@@ -463,7 +487,7 @@ export function analyzeMatchLoss(
   const executiveSummary: string[] = [];
 
   // --------------------------------------------------------------------------
-  // 1. TIPPING POINT (¿Dónde se perdió la partida?)
+  // 1. TIPPING POINT (¿Dónde cambió drásticamente el oro?)
   // --------------------------------------------------------------------------
   let tippingPoint: TippingPoint | null = null;
   const goldAdv = match.radiant_gold_adv || [];
@@ -488,31 +512,37 @@ export function analyzeMatchLoss(
     if (maxSwing >= 3000) {
       const severity = maxSwing >= 6000 ? 'critical' : maxSwing >= 4200 ? 'major' : 'moderate';
       const hadAdv = leadingAdvBeforeSwing > 800;
+      const startMinute = Math.max(0, swingMinute - 3);
 
-      let desc = '';
-      if (hadAdv) {
-        desc = `En el minuto ${swingMinute}:00 el equipo tenía +${Math.round(
-          leadingAdvBeforeSwing
-        ).toLocaleString()} de ventaja de oro. En solo 3 minutos se perdieron ${Math.round(
-          maxSwing
-        ).toLocaleString()} de oro tras una pelea catastrófica o pérdida de Roshan.`;
-      } else {
-        desc = `En el minuto ${swingMinute}:00 ocurrió el colapso: el rival sacó una ventaja de ${Math.round(
-          maxSwing
-        ).toLocaleString()} de oro en 3 minutos.`;
-      }
+      const observedFact = hadAdv
+        ? `Entre los minutos ${startMinute}:00 y ${swingMinute}:00 la ventaja del equipo cayó en ${Math.round(
+            maxSwing
+          ).toLocaleString()} de oro (partiendo de +${Math.round(
+            leadingAdvBeforeSwing
+          ).toLocaleString()}).`
+        : `Entre los minutos ${startMinute}:00 y ${swingMinute}:00 el rival generó una diferencia neta de ${Math.round(
+            maxSwing
+          ).toLocaleString()} de oro a su favor.`;
+
+      const interpretation =
+        'Sin registro detallado de peleas o Roshan en este resumen, un cambio económico de esta magnitud en 3 minutos suele coincidir con una escaramuza grupal desfavorable o pérdida de objetivos.';
+
+      const desc = `${observedFact} ${interpretation}`;
 
       tippingPoint = {
         minute: swingMinute,
         goldSwing: Math.round(maxSwing),
         description: desc,
+        observedFact,
+        interpretation,
+        confidence: hasParsedTelemetry ? 'medium' : 'low',
         severity,
       };
 
       findings.push({
         category: 'macro',
         severity: 'danger',
-        title: `Punto de Inflexión Crítico (Minuto ${swingMinute}:00)`,
+        title: `Punto de Inflexión Económico (Minuto ${swingMinute}:00)`,
         description: desc,
         timestamp: `${swingMinute}:00`,
       });
@@ -581,29 +611,29 @@ export function analyzeMatchLoss(
       strengths.push(`Excelente supervivencia: solo ${p1.deaths} muertes en ${durationMins} minutos.`);
     }
 
-    if (!hasBkb && durationMins >= 28) {
+    if (!hasBkb && durationMins >= 28 && !HEROES_BKB_OPTIONAL.has(p1.hero_id)) {
       score = Math.max(15, score - 6);
       mistakes.push('No adquirió Black King Bar (BKB) a pesar de ser una partida de más de 28 minutos.');
       findings.push({
         category: 'items',
         severity: 'warning',
         title: 'Pos 1 (Carry) sin BKB en late game',
-        description: 'En peleas de más de 28 minutos, la falta de inmunidad a hechizos deja al Carry vulnerable a aturdimientos y ráfagas mágicas.',
+        description: 'En peleas de más de 28 minutos, la falta de inmunidad a hechizos puede dejar al Carry vulnerable a aturdimientos y ráfagas mágicas según el draft rival.',
         culpritHeroId: p1.hero_id,
         position: 1,
       });
       recommendations.push(
-        'Pos 1 (Carry): En partidas de late game contra control rival, sincronizar BKB antes del minuto 28.'
+        'Pos 1 (Carry): Evaluar Black King Bar (BKB) antes del minuto 28 cuando la composición enemiga tenga control o daño mágico alto.'
       );
     }
 
-    if (p1.tower_damage === 0 && durationMins > 20) {
+    if (p1.tower_damage === 0 && durationMins > 20 && !HEROES_TOWER_DAMAGE_IRRELEVANT.has(p1.hero_id)) {
       mistakes.push('Causó 0 daño a torres enemigas en toda la partida.');
       findings.push({
         category: 'objectives',
         severity: 'warning',
         title: 'Pos 1 (Carry) sin impacto en demolición de torres',
-        description: 'El carry principal no golpeó estructuras enemigas (0 daño a torres), desaprovechando ventanas de empuje tras ganar escaramuzas.',
+        description: 'El carry principal registró 0 daño a estructuras enemigas, lo que puede indicar falta de ventanas de empuje o presión constante del rival.',
         culpritHeroId: p1.hero_id,
         position: 1,
       });
