@@ -6,6 +6,7 @@ import {
   TrendingUp,
   Trophy,
   RefreshCw,
+  Target,
 } from 'lucide-react';
 import { useMatches } from '../hooks/useMatches';
 import { usePlayer } from '../hooks/usePlayer';
@@ -13,6 +14,7 @@ import RoleAnalysis from '../components/analysis/RoleAnalysis';
 import FarmAnalysis from '../components/analysis/FarmAnalysis';
 import TrendsChart from '../components/analysis/TrendsChart';
 import RankComparison from '../components/analysis/RankComparison';
+import MultiMatchPatterns from '../components/analysis/MultiMatchPatterns';
 import Loading from '../components/common/Loading';
 
 export const AnalysisPage: React.FC = () => {
@@ -25,7 +27,7 @@ export const AnalysisPage: React.FC = () => {
   const { matches, loading: matchesLoading, refetch } = useMatches(accountId, matchFilters);
   const { rankings } = usePlayer(accountId);
 
-  const [activeTab, setActiveTab] = useState<'roles' | 'farm' | 'trends' | 'rankings'>('roles');
+  const [activeTab, setActiveTab] = useState<'roles' | 'farm' | 'trends' | 'patterns' | 'rankings'>('roles');
 
   if (!accountId || isNaN(accountId)) {
     return (
@@ -127,6 +129,18 @@ export const AnalysisPage: React.FC = () => {
         </button>
 
         <button
+          onClick={() => setActiveTab('patterns')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition ${
+            activeTab === 'patterns'
+              ? 'bg-red-600/20 text-red-400 border border-red-500/30'
+              : 'text-gray-400 hover:text-gray-200 hover:bg-slate-900/60'
+          }`}
+        >
+          <Target className="w-4 h-4" />
+          <span>Patrones & Progreso</span>
+        </button>
+
+        <button
           onClick={() => setActiveTab('rankings')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition ${
             activeTab === 'rankings'
@@ -145,6 +159,8 @@ export const AnalysisPage: React.FC = () => {
       {activeTab === 'farm' && <FarmAnalysis matches={matches} />}
 
       {activeTab === 'trends' && <TrendsChart matches={matches} />}
+
+      {activeTab === 'patterns' && <MultiMatchPatterns matches={matches} />}
 
       {activeTab === 'rankings' && <RankComparison rankings={rankings} />}
     </div>
