@@ -303,7 +303,7 @@ export const RoleAnalysis: React.FC<RoleAnalysisProps> = ({ matches }) => {
       {chartData.length > 0 && (
         <div className="bg-slate-900/80 border border-slate-800/90 rounded-2xl p-6 shadow-xl">
           <h3 className="text-base font-bold text-white tracking-tight mb-6">
-            Comparativa de Winrate % por Posición
+            Comparativa de Victorias % por Posición
           </h3>
 
           <div className="h-64 w-full">
@@ -326,7 +326,7 @@ export const RoleAnalysis: React.FC<RoleAnalysisProps> = ({ matches }) => {
                       return (
                         <div className="bg-slate-950 border border-slate-700/80 p-3 rounded-xl shadow-xl text-xs font-mono">
                           <div className="font-bold text-white mb-1">{data.name}</div>
-                          <div className="text-emerald-400">Winrate: {data.winrate}%</div>
+                          <div className="text-emerald-400">Victorias: {data.winrate}%</div>
                           <div className="text-gray-400">Partidas: {data.games}</div>
                           <div className="text-sky-400">KDA: {data.kda}</div>
                         </div>

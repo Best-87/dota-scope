@@ -134,7 +134,7 @@ export const MultiMatchPatterns: React.FC<MultiMatchPatternsProps> = ({ matches 
     if (weakBucket && weakBucket.winrate < 45) {
       goals.push({
         title: `Mejorar toma de decisiones en ${weakBucket.label}`,
-        metric: `Winrate de ${weakBucket.winrate}% en ${weakBucket.count} partidas de esta duración.`,
+        metric: `Victorias: ${weakBucket.winrate}% en ${weakBucket.count} partidas de esta duración.`,
         target: 'Objetivo: revisar los puntos de quiebre en partidas de esta duración antes de iniciar la siguiente.',
         severity: 'medium',
       });
@@ -143,7 +143,7 @@ export const MultiMatchPatterns: React.FC<MultiMatchPatternsProps> = ({ matches 
     if (goals.length === 0) {
       goals.push({
         title: 'Consolidar consistencia competitiva',
-        metric: `Winrate reciente: ${recentStats.winrate}% | KDA: ${recentStats.avgKda} | Muertes: ${recentStats.avgDeaths}/partida.`,
+        metric: `Victorias recientes: ${recentStats.winrate}% | KDA: ${recentStats.avgKda} | Muertes: ${recentStats.avgDeaths}/partida.`,
         target: 'Objetivo: mantener la disciplina de posicionamiento y priorizar objetivos tras cada pelea ganada.',
         severity: 'good',
       });
@@ -202,7 +202,7 @@ export const MultiMatchPatterns: React.FC<MultiMatchPatternsProps> = ({ matches 
 
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
           <div className="bg-slate-950/70 border border-slate-800/80 rounded-xl p-3">
-            <div className="text-[11px] text-gray-400">Winrate</div>
+            <div className="text-[11px] text-gray-400">Victorias %</div>
             <div className="text-xl font-black text-white font-mono mt-0.5">{recentStats.winrate}%</div>
             <div className="mt-1">{renderDelta(recentStats.winrate, previousStats.winrate, '%')}</div>
           </div>
