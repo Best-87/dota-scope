@@ -347,6 +347,14 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({ match, focusAccountI
                     <span className="text-[10px] text-red-400 font-semibold block">{labels[pos]}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
+                    {role.positionConfidence && role.positionConfidence !== 'high' && (
+                      <span
+                        className={`text-[9px] font-mono font-bold px-1 py-0.5 rounded ${role.positionConfidence === 'medium' ? 'bg-amber-900/50 text-amber-400' : 'bg-rose-900/50 text-rose-400'}`}
+                        title={role.positionReason || 'Confianza de posición baja'}
+                      >
+                        {role.positionConfidence === 'medium' ? '~Pos' : '?Pos'}
+                      </span>
+                    )}
                     <span className={`text-xs font-mono font-black ${role.score >= 75 ? 'text-emerald-400' : role.score >= 50 ? 'text-amber-400' : 'text-rose-400'}`}>
                       {role.score}<span className="text-[9px] text-gray-500 font-normal">/100</span>
                     </span>
@@ -365,6 +373,7 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({ match, focusAccountI
           })}
         </div>
 
+
         {/* Role Detail */}
         {activeRoleEval && (
           <div className="bg-slate-950/80 border border-slate-800/80 rounded-2xl p-5 space-y-5">
@@ -374,6 +383,14 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({ match, focusAccountI
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-xs font-bold px-2 py-0.5 rounded bg-slate-800 text-red-400 font-mono">Posición {activeRoleEval.position}</span>
+                    {activeRoleEval.isManualOverride && (
+                      <span className="text-xs px-2 py-0.5 rounded bg-blue-900/50 text-blue-400 font-mono">Manual</span>
+                    )}
+                    {activeRoleEval.positionConfidence && activeRoleEval.positionConfidence !== 'high' && !activeRoleEval.isManualOverride && (
+                      <span className={`text-xs px-2 py-0.5 rounded font-mono ${activeRoleEval.positionConfidence === 'medium' ? 'bg-amber-900/50 text-amber-400' : 'bg-rose-900/50 text-rose-400'}`}>
+                        {activeRoleEval.positionConfidence === 'medium' ? 'Confianza media' : 'Confianza baja'}
+                      </span>
+                    )}
                     <h4 className="text-base font-bold text-white">{activeRoleEval.positionName} — {getHeroName(activeRoleEval.heroId)}</h4>
                   </div>
                   <div className="text-xs text-gray-400 mt-1 flex items-center gap-1.5">
@@ -389,6 +406,12 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({ match, focusAccountI
                       <strong className="text-gray-200">{activeRoleEval.playerName}</strong>
                     )}
                   </div>
+                  {activeRoleEval.positionReason && (
+                    <div className="text-[10px] text-gray-500 mt-0.5 italic">
+                      Asignación: {activeRoleEval.positionReason}
+                    </div>
+                  )}
+
                 </div>
               </div>
               <div className="flex items-center gap-3">
