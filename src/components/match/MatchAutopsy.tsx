@@ -599,6 +599,14 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({ match, focusAccountI
           </div>
         )}
 
+        {/* Soft warning: external AI unavailable, local engine active */}
+        {aiStatus === 'done' && aiError && (
+          <div className="bg-amber-950/20 border border-amber-500/20 rounded-xl px-4 py-2.5 text-[11px] text-amber-400/80 flex items-start gap-2">
+            <span className="mt-0.5 flex-shrink-0">⚡</span>
+            <span>{aiError}</span>
+          </div>
+        )}
+
         {/* ── AI Results: structured coach analysis ── */}
         {aiStatus === 'done' && aiAnalysis && (
           <>

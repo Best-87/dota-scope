@@ -298,7 +298,7 @@ export const ProfilePage: React.FC = () => {
                   <div className={`text-lg font-black font-mono ${Number(overallWr) >= 50 ? 'text-emerald-400' : 'text-rose-400'}`}>
                     {overallWr}%
                   </div>
-                  <div className="text-[11px] text-slate-400">Win Rate</div>
+                  <div className="text-[11px] text-slate-400">Victorias %</div>
                 </div>
                 <div>
                   <div className="text-lg font-black font-mono text-white">{totalMatches}</div>
@@ -348,15 +348,15 @@ export const ProfilePage: React.FC = () => {
 
                   <div className="grid grid-cols-4 gap-3 pt-1 max-w-sm">
                     <div>
-                      <div className="text-[10px] text-slate-500 uppercase font-bold">Kills</div>
+                      <div className="text-[10px] text-slate-500 uppercase font-bold">Bajas</div>
                       <div className="text-base font-black font-mono text-white">{lastMatch.kills}</div>
                     </div>
                     <div>
-                      <div className="text-[10px] text-slate-500 uppercase font-bold">Deaths</div>
+                      <div className="text-[10px] text-slate-500 uppercase font-bold">Muertes</div>
                       <div className="text-base font-black font-mono text-rose-400">{lastMatch.deaths}</div>
                     </div>
                     <div>
-                      <div className="text-[10px] text-slate-500 uppercase font-bold">Assists</div>
+                      <div className="text-[10px] text-slate-500 uppercase font-bold">Asistencias</div>
                       <div className="text-base font-black font-mono text-white">{lastMatch.assists}</div>
                     </div>
                     <div>

@@ -335,6 +335,8 @@ export function useGeminiAnalysis() {
     const key = customKey?.trim() || getStoredGeminiKey();
     const isGoogleKey = Boolean(key && key.startsWith('AIza'));
 
+    const externalErrors: string[] = [];
+
     // 1. Try Gemini if official Google key is provided
     if (isGoogleKey) {
       try {
@@ -346,6 +348,8 @@ export function useGeminiAnalysis() {
         }
       } catch (err: unknown) {
         if (err instanceof Error && err.name === 'AbortError') return;
+        const msg = err instanceof Error ? err.message : String(err);
+        externalErrors.push(`Gemini: ${msg}`);
         console.warn('Gemini falló, probando IA secundaria...', err);
       }
     }
@@ -360,6 +364,8 @@ export function useGeminiAnalysis() {
       }
     } catch (err: unknown) {
       if (err instanceof Error && err.name === 'AbortError') return;
+      const msg = err instanceof Error ? err.message : String(err);
+      externalErrors.push(`Pollinations: ${msg}`);
       console.warn('Pollinations AI falló, activando Coach Táctico Local...', err);
     }
 
@@ -368,6 +374,10 @@ export function useGeminiAnalysis() {
       const localResult = generateLocalCoachAnalysis(match, autopsy, heroNames);
       setAnalysis(localResult);
       setStatus('done');
+      // Expose external failures as a soft warning (not a blocking error)
+      if (externalErrors.length > 0) {
+        setError(`IA externa no disponible (${externalErrors.join(' | ')}). Usando motor local.`);
+      }
     }
   }, []);
 
