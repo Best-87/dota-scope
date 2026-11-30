@@ -306,3 +306,9 @@ export interface ParseResponse {
     jobId: number;
   };
 }
+
+export interface HeroMatchup {
+  hero_id: number;
+  games_played: number;
+  wins: number;
+}

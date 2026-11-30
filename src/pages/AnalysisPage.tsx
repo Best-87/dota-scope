@@ -7,6 +7,7 @@ import {
   Trophy,
   RefreshCw,
   Target,
+  Swords,
 } from 'lucide-react';
 import { useMatches } from '../hooks/useMatches';
 import { usePlayer } from '../hooks/usePlayer';
@@ -15,6 +16,7 @@ import FarmAnalysis from '../components/analysis/FarmAnalysis';
 import TrendsChart from '../components/analysis/TrendsChart';
 import RankComparison from '../components/analysis/RankComparison';
 import MultiMatchPatterns from '../components/analysis/MultiMatchPatterns';
+import MatchupStats from '../components/analysis/MatchupStats';
 import Loading from '../components/common/Loading';
 
 export const AnalysisPage: React.FC = () => {
@@ -27,7 +29,7 @@ export const AnalysisPage: React.FC = () => {
   const { matches, loading: matchesLoading, refetch } = useMatches(accountId, matchFilters);
   const { rankings } = usePlayer(accountId);
 
-  const [activeTab, setActiveTab] = useState<'roles' | 'farm' | 'trends' | 'patterns' | 'rankings'>('roles');
+  const [activeTab, setActiveTab] = useState<'roles' | 'farm' | 'trends' | 'patterns' | 'matchups' | 'rankings'>('roles');
 
   if (!accountId || isNaN(accountId)) {
     return (
@@ -46,6 +48,24 @@ export const AnalysisPage: React.FC = () => {
   if (matchesLoading && matches.length === 0) {
     return <Loading message="Cargando análisis avanzado..." size="lg" />;
   }
+
+  const TAB_BUTTON = (
+    id: typeof activeTab,
+    icon: React.ReactNode,
+    label: string
+  ) => (
+    <button
+      onClick={() => setActiveTab(id)}
+      className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition flex-shrink-0 ${
+        activeTab === id
+          ? 'bg-red-600/20 text-red-400 border border-red-500/30'
+          : 'text-gray-400 hover:text-gray-200 hover:bg-slate-900/60'
+      }`}
+    >
+      {icon}
+      <span>{label}</span>
+    </button>
+  );
 
   return (
     <div className="space-y-6">
@@ -92,76 +112,20 @@ export const AnalysisPage: React.FC = () => {
 
       {/* Tabs */}
       <div className="flex items-center gap-2 border-b border-slate-800 pb-3 overflow-x-auto scrollbar-thin">
-        <button
-          onClick={() => setActiveTab('roles')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition ${
-            activeTab === 'roles'
-              ? 'bg-red-600/20 text-red-400 border border-red-500/30'
-              : 'text-gray-400 hover:text-gray-200 hover:bg-slate-900/60'
-          }`}
-        >
-          <Compass className="w-4 h-4" />
-          <span>Líneas & Roles</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('farm')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition ${
-            activeTab === 'farm'
-              ? 'bg-red-600/20 text-red-400 border border-red-500/30'
-              : 'text-gray-400 hover:text-gray-200 hover:bg-slate-900/60'
-          }`}
-        >
-          <Coins className="w-4 h-4" />
-          <span>Progresión de Farm</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('trends')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition ${
-            activeTab === 'trends'
-              ? 'bg-red-600/20 text-red-400 border border-red-500/30'
-              : 'text-gray-400 hover:text-gray-200 hover:bg-slate-900/60'
-          }`}
-        >
-          <TrendingUp className="w-4 h-4" />
-          <span>Tendencias</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('patterns')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition ${
-            activeTab === 'patterns'
-              ? 'bg-red-600/20 text-red-400 border border-red-500/30'
-              : 'text-gray-400 hover:text-gray-200 hover:bg-slate-900/60'
-          }`}
-        >
-          <Target className="w-4 h-4" />
-          <span>Patrones & Progreso</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('rankings')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition ${
-            activeTab === 'rankings'
-              ? 'bg-red-600/20 text-red-400 border border-red-500/30'
-              : 'text-gray-400 hover:text-gray-200 hover:bg-slate-900/60'
-          }`}
-        >
-          <Trophy className="w-4 h-4" />
-          <span>Percentil Global</span>
-        </button>
+        {TAB_BUTTON('roles', <Compass className="w-4 h-4" />, 'Líneas & Roles')}
+        {TAB_BUTTON('farm', <Coins className="w-4 h-4" />, 'Progresión de Farm')}
+        {TAB_BUTTON('trends', <TrendingUp className="w-4 h-4" />, 'Tendencias')}
+        {TAB_BUTTON('patterns', <Target className="w-4 h-4" />, 'Patrones & Progreso')}
+        {TAB_BUTTON('matchups', <Swords className="w-4 h-4" />, 'Matchups')}
+        {TAB_BUTTON('rankings', <Trophy className="w-4 h-4" />, 'Percentil Global')}
       </div>
 
       {/* Tab Contents */}
       {activeTab === 'roles' && <RoleAnalysis matches={matches} />}
-
       {activeTab === 'farm' && <FarmAnalysis matches={matches} />}
-
       {activeTab === 'trends' && <TrendsChart matches={matches} />}
-
       {activeTab === 'patterns' && <MultiMatchPatterns matches={matches} />}
-
+      {activeTab === 'matchups' && <MatchupStats matches={matches} />}
       {activeTab === 'rankings' && <RankComparison rankings={rankings} />}
     </div>
   );

@@ -368,3 +368,25 @@ export async function getItemConstants(): Promise<Record<string, ItemConstant>> 
   itemConstantsCache = data;
   return data;
 }
+
+const heroMatchupsCache = new Map<number, { hero_id: number; games_played: number; wins: number }[]>();
+
+/**
+ * Fetches hero matchup statistics from OpenDota (/heroes/{hero_id}/matchups).
+ * Caches results in memory per heroId.
+ */
+export async function getHeroMatchups(
+  heroId: number
+): Promise<{ hero_id: number; games_played: number; wins: number }[]> {
+  const cached = heroMatchupsCache.get(heroId);
+  if (cached) {
+    return cached;
+  }
+
+  const data = await fetchWithRetry<{ hero_id: number; games_played: number; wins: number }[]>(
+    `${BASE_URL}/heroes/${heroId}/matchups`
+  );
+
+  heroMatchupsCache.set(heroId, data);
+  return data;
+}
