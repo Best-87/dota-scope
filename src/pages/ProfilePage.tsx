@@ -156,9 +156,9 @@ export const ProfilePage: React.FC = () => {
       const wr = Math.round((h.win / h.games) * 100);
       picks.push({
         hero: h,
-        tag: 'Safe Pick',
+        tag: 'Pick Seguro',
         tagColor: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
-        desc: `${wr}% win rate en ${h.games} partidas recientes.`,
+        desc: `${wr}% de victorias en ${h.games} partidas recientes.`,
       });
       used.add(h.hero_id);
     }
@@ -168,9 +168,9 @@ export const ProfilePage: React.FC = () => {
       const wr = Math.round((comfort.win / comfort.games) * 100);
       picks.push({
         hero: comfort,
-        tag: 'Comfort Pick',
+        tag: 'Pick Cómodo',
         tagColor: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
-        desc: `${comfort.games} partidas jugadas (${wr}% WR). Tu héroe más constante.`,
+        desc: `${comfort.games} partidas jugadas (${wr}% victorias). Tu héroe más constante.`,
       });
       used.add(comfort.hero_id);
     }
@@ -182,12 +182,79 @@ export const ProfilePage: React.FC = () => {
         hero: third,
         tag: 'En Racha',
         tagColor: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-        desc: `${wr}% win rate en tus últimas ${third.games} partidas.`,
+        desc: `${wr}% de victorias en tus últimas ${third.games} partidas.`,
       });
     }
 
     return picks;
   }, [recentHeroes]);
+
+  // Rendimiento por rol basado en matches recientes (lane_role)
+  const rolePerf = useMemo(() => {
+    const ROLE_LABELS: Record<number, string> = {
+      1: 'Safe Lane (Pos 1)',
+      2: 'Mid Lane (Pos 2)',
+      3: 'Offlane (Pos 3)',
+      4: 'Soft Support (Pos 4)',
+      5: 'Hard Support (Pos 5)',
+    };
+    const acc: Record<number, { wins: number; games: number; kda: number[] }> = {};
+    for (const m of matches) {
+      const role = m.lane_role;
+      if (!role || role < 1 || role > 5) continue;
+      if (!acc[role]) acc[role] = { wins: 0, games: 0, kda: [] };
+      if (didWin(m.player_slot, m.radiant_win)) acc[role].wins++;
+      acc[role].games++;
+      if (m.deaths === 0) {
+        acc[role].kda.push(m.kills + m.assists);
+      } else {
+        acc[role].kda.push((m.kills + m.assists) / m.deaths);
+      }
+    }
+    return Object.entries(acc)
+      .filter(([, v]) => v.games >= 3)
+      .map(([roleStr, v]) => {
+        const role = Number(roleStr);
+        const wr = Math.round((v.wins / v.games) * 100);
+        const avgKda = v.kda.length > 0
+          ? (v.kda.reduce((s, x) => s + x, 0) / v.kda.length).toFixed(2)
+          : '0.00';
+        return { role, label: ROLE_LABELS[role] || `Rol ${role}`, wr, games: v.games, wins: v.wins, avgKda };
+      })
+      .sort((a, b) => b.games - a.games);
+  }, [matches]);
+
+  // Top héroes con métricas medias de GPM, XPM y KDA (desde matches recientes)
+  const topHeroesExtended = useMemo(() => {
+    const acc: Record<number, { kills: number; deaths: number; assists: number; gpm: number; xpm: number; games: number; wins: number }> = {};
+    for (const m of matches) {
+      if (!acc[m.hero_id]) acc[m.hero_id] = { kills: 0, deaths: 0, assists: 0, gpm: 0, xpm: 0, games: 0, wins: 0 };
+      const e = acc[m.hero_id];
+      e.kills += m.kills;
+      e.deaths += m.deaths;
+      e.assists += m.assists;
+      e.gpm += m.gold_per_min ?? 0;
+      e.xpm += m.xp_per_min ?? 0;
+      e.games++;
+      if (didWin(m.player_slot, m.radiant_win)) e.wins++;
+    }
+    return Object.entries(acc)
+      .filter(([, v]) => v.games >= 3)
+      .map(([heroIdStr, v]) => {
+        const heroId = Number(heroIdStr);
+        const wr = Math.round((v.wins / v.games) * 100);
+        const avgKda = v.deaths === 0
+          ? (v.kills + v.assists).toFixed(1)
+          : ((v.kills + v.assists) / v.deaths).toFixed(2);
+        const avgGpm = Math.round(v.gpm / v.games);
+        const avgXpm = Math.round(v.xpm / v.games);
+        return { heroId, wr, games: v.games, wins: v.wins, avgKda, avgGpm, avgXpm };
+      })
+      .sort((a, b) => b.games - a.games)
+      .slice(0, 8);
+  }, [matches]);
+
+
 
   const heroPool = useMemo(() => {
     const valid = recentHeroes
@@ -462,7 +529,7 @@ export const ProfilePage: React.FC = () => {
                 </div>
                 <div className="text-xs font-mono mt-1.5">
                   <span className={chartData.wr >= 50 ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold'}>
-                    {chartData.wr}% win rate
+                    {chartData.wr}% de victorias
                   </span>
                   <span className="ml-2 text-slate-500">· últimos {chartDays} días</span>
                 </div>
@@ -652,6 +719,83 @@ export const ProfilePage: React.FC = () => {
             </div>
           </div>
 
+          {/* Rendimiento por Rol */}
+          {rolePerf.length > 0 && (
+            <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-5 shadow-xl space-y-4">
+              <div className="flex items-center gap-2">
+                <TrendingUp className="w-4 h-4 text-red-400" />
+                <h2 className="text-base font-black text-white tracking-tight">Rendimiento por Rol</h2>
+                <span className="text-xs text-slate-500 font-mono">(mín. 3 partidas)</span>
+              </div>
+              <div className="space-y-2">
+                {rolePerf.map((r) => {
+                  const barW = Math.max(4, r.wr);
+                  return (
+                    <div key={r.role} className="flex items-center gap-3">
+                      <div className="w-36 flex-shrink-0 text-xs font-semibold text-slate-300 truncate">{r.label}</div>
+                      <div className="flex-1 relative h-5 bg-slate-900 rounded-full overflow-hidden">
+                        <div
+                          className={`absolute left-0 top-0 h-full rounded-full transition-all ${r.wr >= 55 ? 'bg-emerald-500' : r.wr >= 45 ? 'bg-amber-500' : 'bg-rose-500'}`}
+                          style={{ width: `${barW}%` }}
+                        />
+                        <span className="absolute inset-0 flex items-center justify-center text-[11px] font-black font-mono text-white drop-shadow">
+                          {r.wr}%
+                        </span>
+                      </div>
+                      <div className="text-xs font-mono text-slate-400 w-20 text-right flex-shrink-0">
+                        {r.wins}V-{r.games - r.wins}D · KDA {r.avgKda}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Top Héroes con KDA / GPM / XPM */}
+          {topHeroesExtended.length > 0 && (
+            <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-5 shadow-xl space-y-4">
+              <div className="flex items-center gap-2">
+                <Flame className="w-4 h-4 text-amber-400" />
+                <h2 className="text-base font-black text-white tracking-tight">Top Héroes — Métricas Medias</h2>
+                <span className="text-xs text-slate-500 font-mono">(partidas recientes)</span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="text-slate-500 uppercase tracking-wider border-b border-white/[0.06]">
+                      <th className="text-left pb-2 font-bold">Héroe</th>
+                      <th className="text-center pb-2 font-bold">Partidas</th>
+                      <th className="text-center pb-2 font-bold">WR%</th>
+                      <th className="text-center pb-2 font-bold">KDA</th>
+                      <th className="text-center pb-2 font-bold">GPM</th>
+                      <th className="text-center pb-2 font-bold">XPM</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.04]">
+                    {topHeroesExtended.map((h) => (
+                      <tr key={h.heroId} className="hover:bg-white/[0.02] transition">
+                        <td className="py-2 pr-2">
+                          <div className="flex items-center gap-2">
+                            <HeroIcon heroId={h.heroId} size="sm" />
+                            <span className="font-semibold text-slate-200 truncate max-w-[90px]">{getHeroName(h.heroId)}</span>
+                          </div>
+                        </td>
+                        <td className="py-2 text-center font-mono text-slate-300">{h.games}</td>
+                        <td className={`py-2 text-center font-mono font-bold ${h.wr >= 55 ? 'text-emerald-400' : h.wr >= 45 ? 'text-amber-400' : 'text-rose-400'}`}>
+                          {h.wr}%
+                        </td>
+                        <td className="py-2 text-center font-mono text-slate-300">{h.avgKda}</td>
+                        <td className="py-2 text-center font-mono text-amber-300">{h.avgGpm}</td>
+                        <td className="py-2 text-center font-mono text-sky-300">{h.avgXpm}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
           {/* Post-Match Quick Review */}
           {matches.length > 0 && (
             <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-5 shadow-xl space-y-3">
@@ -674,7 +818,7 @@ export const ProfilePage: React.FC = () => {
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
                             <span className={`text-[10px] font-black ${won ? 'text-emerald-400' : 'text-rose-400'}`}>
-                              {won ? 'WIN' : 'LOSS'}
+                              {won ? 'V' : 'D'}
                             </span>
                             <span className="text-xs font-bold text-white truncate">{getHeroName(m.hero_id)}</span>
                           </div>
