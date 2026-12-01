@@ -151,6 +151,10 @@ export interface MatchPlayer extends RecentMatch {
   name?: string;
   rank_tier?: number | null;
   benchmarks?: Record<string, { raw: number; pct: number }>;
+
+  // Position heatmap (only in parsed matches)
+  // Format: { "row": { "col": count } } — Dota 2 map cell grid 0..127 or world coords
+  lane_pos?: Record<string, Record<string, number>>;
 }
 
 export interface PickBan {

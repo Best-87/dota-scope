@@ -8,6 +8,7 @@ import {
   RefreshCw,
   Target,
   Swords,
+  Filter,
 } from 'lucide-react';
 import { useMatches } from '../hooks/useMatches';
 import { usePlayer } from '../hooks/usePlayer';
@@ -19,17 +20,45 @@ import MultiMatchPatterns from '../components/analysis/MultiMatchPatterns';
 import MatchupStats from '../components/analysis/MatchupStats';
 import Loading from '../components/common/Loading';
 
+type GameModeFilter = 'all' | 'standard' | 'ranked' | 'turbo';
+
+const NON_STANDARD_GAME_MODES = new Set([7, 9, 10, 11, 15, 18, 19, 20, 21, 23, 24]);
+const NON_STANDARD_LOBBY_TYPES = new Set([1, 3, 4, 8]);
+
+const MODE_FILTER_OPTIONS: { id: GameModeFilter; label: string; title: string }[] = [
+  { id: 'all', label: 'Todas', title: 'Incluir todos los modos de juego' },
+  { id: 'standard', label: 'Estándar', title: 'Excluir Turbo, Ability Draft, Eventos y Custom' },
+  { id: 'ranked', label: 'Ranked', title: 'Solo partidas clasificatorias (Ranked)' },
+  { id: 'turbo', label: 'Turbo', title: 'Solo partidas Turbo' },
+];
+
 export const AnalysisPage: React.FC = () => {
   const { accountId: routeAccountId } = useParams<{ accountId: string }>();
   const navigate = useNavigate();
   const accountId = routeAccountId ? Number(routeAccountId) : null;
 
   const [matchLimit, setMatchLimit] = useState<number>(100);
+  const [modeFilter, setModeFilter] = useState<GameModeFilter>('all');
   const matchFilters = useMemo(() => ({ limit: matchLimit }), [matchLimit]);
   const { matches, loading: matchesLoading, refetch } = useMatches(accountId, matchFilters);
   const { rankings } = usePlayer(accountId);
 
   const [activeTab, setActiveTab] = useState<'roles' | 'farm' | 'trends' | 'patterns' | 'matchups' | 'rankings'>('roles');
+
+  const filteredMatches = useMemo(() => {
+    if (modeFilter === 'all') return matches;
+    if (modeFilter === 'standard') {
+      return matches.filter(
+        (m) => !NON_STANDARD_GAME_MODES.has(m.game_mode) && !NON_STANDARD_LOBBY_TYPES.has(m.lobby_type)
+      );
+    }
+    if (modeFilter === 'ranked') {
+      return matches.filter(
+        (m) => m.lobby_type === 7 || m.lobby_type === 6 || m.game_mode === 22
+      );
+    }
+    return matches.filter((m) => m.game_mode === 23);
+  }, [matches, modeFilter]);
 
   if (!accountId || isNaN(accountId)) {
     return (
@@ -67,6 +96,8 @@ export const AnalysisPage: React.FC = () => {
     </button>
   );
 
+  const noFilteredMatches = activeTab !== 'rankings' && matches.length > 0 && filteredMatches.length === 0;
+
   return (
     <div className="space-y-6">
       {/* Page Header */}
@@ -76,11 +107,34 @@ export const AnalysisPage: React.FC = () => {
             Análisis de Rendimiento Avanzado
           </h1>
           <p className="text-xs text-gray-400 mt-1">
-            Desglose táctico de roles, eficiencia de oro, patrones de victoria y percentil competitivo ({matches.length} partidas analizadas)
+            Desglose táctico de roles, eficiencia de oro, patrones de victoria y percentil competitivo (
+            {modeFilter === 'all'
+              ? `${matches.length} partidas analizadas`
+              : `${filteredMatches.length} de ${matches.length} partidas analizadas`}
+            )
           </p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-1 bg-slate-900/90 border border-slate-800 p-1 rounded-xl text-xs font-semibold">
+            <Filter className="w-3.5 h-3.5 text-slate-500 ml-1.5 mr-0.5" />
+            {MODE_FILTER_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                title={opt.title}
+                onClick={() => setModeFilter(opt.id)}
+                className={`px-2.5 py-1 rounded-lg transition ${
+                  modeFilter === opt.id
+                    ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
+                    : 'text-gray-400 hover:text-white'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
           <div className="flex items-center gap-1 bg-slate-900/90 border border-slate-800 p-1 rounded-xl text-xs font-semibold">
             {[20, 50, 100, 200].map((lim) => (
               <button
@@ -121,12 +175,30 @@ export const AnalysisPage: React.FC = () => {
       </div>
 
       {/* Tab Contents */}
-      {activeTab === 'roles' && <RoleAnalysis matches={matches} />}
-      {activeTab === 'farm' && <FarmAnalysis matches={matches} />}
-      {activeTab === 'trends' && <TrendsChart matches={matches} />}
-      {activeTab === 'patterns' && <MultiMatchPatterns matches={matches} />}
-      {activeTab === 'matchups' && <MatchupStats matches={matches} />}
-      {activeTab === 'rankings' && <RankComparison rankings={rankings} />}
+      {noFilteredMatches ? (
+        <div className="bg-slate-900/80 border border-slate-800/90 rounded-2xl p-8 text-center space-y-3">
+          <Filter className="w-8 h-8 text-slate-500 mx-auto" />
+          <p className="text-sm font-semibold text-slate-300">
+            No hay partidas recientes que coincidan con el filtro seleccionado.
+          </p>
+          <button
+            type="button"
+            onClick={() => setModeFilter('all')}
+            className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition"
+          >
+            Mostrar todas las partidas
+          </button>
+        </div>
+      ) : (
+        <>
+          {activeTab === 'roles' && <RoleAnalysis matches={filteredMatches} />}
+          {activeTab === 'farm' && <FarmAnalysis matches={filteredMatches} />}
+          {activeTab === 'trends' && <TrendsChart matches={filteredMatches} />}
+          {activeTab === 'patterns' && <MultiMatchPatterns matches={filteredMatches} />}
+          {activeTab === 'matchups' && <MatchupStats matches={filteredMatches} />}
+          {activeTab === 'rankings' && <RankComparison rankings={rankings} />}
+        </>
+      )}
     </div>
   );
 };

@@ -13,11 +13,13 @@ import {
   PlayCircle,
   Coins,
   Compass,
+  MapPin,
 } from 'lucide-react';
 import { useMatchDetail } from '../hooks/useMatchDetail';
 import MatchDetailComponent from '../components/match/MatchDetail';
 import GoldXpGraph from '../components/match/GoldXpGraph';
 import WardMap from '../components/match/WardMap';
+import PositionHeatmap from '../components/match/PositionHeatmap';
 import ItemTimeline from '../components/match/ItemTimeline';
 import MatchAutopsy from '../components/match/MatchAutopsy';
 import ResourceRecommender from '../components/match/ResourceRecommender';
@@ -47,7 +49,7 @@ export const MatchPage: React.FC = () => {
   } = useMatchDetail(matchId);
 
   const [activeTab, setActiveTab] = useState<
-    'autopsy' | 'laning' | 'learning' | 'scoreboard' | 'gold_xp' | 'wards' | 'items'
+    'autopsy' | 'laning' | 'learning' | 'scoreboard' | 'gold_xp' | 'wards' | 'position' | 'items'
   >('autopsy');
 
   const heroNameMap = useMemo(() => {
@@ -64,6 +66,15 @@ export const MatchPage: React.FC = () => {
     if (!match) return null;
     return analyzeMatchLoss(match, accountId);
   }, [match, accountId]);
+
+  const hasPositionData = useMemo(() => {
+    if (!match) return false;
+    const isParsed = typeof match.version === 'number' && match.version > 0;
+    return Boolean(
+      isParsed &&
+        match.players?.some((p) => p.lane_pos && Object.keys(p.lane_pos).length > 0)
+    );
+  }, [match]);
 
   if (!matchId || isNaN(matchId)) {
     return (
@@ -240,6 +251,20 @@ export const MatchPage: React.FC = () => {
           <span>Mapa de Wards</span>
         </button>
 
+        {hasPositionData && (
+          <button
+            onClick={() => setActiveTab('position')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition shrink-0 ${
+              activeTab === 'position'
+                ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40 shadow'
+                : 'text-gray-400 hover:text-gray-200 hover:bg-slate-900/60'
+            }`}
+          >
+            <MapPin className="w-4 h-4 text-sky-400" />
+            <span>Mapa de Posición</span>
+          </button>
+        )}
+
         <button
           onClick={() => setActiveTab('items')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition shrink-0 ${
@@ -291,6 +316,10 @@ export const MatchPage: React.FC = () => {
       )}
 
       {activeTab === 'wards' && <WardMap match={match} />}
+
+      {activeTab === 'position' && (
+        <PositionHeatmap match={match} focusAccountId={accountId} />
+      )}
 
       {activeTab === 'items' && <ItemTimeline match={match} />}
     </div>
