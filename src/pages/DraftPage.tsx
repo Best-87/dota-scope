@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Swords,
   Shield,
@@ -6,7 +7,6 @@ import {
   Zap,
   Flame,
   Sparkles,
-  Heart,
   HeartHandshake,
   Lock,
   Plus,
@@ -18,12 +18,15 @@ import {
   Info,
   TrendingUp,
   Target,
-  Eye,
   Trophy,
-  HelpCircle,
-  ArrowRight,
   Sparkle,
+  UserCheck,
+  ArrowLeftRight,
 } from 'lucide-react';
+import { usePlayerContext } from '../context/PlayerContext';
+import { useConstants } from '../hooks/useConstants';
+import { getHeroes, getHeroMatchups } from '../api/opendota';
+import type { HeroStats } from '../api/types';
 
 /* =========================================================================
    Types & Interfaces
@@ -449,39 +452,17 @@ const SYNERGY_DEFINITIONS: SynergyDefinition[] = [
    Draft Helper Functions
    ========================================================================= */
 
-const loadHeroesFromStorage = (): Hero[] | null => {
-  try {
-    const raw = localStorage.getItem(HEROES_CACHE_KEY);
-    if (!raw) return null;
-    const data = JSON.parse(raw);
-    if (Date.now() - data.timestamp < CACHE_TTL_MS && Array.isArray(data.heroes) && data.heroes.length > 0) {
-      return data.heroes;
-    }
-  } catch (e) {
-    console.warn('No se pudo leer la caché de héroes de Dota 2:', e);
-  }
-  return null;
-};
-
-const saveHeroesToStorage = (heroes: Hero[]) => {
-  try {
-    localStorage.setItem(
-      HEROES_CACHE_KEY,
-      JSON.stringify({
-        timestamp: Date.now(),
-        heroes,
-      })
-    );
-  } catch (e) {
-    console.warn('No se pudo guardar la caché de héroes:', e);
-  }
-};
+const MIN_MATCHUP_SAMPLE = 30;
 
 /* =========================================================================
    Main Component: DraftPage
    ========================================================================= */
 
 export const DraftPage: React.FC = () => {
+  const navigate = useNavigate();
+  const { accountId } = usePlayerContext();
+  const { heroes: constantHeroes } = useConstants();
+
   // Team slots (5 for Radiant, 5 for Dire)
   const [radiant, setRadiant] = useState<TeamSlot[]>([
     { hero: null },
@@ -498,55 +479,57 @@ export const DraftPage: React.FC = () => {
     { hero: null },
   ]);
 
-  // All available heroes
-  const [heroes, setHeroes] = useState<Hero[]>(() => {
-    const cached = loadHeroesFromStorage();
-    return cached && cached.length > 0 ? cached : FALLBACK_HEROES;
-  });
-  const [loadingHeroes, setLoadingHeroes] = useState<boolean>(false);
+  // User's team side ('radiant' | 'dire')
+  const [userSide, setUserSide] = useState<'radiant' | 'dire'>('radiant');
+
+  // All available heroes from shared useConstants cache + FALLBACK_HEROES
+  const heroes = useMemo<Hero[]>(() => {
+    const vals = Object.values(constantHeroes || {});
+    if (vals.length > 0) {
+      return [...vals].sort((a, b) => (a.localized_name || '').localeCompare(b.localized_name || ''));
+    }
+    return FALLBACK_HEROES;
+  }, [constantHeroes]);
+
+  // Logged-in player's recent hero pool (last 90 days)
+  const [playerHeroStats, setPlayerHeroStats] = useState<HeroStats[]>([]);
+  useEffect(() => {
+    if (!accountId) {
+      setPlayerHeroStats([]);
+      return;
+    }
+    let active = true;
+    getHeroes(accountId, 90)
+      .then((data) => {
+        if (active) setPlayerHeroStats(Array.isArray(data) ? data : []);
+      })
+      .catch(() => {
+        if (active) setPlayerHeroStats([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [accountId]);
+
+  const playerHeroStatsMap = useMemo(() => {
+    const map = new Map<number, { games: number; win: number; wr: number }>();
+    for (const h of playerHeroStats) {
+      if (h.games > 0) {
+        map.set(h.hero_id, {
+          games: h.games,
+          win: h.win,
+          wr: Math.round((h.win / h.games) * 100),
+        });
+      }
+    }
+    return map;
+  }, [playerHeroStats]);
 
   // Hero Picker Modal state
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerTarget, setPickerTarget] = useState<{ team: 'radiant' | 'dire'; slotIndex: number } | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [attrFilter, setAttrFilter] = useState<'all' | 'str' | 'agi' | 'int' | 'uni'>('all');
-
-  // Fetch heroes from OpenDota API on mount with 24h cache
-  useEffect(() => {
-    const cached = loadHeroesFromStorage();
-    if (cached && cached.length > 0) {
-      setHeroes(cached);
-      return;
-    }
-
-    let isMounted = true;
-    setLoadingHeroes(true);
-
-    fetch('https://api.opendota.com/api/constants/heroes')
-      .then((res) => {
-        if (!res.ok) throw new Error(`Status ${res.status}`);
-        return res.json();
-      })
-      .then((data) => {
-        if (!isMounted) return;
-        const list: Hero[] = Array.isArray(data) ? data : Object.values(data);
-        if (list && list.length > 0) {
-          list.sort((a, b) => (a.localized_name || '').localeCompare(b.localized_name || ''));
-          setHeroes(list);
-          saveHeroesToStorage(list);
-        }
-      })
-      .catch((err) => {
-        console.warn('Fallo al conectar con OpenDota API constants, usando héroes locales:', err);
-      })
-      .finally(() => {
-        if (isMounted) setLoadingHeroes(false);
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+  const [attrFilter, setAttrFilter] = useState<'all' | 'str' | 'agi' | 'int' | 'uni' | 'mypool'>('all');
 
   // Keyboard escape closes modal
   useEffect(() => {
@@ -571,16 +554,72 @@ export const DraftPage: React.FC = () => {
   const activeRadiantHeroes = useMemo(() => radiant.map((s) => s.hero).filter((h): h is Hero => h !== null), [radiant]);
   const activeDireHeroes = useMemo(() => dire.map((s) => s.hero).filter((h): h is Hero => h !== null), [dire]);
 
+  // Ally vs Enemy based on userSide
+  const allyHeroes = userSide === 'radiant' ? activeRadiantHeroes : activeDireHeroes;
+  const enemyHeroes = userSide === 'radiant' ? activeDireHeroes : activeRadiantHeroes;
+  const allySlots = userSide === 'radiant' ? radiant : dire;
+
+  // Fetch real OpenDota matchups for enemy heroes (uses RequestPool & heroMatchupsCache)
+  const [enemyMatchups, setEnemyMatchups] = useState<
+    Record<number, Map<number, { games: number; allyWinRate: number }>>
+  >({});
+
+  useEffect(() => {
+    const missingIds = enemyHeroes
+      .map((h) => h.id)
+      .filter((id) => !enemyMatchups[id]);
+
+    if (missingIds.length === 0) return;
+
+    let cancelled = false;
+    Promise.all(
+      missingIds.map(async (enemyId) => {
+        try {
+          const list = await getHeroMatchups(enemyId);
+          const map = new Map<number, { games: number; allyWinRate: number }>();
+          for (const item of list) {
+            if (item.games_played >= MIN_MATCHUP_SAMPLE) {
+              const enemyWr = item.wins / item.games_played;
+              map.set(item.hero_id, {
+                games: item.games_played,
+                allyWinRate: Math.round((1 - enemyWr) * 1000) / 10,
+              });
+            }
+          }
+          return [enemyId, map] as const;
+        } catch {
+          return null;
+        }
+      })
+    ).then((results) => {
+      if (cancelled) return;
+      const updates: Record<number, Map<number, { games: number; allyWinRate: number }>> = {};
+      for (const r of results) {
+        if (r) updates[r[0]] = r[1];
+      }
+      if (Object.keys(updates).length > 0) {
+        setEnemyMatchups((prev) => ({ ...prev, ...updates }));
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [enemyHeroes, enemyMatchups]);
+
   // Filtered heroes in modal
   const filteredPickerHeroes = useMemo(() => {
-    return heroes.filter((hero) => {
-      // Attribute filter
-      if (attrFilter === 'str' && hero.primary_attr !== 'str') return false;
-      if (attrFilter === 'agi' && hero.primary_attr !== 'agi') return false;
-      if (attrFilter === 'int' && hero.primary_attr !== 'int') return false;
-      if (attrFilter === 'uni' && hero.primary_attr !== 'all') return false;
+    const base = heroes.filter((hero) => {
+      if (attrFilter === 'mypool') {
+        const stats = playerHeroStatsMap.get(hero.id);
+        if (!stats || stats.games < 3) return false;
+      } else {
+        if (attrFilter === 'str' && hero.primary_attr !== 'str') return false;
+        if (attrFilter === 'agi' && hero.primary_attr !== 'agi') return false;
+        if (attrFilter === 'int' && hero.primary_attr !== 'int') return false;
+        if (attrFilter === 'uni' && hero.primary_attr !== 'all') return false;
+      }
 
-      // Text search
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase().trim();
         const matchesName = hero.localized_name.toLowerCase().includes(query);
@@ -589,7 +628,16 @@ export const DraftPage: React.FC = () => {
       }
       return true;
     });
-  }, [heroes, attrFilter, searchQuery]);
+
+    if (attrFilter === 'mypool') {
+      return [...base].sort((a, b) => {
+        const sa = playerHeroStatsMap.get(a.id);
+        const sb = playerHeroStatsMap.get(b.id);
+        return (sb?.wr ?? 0) - (sa?.wr ?? 0) || (sb?.games ?? 0) - (sa?.games ?? 0);
+      });
+    }
+    return base;
+  }, [heroes, attrFilter, searchQuery, playerHeroStatsMap]);
 
   // Open picker for a slot
   const handleOpenPicker = (team: 'radiant' | 'dire', slotIndex: number) => {
@@ -666,16 +714,16 @@ export const DraftPage: React.FC = () => {
     ]);
   };
 
-  // Quick pick counter into Radiant if empty slot exists
-  const handleQuickPickForRadiant = (hero: Hero) => {
-    const emptyIndex = radiant.findIndex((s) => s.hero === null);
-    if (emptyIndex !== -1) {
-      setRadiant((prev) => {
-        const next = [...prev];
-        next[emptyIndex] = { hero };
-        return next;
-      });
-    }
+  // Quick pick counter into user's team if empty slot exists
+  const handleQuickPickForAlly = (hero: Hero) => {
+    const setter = userSide === 'radiant' ? setRadiant : setDire;
+    setter((prev) => {
+      const emptyIndex = prev.findIndex((s) => s.hero === null);
+      if (emptyIndex === -1) return prev;
+      const next = [...prev];
+      next[emptyIndex] = { hero };
+      return next;
+    });
   };
 
   /* =========================================================================
@@ -752,16 +800,17 @@ export const DraftPage: React.FC = () => {
     ];
   }, [activeRadiantHeroes, activeDireHeroes]);
 
-  // 2. Counters Analysis
+  // 2. Counters Analysis (Curated DB + OpenDota real matchups >= 30 games)
   const countersAnalysis = useMemo(() => {
-    return activeDireHeroes.map((direHero) => {
-      const dbEntry = HERO_COUNTERS_DB[direHero.localized_name];
+    return enemyHeroes.map((enemyHero) => {
+      const dbEntry = HERO_COUNTERS_DB[enemyHero.localized_name];
+      const realMatchups = enemyMatchups[enemyHero.id];
 
-      // Check if radiant has a counter for this hero
+      // Check if ally team has a counter for this hero
       let neutralizedBy: { hero: Hero; reason: string } | null = null;
 
       if (dbEntry) {
-        for (const ally of activeRadiantHeroes) {
+        for (const ally of allyHeroes) {
           const match = dbEntry.counteredBy.find(
             (c) => c.name.toLowerCase() === ally.localized_name.toLowerCase()
           );
@@ -772,30 +821,64 @@ export const DraftPage: React.FC = () => {
         }
       }
 
-      // If not neutralized, suggest 2-3 heroes
+      if (!neutralizedBy && realMatchups) {
+        for (const ally of allyHeroes) {
+          const stat = realMatchups.get(ally.id);
+          if (stat && stat.allyWinRate >= 53) {
+            neutralizedBy = {
+              hero: ally,
+              reason: `Ventaja estadística en OpenDota: ${stat.allyWinRate}% de victorias frente a ${enemyHero.localized_name} (${stat.games} partidas).`,
+            };
+            break;
+          }
+        }
+      }
+
+      // If not neutralized, suggest up to 3 heroes
       const suggestedPicks: Array<{ hero: Hero; reason: string }> = [];
+      const suggestedIds = new Set<number>();
+
       if (!neutralizedBy) {
         if (dbEntry && dbEntry.counteredBy) {
           for (const item of dbEntry.counteredBy) {
-            // Check if already drafted anywhere
             const cand = heroes.find(
               (h) => h.localized_name.toLowerCase() === item.name.toLowerCase()
             );
-            if (cand && !pickedHeroIds.has(cand.id)) {
+            if (cand && !pickedHeroIds.has(cand.id) && !suggestedIds.has(cand.id)) {
               suggestedPicks.push({ hero: cand, reason: item.reason });
+              suggestedIds.add(cand.id);
               if (suggestedPicks.length >= 3) break;
             }
           }
         }
 
-        // Generic fallback suggestions based on roles if DB had no matches
+        // Supplement with OpenDota statistical counters (min 30 games)
+        if (suggestedPicks.length < 3 && realMatchups) {
+          const bestReal = Array.from(realMatchups.entries())
+            .filter(([id, st]) => !pickedHeroIds.has(id) && !suggestedIds.has(id) && st.allyWinRate >= 53)
+            .sort((a, b) => b[1].allyWinRate - a[1].allyWinRate || b[1].games - a[1].games);
+
+          for (const [candId, st] of bestReal) {
+            const cand = heroes.find((h) => h.id === candId);
+            if (cand) {
+              suggestedPicks.push({
+                hero: cand,
+                reason: `Matchup favorable en OpenDota: ${st.allyWinRate}% WR (${st.games} partidas).`,
+              });
+              suggestedIds.add(cand.id);
+              if (suggestedPicks.length >= 3) break;
+            }
+          }
+        }
+
+        // Generic fallback suggestions based on roles if neither DB nor OpenDota matched
         if (suggestedPicks.length === 0) {
-          if (direHero.roles?.includes('Nuker')) {
+          if (enemyHero.roles?.includes('Nuker')) {
             const am = heroes.find((h) => h.localized_name === 'Anti-Mage' && !pickedHeroIds.has(h.id));
             if (am) suggestedPicks.push({ hero: am, reason: 'Gran resistencia innata y castigo con Mana Void.' });
             const sil = heroes.find((h) => h.localized_name === 'Silencer' && !pickedHeroIds.has(h.id));
             if (sil) suggestedPicks.push({ hero: sil, reason: 'Silencio global desactiva sus hechizos en peleas.' });
-          } else if (direHero.roles?.includes('Carry')) {
+          } else if (enemyHero.roles?.includes('Carry')) {
             const axe = heroes.find((h) => h.localized_name === 'Axe' && !pickedHeroIds.has(h.id));
             if (axe) suggestedPicks.push({ hero: axe, reason: 'Control perforador de BKB y daño con giros.' });
             const lion = heroes.find((h) => h.localized_name === 'Lion' && !pickedHeroIds.has(h.id));
@@ -808,14 +891,92 @@ export const DraftPage: React.FC = () => {
       }
 
       return {
-        enemy: direHero,
+        enemy: enemyHero,
         neutralizedBy,
         suggestedPicks,
       };
     });
-  }, [activeDireHeroes, activeRadiantHeroes, heroes, pickedHeroIds]);
+  }, [enemyHeroes, allyHeroes, enemyMatchups, heroes, pickedHeroIds]);
 
-  // 3. Detected Synergies in Radiant
+  // 2B. Personalized Picks from Logged-In Player's Hero Pool
+  const personalPoolRecommendations = useMemo(() => {
+    if (!accountId || playerHeroStats.length === 0 || allyHeroes.length >= 5) return [];
+
+    const needsInitiator = !allyHeroes.some((h) => h.roles?.includes('Initiator'));
+    const needsSupport = !allyHeroes.some((h) => h.roles?.includes('Support'));
+    const needsDisabler = !allyHeroes.some((h) => h.roles?.includes('Disabler'));
+    const needsCarry = !allyHeroes.some((h) => h.roles?.includes('Carry'));
+    const needsDurable = !allyHeroes.some((h) => h.roles?.includes('Durable'));
+
+    const heroById = new Map(heroes.map((h) => [h.id, h]));
+    const candidates: Array<{
+      hero: Hero;
+      games: number;
+      wr: number;
+      score: number;
+      reasons: string[];
+    }> = [];
+
+    for (const st of playerHeroStats) {
+      if (st.games < 3 || pickedHeroIds.has(st.hero_id)) continue;
+      const hero = heroById.get(st.hero_id);
+      if (!hero) continue;
+
+      const wr = Math.round((st.win / st.games) * 100);
+      let score = wr * 0.6 + Math.min(20, st.games * 0.8);
+      const reasons: string[] = [`${wr}% WR (${st.games}p)`];
+
+      const coveredRoles: string[] = [];
+      if (needsInitiator && hero.roles?.includes('Initiator')) {
+        score += 12;
+        coveredRoles.push('Iniciación');
+      }
+      if (needsSupport && hero.roles?.includes('Support')) {
+        score += 12;
+        coveredRoles.push('Soporte');
+      }
+      if (needsDisabler && hero.roles?.includes('Disabler')) {
+        score += 10;
+        coveredRoles.push('CC');
+      }
+      if (needsCarry && hero.roles?.includes('Carry')) {
+        score += 10;
+        coveredRoles.push('Carry');
+      }
+      if (needsDurable && hero.roles?.includes('Durable')) {
+        score += 8;
+        coveredRoles.push('Tanque');
+      }
+      if (coveredRoles.length > 0) {
+        reasons.push(`Cubre: ${coveredRoles.slice(0, 2).join(', ')}`);
+      }
+
+      // Check counters against enemyHeroes
+      for (const enemy of enemyHeroes) {
+        const dbEntry = HERO_COUNTERS_DB[enemy.localized_name];
+        const isCuratedCounter = dbEntry?.counteredBy.some(
+          (c) => c.name.toLowerCase() === hero.localized_name.toLowerCase()
+        );
+        const realStat = enemyMatchups[enemy.id]?.get(hero.id);
+
+        if (isCuratedCounter) {
+          score += 15;
+          reasons.push(`Counter vs ${enemy.localized_name}`);
+        } else if (realStat && realStat.allyWinRate >= 52.5) {
+          score += 10 + (realStat.allyWinRate - 50);
+          reasons.push(`${realStat.allyWinRate}% vs ${enemy.localized_name}`);
+        } else if (realStat && realStat.allyWinRate <= 45) {
+          score -= 12;
+        }
+      }
+
+      candidates.push({ hero, games: st.games, wr, score, reasons });
+    }
+
+    return candidates.sort((a, b) => b.score - a.score).slice(0, 4);
+  }, [accountId, playerHeroStats, allyHeroes, enemyHeroes, enemyMatchups, heroes, pickedHeroIds]);
+
+  // 3. Detected Synergies in User's Team
   const detectedSynergies = useMemo(() => {
     const list: Array<{
       id: string;
@@ -826,7 +987,7 @@ export const DraftPage: React.FC = () => {
     }> = [];
 
     for (const syn of SYNERGY_DEFINITIONS) {
-      const res = syn.detect(activeRadiantHeroes);
+      const res = syn.detect(allyHeroes);
       if (res.active) {
         list.push({
           id: syn.id,
@@ -838,7 +999,7 @@ export const DraftPage: React.FC = () => {
       }
     }
     return list;
-  }, [activeRadiantHeroes]);
+  }, [allyHeroes]);
 
   // 4. Tactical Warnings
   const warnings = useMemo(() => {
@@ -849,11 +1010,13 @@ export const DraftPage: React.FC = () => {
       severity: 'critical' | 'high' | 'moderate' | 'info';
     }> = [];
 
-    if (activeRadiantHeroes.length === 0) return list;
+    if (allyHeroes.length === 0) return list;
+
+    const enemyLabel = userSide === 'radiant' ? 'Dire' : 'Radiant';
 
     // Check Initiators
-    const initiators = activeRadiantHeroes.filter((h) => h.roles?.includes('Initiator'));
-    if (initiators.length === 0 && activeRadiantHeroes.length >= 2) {
+    const initiators = allyHeroes.filter((h) => h.roles?.includes('Initiator'));
+    if (initiators.length === 0 && allyHeroes.length >= 2) {
       list.push({
         id: 'no_initiator',
         title: 'Sin iniciador — difícil empezar peleas',
@@ -864,8 +1027,8 @@ export const DraftPage: React.FC = () => {
     }
 
     // Check Supports
-    const supports = activeRadiantHeroes.filter((h) => h.roles?.includes('Support'));
-    if (supports.length === 0 && activeRadiantHeroes.length >= 2) {
+    const supports = allyHeroes.filter((h) => h.roles?.includes('Support'));
+    if (supports.length === 0 && allyHeroes.length >= 2) {
       list.push({
         id: 'no_support',
         title: 'Sin soporte — poca curación y visión',
@@ -876,7 +1039,7 @@ export const DraftPage: React.FC = () => {
     }
 
     // Check All Carries
-    const carries = activeRadiantHeroes.filter((h) => h.roles?.includes('Carry'));
+    const carries = allyHeroes.filter((h) => h.roles?.includes('Carry'));
     if (carries.length >= 4) {
       list.push({
         id: 'too_many_carries',
@@ -888,23 +1051,23 @@ export const DraftPage: React.FC = () => {
     }
 
     // Check Magic Burst vs lack of BKB / magic resistance
-    const direNukers = activeDireHeroes.filter((h) => h.roles?.includes('Nuker'));
-    const radiantTanks = activeRadiantHeroes.filter(
+    const enemyNukers = enemyHeroes.filter((h) => h.roles?.includes('Nuker'));
+    const allyTanks = allyHeroes.filter(
       (h) => h.roles?.includes('Durable') || h.localized_name === 'Anti-Mage'
     );
-    if (direNukers.length >= 2 && radiantTanks.length === 0 && activeRadiantHeroes.length >= 3) {
+    if (enemyNukers.length >= 2 && allyTanks.length === 0 && allyHeroes.length >= 3) {
       list.push({
         id: 'magic_vulnerability',
         title: 'Vulnerabilidad a daño mágico masivo',
         description:
-          'Dire cuenta con alto daño explosivo en sus hechizos. Tus núcleos necesitarán priorizar Black King Bar y tus apoyos un Pipe of Insight.',
+          `${enemyLabel} cuenta con alto daño explosivo en sus hechizos. Tus núcleos necesitarán priorizar Black King Bar y tus apoyos un Pipe of Insight.`,
         severity: 'moderate',
       });
     }
 
     // Check CC Disablers
-    const disablers = activeRadiantHeroes.filter((h) => h.roles?.includes('Disabler'));
-    if (disablers.length === 0 && activeRadiantHeroes.length >= 3) {
+    const disablers = allyHeroes.filter((h) => h.roles?.includes('Disabler'));
+    if (disablers.length === 0 && allyHeroes.length >= 3) {
       list.push({
         id: 'no_disablers',
         title: 'Falta de Control de Masas (CC)',
@@ -915,8 +1078,8 @@ export const DraftPage: React.FC = () => {
     }
 
     // Check Durable / Frontline
-    const durable = activeRadiantHeroes.filter((h) => h.roles?.includes('Durable'));
-    if (durable.length === 0 && activeRadiantHeroes.length >= 3) {
+    const durable = allyHeroes.filter((h) => h.roles?.includes('Durable'));
+    if (durable.length === 0 && allyHeroes.length >= 3) {
       list.push({
         id: 'no_frontline',
         title: 'Falta de línea frontal sólida',
@@ -927,7 +1090,7 @@ export const DraftPage: React.FC = () => {
     }
 
     return list;
-  }, [activeRadiantHeroes, activeDireHeroes]);
+  }, [allyHeroes, enemyHeroes, userSide]);
 
   // 5. Draft Score (0 - 100)
   const draftScoreData = useMemo(() => {
@@ -937,12 +1100,12 @@ export const DraftPage: React.FC = () => {
 
     let score = 50;
 
-    // Role completeness bonus (up to +25)
-    const hasInitiator = activeRadiantHeroes.some((h) => h.roles?.includes('Initiator'));
-    const hasSupport = activeRadiantHeroes.some((h) => h.roles?.includes('Support'));
-    const hasCarry = activeRadiantHeroes.some((h) => h.roles?.includes('Carry'));
-    const hasDurable = activeRadiantHeroes.some((h) => h.roles?.includes('Durable'));
-    const hasDisabler = activeRadiantHeroes.some((h) => h.roles?.includes('Disabler'));
+    // Role completeness bonus (up to +27)
+    const hasInitiator = allyHeroes.some((h) => h.roles?.includes('Initiator'));
+    const hasSupport = allyHeroes.some((h) => h.roles?.includes('Support'));
+    const hasCarry = allyHeroes.some((h) => h.roles?.includes('Carry'));
+    const hasDurable = allyHeroes.some((h) => h.roles?.includes('Durable'));
+    const hasDisabler = allyHeroes.some((h) => h.roles?.includes('Disabler'));
 
     if (hasInitiator) score += 6;
     if (hasSupport) score += 6;
@@ -950,10 +1113,10 @@ export const DraftPage: React.FC = () => {
     if (hasDurable) score += 4;
     if (hasDisabler) score += 5;
 
-    // Synergies bonus (+5 each, up to +20)
+    // Synergies bonus
     score += Math.min(20, detectedSynergies.length * 6);
 
-    // Counter advantage (+6 per neutralized enemy, -4 per uncountered enemy)
+    // Counter advantage
     const neutralizedCount = countersAnalysis.filter((c) => c.neutralizedBy !== null).length;
     const uncounteredCount = countersAnalysis.filter((c) => c.neutralizedBy === null).length;
     score += neutralizedCount * 5;
@@ -1002,7 +1165,7 @@ export const DraftPage: React.FC = () => {
     }
 
     return { score, label, color, barBg, advice };
-  }, [isAnalysisActive, activeRadiantHeroes, detectedSynergies, countersAnalysis, warnings]);
+  }, [isAnalysisActive, allyHeroes, detectedSynergies, countersAnalysis, warnings]);
 
   /* =========================================================================
      Render UI
@@ -1030,6 +1193,20 @@ export const DraftPage: React.FC = () => {
 
         {/* Global Action Buttons */}
         <div className="flex items-center gap-2.5 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setUserSide((s) => (s === 'radiant' ? 'dire' : 'radiant'))}
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold transition shadow-sm ${
+              userSide === 'radiant'
+                ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300 hover:bg-emerald-900/50'
+                : 'bg-rose-950/50 border-rose-500/40 text-rose-300 hover:bg-rose-900/50'
+            }`}
+            title="Cambiar en qué bando estás jugando para adaptar las recomendaciones"
+          >
+            <ArrowLeftRight className="w-3.5 h-3.5" />
+            <span>Tu Equipo: {userSide === 'radiant' ? 'Radiant' : 'Dire'}</span>
+          </button>
+
           <button
             onClick={handleLoadSampleDraft}
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-gray-200 transition shadow-sm hover:border-slate-600"
@@ -1065,7 +1242,10 @@ export const DraftPage: React.FC = () => {
               <span className="w-3.5 h-3.5 rounded-full bg-emerald-400 shadow-md shadow-emerald-500/50 animate-pulse" />
               <div>
                 <h2 className="text-lg font-bold text-emerald-400 tracking-wide flex items-center gap-2">
-                  Radiant <span className="text-xs px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 font-medium text-emerald-300">Tu Equipo</span>
+                  Radiant{' '}
+                  <span className="text-xs px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 font-medium text-emerald-300">
+                    {userSide === 'radiant' ? 'Tu Equipo' : 'Enemigos'}
+                  </span>
                 </h2>
                 <p className="text-[11px] text-gray-400">
                   {activeRadiantHeroes.length} de 5 héroes elegidos
@@ -1073,7 +1253,7 @@ export const DraftPage: React.FC = () => {
               </div>
             </div>
             <div className="text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-emerald-950/60 border border-emerald-500/40 text-emerald-300">
-              Aliados
+              {userSide === 'radiant' ? 'Aliados' : 'Rivales'}
             </div>
           </div>
 
@@ -1151,7 +1331,7 @@ export const DraftPage: React.FC = () => {
                           Seleccionar Héroe
                         </p>
                         <p className="text-xs text-gray-500">
-                          Haz clic para elegir aliado {index + 1}
+                          Haz clic para elegir {userSide === 'radiant' ? 'aliado' : 'enemigo'} {index + 1}
                         </p>
                       </div>
                     )}
@@ -1184,7 +1364,10 @@ export const DraftPage: React.FC = () => {
               <span className="w-3.5 h-3.5 rounded-full bg-rose-500 shadow-md shadow-rose-500/50 animate-pulse" />
               <div>
                 <h2 className="text-lg font-bold text-rose-400 tracking-wide flex items-center gap-2">
-                  Dire <span className="text-xs px-2 py-0.5 rounded-md bg-rose-500/15 border border-rose-500/30 font-medium text-rose-300">Enemigos</span>
+                  Dire{' '}
+                  <span className="text-xs px-2 py-0.5 rounded-md bg-rose-500/15 border border-rose-500/30 font-medium text-rose-300">
+                    {userSide === 'dire' ? 'Tu Equipo' : 'Enemigos'}
+                  </span>
                 </h2>
                 <p className="text-[11px] text-gray-400">
                   {activeDireHeroes.length} de 5 héroes elegidos
@@ -1192,7 +1375,7 @@ export const DraftPage: React.FC = () => {
               </div>
             </div>
             <div className="text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-rose-950/60 border border-rose-500/40 text-rose-300">
-              Rivales
+              {userSide === 'dire' ? 'Aliados' : 'Rivales'}
             </div>
           </div>
 
@@ -1269,7 +1452,7 @@ export const DraftPage: React.FC = () => {
                           Seleccionar Héroe
                         </p>
                         <p className="text-xs text-gray-500">
-                          Haz clic para elegir enemigo {index + 1}
+                          Haz clic para elegir {userSide === 'dire' ? 'aliado' : 'enemigo'} {index + 1}
                         </p>
                       </div>
                     )}
@@ -1536,7 +1719,8 @@ export const DraftPage: React.FC = () => {
                       <div className="flex items-center gap-2 flex-wrap md:max-w-xs">
                         {suggestedPicks.map((pick) => {
                           const pickImg = getHeroImageUrl(pick.hero);
-                          const canQuickPick = radiant.some((s) => s.hero === null);
+                          const canQuickPick = allySlots.some((s) => s.hero === null);
+                          const personalStat = playerHeroStatsMap.get(pick.hero.id);
 
                           return (
                             <div
@@ -1553,14 +1737,21 @@ export const DraftPage: React.FC = () => {
                                 <span className="text-xs font-bold text-gray-200 block truncate max-w-[90px]">
                                   {pick.hero.localized_name}
                                 </span>
-                                {canQuickPick && (
-                                  <button
-                                    onClick={() => handleQuickPickForRadiant(pick.hero)}
-                                    className="text-[10px] text-emerald-400 hover:text-emerald-300 font-semibold flex items-center gap-0.5"
-                                  >
-                                    <span>+ Elegir</span>
-                                  </button>
-                                )}
+                                <div className="flex items-center gap-1.5">
+                                  {canQuickPick && (
+                                    <button
+                                      onClick={() => handleQuickPickForAlly(pick.hero)}
+                                      className="text-[10px] text-emerald-400 hover:text-emerald-300 font-semibold flex items-center gap-0.5"
+                                    >
+                                      <span>+ Elegir</span>
+                                    </button>
+                                  )}
+                                  {personalStat && personalStat.games >= 3 && (
+                                    <span className="text-[9px] font-mono text-amber-300">
+                                      {personalStat.wr}%
+                                    </span>
+                                  )}
+                                </div>
                               </div>
                             </div>
                           );
@@ -1573,13 +1764,106 @@ export const DraftPage: React.FC = () => {
             </div>
           </div>
 
+          {/* 2B. Recomendaciones de Tu Pool Personal */}
+          <div className="bg-slate-900/80 border border-amber-500/25 rounded-3xl p-6 shadow-xl">
+            <div className="flex items-center justify-between gap-4 mb-4 flex-wrap">
+              <div>
+                <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                  <UserCheck className="w-5 h-5 text-amber-400" />
+                  Recomendaciones de Tu Pool Personal
+                </h3>
+                <p className="text-xs text-gray-400 mt-0.5">
+                  Héroes que dominas (mín. 3 partidas en 90 días), cruzados con roles faltantes y matchups de OpenDota
+                </p>
+              </div>
+              {accountId && personalPoolRecommendations.length > 0 && (
+                <span className="text-[11px] font-mono text-amber-300 bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded-xl">
+                  Basado en tu historial
+                </span>
+              )}
+            </div>
+
+            {!accountId ? (
+              <div className="p-5 rounded-2xl bg-slate-950/60 border border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <p className="text-xs text-gray-400">
+                  Conecta tu perfil de Steam para cruzar este draft con tu historial real de héroes y tasas de victoria.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => navigate('/search')}
+                  className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition flex-shrink-0"
+                >
+                  Conectar Perfil
+                </button>
+              </div>
+            ) : allyHeroes.length >= 5 ? (
+              <div className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800 text-xs text-gray-400 text-center">
+                Los 5 slots de tu equipo ya están ocupados. Libera un slot si deseas probar otra opción de tu pool.
+              </div>
+            ) : personalPoolRecommendations.length === 0 ? (
+              <div className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800 text-xs text-gray-400 text-center">
+                No se encontraron héroes disponibles en tus últimos 90 días con al menos 3 partidas jugadas.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {personalPoolRecommendations.map((rec) => {
+                  const img = getHeroImageUrl(rec.hero);
+                  const canPick = allySlots.some((s) => s.hero === null);
+                  return (
+                    <div
+                      key={rec.hero.id}
+                      className="p-3.5 rounded-2xl bg-slate-950/90 border border-slate-800 hover:border-amber-500/40 transition flex flex-col justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-3">
+                        <img
+                          src={img}
+                          alt={rec.hero.localized_name}
+                          className="w-11 h-11 rounded-xl object-cover border border-slate-700 flex-shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <div className="text-sm font-bold text-white truncate">
+                            {rec.hero.localized_name}
+                          </div>
+                          <div className={`text-xs font-mono font-bold ${rec.wr >= 55 ? 'text-emerald-400' : rec.wr >= 48 ? 'text-amber-300' : 'text-rose-400'}`}>
+                            {rec.wr}% WR · {rec.games}p
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap gap-1">
+                        {rec.reasons.slice(1).map((r, i) => (
+                          <span
+                            key={i}
+                            className="text-[10px] px-2 py-0.5 rounded-md bg-slate-900 border border-slate-700/80 text-gray-300"
+                          >
+                            {r}
+                          </span>
+                        ))}
+                      </div>
+
+                      {canPick && (
+                        <button
+                          type="button"
+                          onClick={() => handleQuickPickForAlly(rec.hero)}
+                          className="w-full py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-bold transition"
+                        >
+                          + Elegir en {userSide === 'radiant' ? 'Radiant' : 'Dire'}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
           {/* 3. Sinergias Detectadas */}
           <div className="bg-slate-900/80 border border-slate-800/90 rounded-3xl p-6 shadow-xl">
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h3 className="text-lg font-bold text-white flex items-center gap-2">
                   <Sparkles className="w-5 h-5 text-emerald-400" />
-                  Sinergias Detectadas en Radiant
+                  Sinergias Detectadas en {userSide === 'radiant' ? 'Radiant' : 'Dire'}
                 </h3>
                 <p className="text-xs text-gray-400 mt-0.5">
                   Combinaciones y combos tácticos activos entre tus selecciones
@@ -1672,7 +1956,7 @@ export const DraftPage: React.FC = () => {
               <div className="p-6 rounded-2xl bg-emerald-950/20 border border-emerald-500/30 text-center flex items-center justify-center gap-2">
                 <CheckCircle2 className="w-5 h-5 text-emerald-400" />
                 <span className="text-sm font-semibold text-emerald-300">
-                  ¡Excelente equilibrio! No se detectaron vulnerabilidades críticas en la alineación de Radiant.
+                  ¡Excelente equilibrio! No se detectaron vulnerabilidades críticas en tu alineación de {userSide === 'radiant' ? 'Radiant' : 'Dire'}.
                 </span>
               </div>
             ) : (
@@ -1680,6 +1964,14 @@ export const DraftPage: React.FC = () => {
                 {warnings.map((warn) => {
                   const isCritical = warn.severity === 'critical';
                   const isHigh = warn.severity === 'high';
+                  const severityLabel =
+                    warn.severity === 'critical'
+                      ? 'Crítica'
+                      : warn.severity === 'high'
+                      ? 'Alta'
+                      : warn.severity === 'moderate'
+                      ? 'Moderada'
+                      : 'Info';
 
                   return (
                     <div
@@ -1713,7 +2005,7 @@ export const DraftPage: React.FC = () => {
                                 : 'bg-slate-800 text-gray-400'
                             }`}
                           >
-                            {warn.severity}
+                            {severityLabel}
                           </span>
                         </div>
                         <p className="text-xs text-gray-400 mt-1 leading-relaxed">
@@ -1754,12 +2046,14 @@ export const DraftPage: React.FC = () => {
                         pickerTarget.team === 'radiant' ? 'text-emerald-400' : 'text-rose-400'
                       }
                     >
-                      {pickerTarget.team === 'radiant' ? 'Radiant (Aliados)' : 'Dire (Enemigos)'}
+                      {pickerTarget.team === 'radiant'
+                        ? `Radiant (${userSide === 'radiant' ? 'Aliados' : 'Enemigos'})`
+                        : `Dire (${userSide === 'dire' ? 'Aliados' : 'Enemigos'})`}
                     </span>{' '}
                     — Slot #{pickerTarget.slotIndex + 1}
                   </h3>
                   <p className="text-xs text-gray-400">
-                    Filtra por nombre, rol o atributo principal para tu estrategia
+                    Filtra por nombre, rol, atributo o tu pool personal
                   </p>
                 </div>
               </div>
@@ -1808,6 +2102,19 @@ export const DraftPage: React.FC = () => {
                 >
                   Todos
                 </button>
+                {accountId && (
+                  <button
+                    onClick={() => setAttrFilter('mypool')}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 transition flex-shrink-0 ${
+                      attrFilter === 'mypool'
+                        ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow'
+                        : 'text-gray-400 hover:text-amber-300 hover:bg-slate-900'
+                    }`}
+                  >
+                    <UserCheck className="w-3 h-3" />
+                    Mi Pool
+                  </button>
+                )}
                 <button
                   onClick={() => setAttrFilter('str')}
                   className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 transition ${
@@ -1866,6 +2173,7 @@ export const DraftPage: React.FC = () => {
                   {filteredPickerHeroes.map((hero) => {
                     const isAlreadyPicked = pickedHeroIds.has(hero.id);
                     const heroImg = getHeroImageUrl(hero);
+                    const pStat = playerHeroStatsMap.get(hero.id);
 
                     return (
                       <button
@@ -1893,7 +2201,7 @@ export const DraftPage: React.FC = () => {
                           {hero.localized_name}
                         </span>
 
-                        <div className="flex items-center gap-1 mt-1">
+                        <div className="flex items-center gap-1 mt-1 flex-wrap justify-center">
                           <span
                             className={`text-[9px] uppercase font-bold px-1.5 py-0.2 rounded ${
                               hero.primary_attr === 'str'
@@ -1907,6 +2215,19 @@ export const DraftPage: React.FC = () => {
                           >
                             {hero.primary_attr === 'all' ? 'UNI' : hero.primary_attr}
                           </span>
+                          {pStat && pStat.games >= 3 && (
+                            <span
+                              className={`text-[9px] font-mono font-bold px-1.5 rounded ${
+                                pStat.wr >= 55
+                                  ? 'text-emerald-300 bg-emerald-500/15'
+                                  : pStat.wr >= 45
+                                  ? 'text-amber-300 bg-amber-500/15'
+                                  : 'text-rose-300 bg-rose-500/15'
+                              }`}
+                            >
+                              {pStat.wr}% ({pStat.games})
+                            </span>
+                          )}
                         </div>
 
                         {isAlreadyPicked && (
