@@ -399,3 +399,26 @@ export async function getHeroMatchups(
   heroMatchupsCache.set(heroId, data);
   return data;
 }
+
+const heroItemPopularityCache = new Map<number, import('./types').HeroItemPopularity>();
+
+/**
+ * Fetches popular items per game stage from OpenDota (/heroes/{hero_id}/itemPopularity).
+ * Caches results in memory per heroId.
+ */
+export async function getHeroItemPopularity(
+  heroId: number
+): Promise<import('./types').HeroItemPopularity> {
+  const cached = heroItemPopularityCache.get(heroId);
+  if (cached) {
+    return cached;
+  }
+
+  const data = await fetchWithRetry<import('./types').HeroItemPopularity>(
+    `${BASE_URL}/heroes/${heroId}/itemPopularity`
+  );
+
+  heroItemPopularityCache.set(heroId, data);
+  return data;
+}
+

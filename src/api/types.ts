@@ -316,3 +316,11 @@ export interface HeroMatchup {
   games_played: number;
   wins: number;
 }
+
+export interface HeroItemPopularity {
+  start_game_items?: Record<string, number>;
+  early_game_items?: Record<string, number>;
+  mid_game_items?: Record<string, number>;
+  late_game_items?: Record<string, number>;
+}
+

@@ -237,25 +237,30 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({ match, focusAccountI
           </div>
 
           {/* Radar chart */}
-          <div className="w-full lg:w-56 h-44 flex-shrink-0">
-            <ResponsiveContainer width="100%" height="100%">
-              <RadarChart data={radarData} margin={{ top: 4, right: 20, bottom: 4, left: 20 }}>
-                <PolarGrid stroke="#334155" />
-                <PolarAngleAxis dataKey="subject" tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 600 }} />
-                <Radar name="Equipo" dataKey="score" stroke={isVictory ? '#34d399' : '#f87171'} fill={isVictory ? '#34d399' : '#f87171'} fillOpacity={0.25} strokeWidth={2} />
-                <Tooltip content={({ payload }) => {
-                  if (!payload?.length) return null;
-                  const d = payload[0].payload;
-                  const color = d.score >= 75 ? '#34d399' : d.score >= 50 ? '#fbbf24' : '#f87171';
-                  return (
-                    <div className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs font-mono">
-                      <span className="text-gray-400">{d.subject}: </span>
-                      <span style={{ color }}>{d.score}/100</span>
-                    </div>
-                  );
-                }} />
-              </RadarChart>
-            </ResponsiveContainer>
+          <div className="w-full lg:w-56 flex-shrink-0 flex flex-col items-center">
+            <div className="w-full h-44">
+              <ResponsiveContainer width="100%" height="100%">
+                <RadarChart data={radarData} margin={{ top: 4, right: 20, bottom: 4, left: 20 }}>
+                  <PolarGrid stroke="#334155" />
+                  <PolarAngleAxis dataKey="subject" tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 600 }} />
+                  <Radar name="Equipo" dataKey="score" stroke={isVictory ? '#34d399' : '#f87171'} fill={isVictory ? '#34d399' : '#f87171'} fillOpacity={0.25} strokeWidth={2} />
+                  <Tooltip content={({ payload }) => {
+                    if (!payload?.length) return null;
+                    const d = payload[0].payload;
+                    const color = d.score >= 75 ? '#34d399' : d.score >= 50 ? '#fbbf24' : '#f87171';
+                    return (
+                      <div className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs font-mono">
+                        <span className="text-gray-400">{d.subject}: </span>
+                        <span style={{ color }}>{d.score}/100</span>
+                      </div>
+                    );
+                  }} />
+                </RadarChart>
+              </ResponsiveContainer>
+            </div>
+            <span className="text-[10px] font-mono text-gray-500 text-center">
+              {autopsy.hasParsedTelemetry ? 'Métricas con telemetría parseada' : 'Estimación sin replay (±18 pts)'}
+            </span>
           </div>
         </div>
       </div>
@@ -416,8 +421,20 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({ match, focusAccountI
               </div>
               <div className="flex items-center gap-3">
                 <div className="text-right">
-                  <span className="text-[11px] text-gray-400 block">Puntaje</span>
+                  <span className="text-[11px] text-gray-400 block">Puntaje orientativo</span>
                   <span className="text-2xl font-black font-mono text-white">{activeRoleEval.score}<span className="text-xs text-gray-500 font-normal"> /100</span></span>
+                  <span
+                    className="block text-[10px] font-mono text-gray-500"
+                    title="Margen estimado según disponibilidad de replay parseado y certeza de rol"
+                  >
+                    {!autopsy.hasParsedTelemetry
+                      ? '±18 pts (sin parsear)'
+                      : activeRoleEval.positionConfidence === 'low'
+                        ? '±15 pts (rol inferido)'
+                        : activeRoleEval.positionConfidence === 'medium'
+                          ? '±12 pts'
+                          : '±8 pts'}
+                  </span>
                 </div>
                 <div className={`w-12 h-12 rounded-xl flex items-center justify-center font-black text-2xl font-mono shadow-xl ${getGradeBadge(activeRoleEval.grade)}`}>{activeRoleEval.grade}</div>
               </div>

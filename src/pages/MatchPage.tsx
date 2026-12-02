@@ -321,7 +321,7 @@ export const MatchPage: React.FC = () => {
         <PositionHeatmap match={match} focusAccountId={accountId} />
       )}
 
-      {activeTab === 'items' && <ItemTimeline match={match} />}
+      {activeTab === 'items' && <ItemTimeline match={match} focusAccountId={accountId} />}
     </div>
   );
 };
