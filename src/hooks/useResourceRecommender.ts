@@ -381,10 +381,14 @@ export function useResourceRecommender() {
 
       if (apiKey && apiKey.startsWith('AIza')) {
         try {
-          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+          const endpoint =
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
           const res = await fetch(endpoint, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': apiKey,
+            },
             signal,
             body: JSON.stringify({
               contents: [{ role: 'user', parts: [{ text: prompt }] }],

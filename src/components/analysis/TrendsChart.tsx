@@ -1,8 +1,10 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ResponsiveContainer,
   LineChart,
   Line,
+  BarChart,
+  Bar,
   XAxis,
   YAxis,
   Tooltip,
@@ -10,10 +12,15 @@ import {
   Legend,
   ReferenceLine,
 } from 'recharts';
-import { TrendingUp, Medal } from 'lucide-react';
+import { TrendingUp, Medal, Calendar } from 'lucide-react';
 import type { RecentMatch } from '../../api/types';
 import { didWin, calculateKDA, getRankName } from '../../utils/formatting';
 import { useConstants } from '../../hooks/useConstants';
+import HeroIcon from '../common/HeroIcon';
+import {
+  computeHistoricalPeriod,
+  computeWeeklyProgress,
+} from '../../utils/trainingProgress';
 
 interface TrendsChartProps {
   matches: RecentMatch[];
@@ -53,6 +60,14 @@ function tierColor(tier: number): string {
 
 export const TrendsChart: React.FC<TrendsChartProps> = ({ matches }) => {
   const { getHeroName } = useConstants();
+  const [selectedDays, setSelectedDays] = useState<7 | 14 | 30 | 60>(30);
+
+  const periodSummary = useMemo(
+    () => computeHistoricalPeriod(matches, selectedDays),
+    [matches, selectedDays]
+  );
+
+  const weeklyProgress = useMemo(() => computeWeeklyProgress(matches), [matches]);
 
   // Reverse matches so they read chronologically
   const chronological = useMemo(() => [...matches].reverse(), [matches]);
@@ -315,6 +330,138 @@ export const TrendsChart: React.FC<TrendsChartProps> = ({ matches }) => {
               </span>
             </div>
           </>
+        )}
+      </div>
+
+      {/* ── Gráfico 3: Progreso Competitivo Histórico (7/14/30/60d y Semanal) ── */}
+      <div className="bg-slate-900/80 border border-slate-800/90 rounded-2xl p-6 shadow-xl space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <Calendar className="w-5 h-5 text-sky-400" />
+              <h3 className="text-base font-bold text-white tracking-tight">
+                Progreso Competitivo Histórico ({selectedDays} días)
+              </h3>
+            </div>
+            <p className="text-xs text-gray-400 mt-0.5">{periodSummary.trendReason}</p>
+          </div>
+          <div className="flex items-center gap-1 bg-slate-950 border border-slate-800 p-1 rounded-xl text-xs font-mono">
+            {([7, 14, 30, 60] as const).map((d) => (
+              <button
+                key={d}
+                type="button"
+                onClick={() => setSelectedDays(d)}
+                className={`px-2.5 py-1 rounded-lg transition ${
+                  selectedDays === d
+                    ? 'bg-sky-600 text-white font-bold shadow-sm'
+                    : 'text-gray-400 hover:text-white'
+                }`}
+              >
+                {d}d
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+          <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-3">
+            <div className="text-gray-500 text-[11px]">Partidas</div>
+            <div className="text-lg font-black font-mono text-white mt-0.5">{periodSummary.matchesCount}</div>
+            <div className="text-[10px] font-mono text-gray-500">
+              {periodSummary.wins}V - {periodSummary.losses}D
+            </div>
+          </div>
+          <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-3">
+            <div className="text-gray-500 text-[11px]">Victorias %</div>
+            <div
+              className={`text-lg font-black font-mono mt-0.5 ${
+                periodSummary.winrate === null
+                  ? 'text-gray-500'
+                  : periodSummary.winrate >= 52
+                    ? 'text-emerald-400'
+                    : periodSummary.winrate >= 48
+                      ? 'text-amber-400'
+                      : 'text-rose-400'
+              }`}
+            >
+              {periodSummary.winrate !== null ? `${periodSummary.winrate}%` : 'N/D'}
+            </div>
+          </div>
+          <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-3">
+            <div className="text-gray-500 text-[11px]">GPM medio</div>
+            <div className="text-lg font-black font-mono text-amber-300 mt-0.5">
+              {periodSummary.avgGpm !== null ? periodSummary.avgGpm : 'N/D'}
+            </div>
+          </div>
+          <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-3">
+            <div className="text-gray-500 text-[11px]">XPM medio</div>
+            <div className="text-lg font-black font-mono text-sky-300 mt-0.5">
+              {periodSummary.avgXpm !== null ? periodSummary.avgXpm : 'N/D'}
+            </div>
+          </div>
+          <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-3">
+            <div className="text-gray-500 text-[11px]">KDA / Muertes</div>
+            <div className="text-lg font-black font-mono text-white mt-0.5">
+              {periodSummary.avgKda !== null ? periodSummary.avgKda : 'N/D'}
+            </div>
+            <div className="text-[10px] font-mono text-gray-500">
+              {periodSummary.avgDeaths !== null ? `${periodSummary.avgDeaths} muertes/p` : ''}
+            </div>
+          </div>
+          <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-3">
+            <div className="text-gray-500 text-[11px]">Héroe destacado</div>
+            {periodSummary.topHero ? (
+              <div className="flex items-center gap-2 mt-1">
+                <HeroIcon heroId={periodSummary.topHero.heroId} size="sm" />
+                <div className="min-w-0">
+                  <div className="font-bold text-gray-200 truncate text-[11px]">
+                    {getHeroName(periodSummary.topHero.heroId)}
+                  </div>
+                  <div className="text-[10px] font-mono text-emerald-400">
+                    {periodSummary.topHero.winrate}% ({periodSummary.topHero.games}p)
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="text-[11px] text-gray-500 mt-1">Mín. 3 partidas</div>
+            )}
+          </div>
+        </div>
+
+        {weeklyProgress.length >= 2 && (
+          <div>
+            <h4 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">
+              Evolución Semanal (GPM, XPM y % Victorias)
+            </h4>
+            <div className="h-56 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={weeklyProgress} margin={{ top: 5, right: 10, left: -15, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />
+                  <XAxis dataKey="weekLabel" stroke="#64748b" fontSize={11} tickLine={false} />
+                  <YAxis stroke="#64748b" fontSize={11} tickLine={false} axisLine={false} />
+                  <Tooltip
+                    content={({ active, payload }) => {
+                      if (!active || !payload?.length) return null;
+                      const d = payload[0].payload;
+                      return (
+                        <div className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono space-y-1">
+                          <div className="font-bold text-white">
+                            {d.weekLabel} ({d.wins}V/{d.games}p · {d.winrate}%)
+                          </div>
+                          <div className="text-amber-300">GPM medio: {d.avgGpm ?? 'N/D'}</div>
+                          <div className="text-sky-300">XPM medio: {d.avgXpm ?? 'N/D'}</div>
+                          <div className="text-gray-300">KDA medio: {d.avgKda}</div>
+                        </div>
+                      );
+                    }}
+                  />
+                  <Legend wrapperStyle={{ fontSize: '11px' }} />
+                  <Bar dataKey="avgGpm" name="GPM Medio" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="avgXpm" name="XPM Medio" fill="#38bdf8" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
         )}
       </div>
     </div>

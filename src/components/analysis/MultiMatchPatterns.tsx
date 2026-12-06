@@ -1,9 +1,31 @@
-import React, { useMemo } from 'react';
-import { Target, TrendingUp, TrendingDown, Minus, AlertTriangle, Award, Clock, ShieldAlert } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Target,
+  TrendingUp,
+  TrendingDown,
+  Minus,
+  AlertTriangle,
+  Award,
+  Clock,
+  ShieldAlert,
+  CheckCircle2,
+  Plus,
+  Trash2,
+} from 'lucide-react';
 import type { RecentMatch } from '../../api/types';
 import { didWin } from '../../utils/formatting';
 import HeroIcon from '../common/HeroIcon';
 import { useConstants } from '../../hooks/useConstants';
+import { usePlayerContext } from '../../context/PlayerContext';
+import {
+  METRIC_META,
+  detectTrainingGoalSuggestions,
+  evaluateTrainingGoal,
+  loadTrainingGoals,
+  saveTrainingGoals,
+  type TrainingGoal,
+  type TrainingGoalSuggestion,
+} from '../../utils/trainingProgress';
 
 interface MultiMatchPatternsProps {
   matches: RecentMatch[];
@@ -58,6 +80,52 @@ function calcPeriodStats(list: RecentMatch[]): PeriodStats {
 
 export const MultiMatchPatterns: React.FC<MultiMatchPatternsProps> = ({ matches }) => {
   const { getHeroName } = useConstants();
+  const { accountId } = usePlayerContext();
+  const effectiveAccountId = accountId ?? 0;
+
+  const [savedGoals, setSavedGoals] = useState<TrainingGoal[]>(() =>
+    effectiveAccountId ? loadTrainingGoals(effectiveAccountId) : []
+  );
+
+  useEffect(() => {
+    setSavedGoals(effectiveAccountId ? loadTrainingGoals(effectiveAccountId) : []);
+  }, [effectiveAccountId]);
+
+  const suggestions = useMemo(() => detectTrainingGoalSuggestions(matches), [matches]);
+
+  const evaluatedGoals = useMemo(
+    () => savedGoals.map((g) => evaluateTrainingGoal(g, matches)),
+    [savedGoals, matches]
+  );
+
+  const handleActivateSuggestion = (s: TrainingGoalSuggestion) => {
+    if (!effectiveAccountId) return;
+    if (savedGoals.some((g) => g.metric === s.metric && g.targetValue === s.targetValue)) return;
+    const latestMatch = matches[0];
+    const nextGoal: TrainingGoal = {
+      id: `${s.key}_${Date.now()}`,
+      accountId: effectiveAccountId,
+      title: s.title,
+      metric: s.metric,
+      targetValue: s.targetValue,
+      baselineValue: s.baselineValue,
+      targetGames: s.targetGames,
+      createdAtSec: latestMatch?.start_time ?? Math.floor(Date.now() / 1000),
+      baselineMatchId: latestMatch?.match_id ?? 0,
+      note: s.rationale,
+    };
+    const next = [nextGoal, ...savedGoals];
+    setSavedGoals(next);
+    saveTrainingGoals(effectiveAccountId, next);
+  };
+
+  const handleRemoveGoal = (id: string) => {
+    if (!effectiveAccountId) return;
+    const next = savedGoals.filter((g) => g.id !== id);
+    setSavedGoals(next);
+    saveTrainingGoals(effectiveAccountId, next);
+  };
+
   const analysis = useMemo(() => {
     if (matches.length < 4) return null;
 
@@ -347,13 +415,130 @@ export const MultiMatchPatterns: React.FC<MultiMatchPatternsProps> = ({ matches 
         </div>
       </div>
 
-      {/* 4. Objetivos de Entrenamiento */}
-      <div className="bg-slate-900/70 border border-slate-800 rounded-2xl p-5 space-y-3">
-        <h3 className="text-sm font-bold text-white flex items-center gap-2">
-          <Target className="w-4 h-4 text-red-400" />
-          Objetivos de Entrenamiento Personalizados
-        </h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+      {/* 4. Objetivos de Entrenamiento Persistentes (NF-01) */}
+      <div className="bg-slate-900/70 border border-slate-800 rounded-2xl p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold text-white flex items-center gap-2">
+              <Target className="w-4 h-4 text-red-400" />
+              Objetivos de Entrenamiento (Seguimiento Persistente)
+            </h3>
+            <p className="text-[11px] text-gray-400 mt-0.5">
+              Los objetivos activos se guardan localmente y miden métricas reales en tus próximas partidas (correlación estadística, no garantía causal).
+            </p>
+          </div>
+          <span className="text-[11px] font-mono text-gray-500">
+            {evaluatedGoals.length} activo(s)/histórico(s)
+          </span>
+        </div>
+
+        {/* Objetivos guardados con seguimiento partida a partida */}
+        {evaluatedGoals.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {evaluatedGoals.map((ev) => {
+              const meta = METRIC_META[ev.goal.metric];
+              const badgeCls =
+                ev.status === 'achieved'
+                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                  : ev.status === 'missed'
+                    ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+                    : 'bg-sky-500/20 text-sky-300 border-sky-500/40';
+              return (
+                <div
+                  key={ev.goal.id}
+                  className="bg-slate-950/75 border border-slate-800 rounded-xl p-4 space-y-2.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-white flex items-center gap-1.5">
+                        {ev.status === 'achieved' && (
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" />
+                        )}
+                        <span className="truncate">{ev.goal.title}</span>
+                      </div>
+                      <span className={`inline-block mt-1 text-[10px] font-mono px-2 py-0.5 rounded border ${badgeCls}`}>
+                        {ev.statusLabel}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveGoal(ev.goal.id)}
+                      title="Eliminar objetivo"
+                      className="p-1.5 rounded-lg text-gray-500 hover:text-rose-400 hover:bg-slate-800/80 transition"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all ${
+                        ev.status === 'achieved'
+                          ? 'bg-emerald-400'
+                          : ev.status === 'missed'
+                            ? 'bg-rose-400'
+                            : 'bg-sky-400'
+                      }`}
+                      style={{ width: `${ev.progressPct}%` }}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between text-[11px] font-mono text-gray-400">
+                    <span>
+                      Base: {ev.goal.baselineValue !== null ? ev.goal.baselineValue : 'N/D'}{' '}
+                      {meta.unit}
+                    </span>
+                    <span>
+                      Actual:{' '}
+                      <strong className="text-white">
+                        {ev.currentValue !== null ? `${ev.currentValue} ${meta.unit}`.trim() : 'Sin nuevas partidas'}
+                      </strong>
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Sugerencias detectadas para activar seguimiento */}
+        {suggestions.length > 0 && (
+          <div className="space-y-2 pt-1">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
+              Sugerencias detectadas (mín. 8 partidas)
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {suggestions.map((s) => {
+                const alreadySaved = savedGoals.some(
+                  (g) => g.metric === s.metric && g.targetValue === s.targetValue
+                );
+                return (
+                  <div
+                    key={s.key}
+                    className="rounded-xl p-4 border border-amber-500/25 bg-amber-950/15 flex flex-col justify-between gap-2.5"
+                  >
+                    <div className="space-y-1">
+                      <div className="text-xs font-bold text-white">{s.title}</div>
+                      <div className="text-xs text-gray-300 leading-relaxed">{s.rationale}</div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={alreadySaved || !effectiveAccountId}
+                      onClick={() => handleActivateSuggestion(s)}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 disabled:opacity-45 border border-amber-500/40 text-amber-200 text-xs font-semibold transition w-fit"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>{alreadySaved ? 'Ya en seguimiento' : 'Activar seguimiento (10 partidas)'}</span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Referencias rápidas del bloque */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
           {goals.map((g, i) => (
             <div
               key={i}
