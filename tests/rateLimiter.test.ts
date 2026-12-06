@@ -5,6 +5,7 @@ import {
   RequestPool,
   configureOpenDotaClientForTests,
   getMatch,
+  getMatches,
   getPlayer,
   parseRetryAfterMs,
 } from '../src/api/opendota.ts';
@@ -237,6 +238,48 @@ test('Deduplica peticiones GET simultáneas en vuelo y reutiliza caché TTL cort
     virtualNow += 30_000;
     await getPlayer(777);
     assert.equal(fetchCalls, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('getMatches incluye proyección de gold_per_min y xp_per_min por defecto', async () => {
+  let virtualNow = 300_000;
+  const originalFetch = globalThis.fetch;
+
+  configureOpenDotaClientForTests(
+    {
+      maxConcurrent: 4,
+      maxPerWindow: 50,
+      windowMs: 60_000,
+      minSpacingMs: 10,
+      nowFn: () => virtualNow,
+      sleepFn: async (ms: number) => {
+        virtualNow += ms;
+      },
+    },
+    {
+      nowFn: () => virtualNow,
+      sleepFn: async (ms: number) => {
+        virtualNow += ms;
+      },
+    }
+  );
+
+  let capturedUrl = '';
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    capturedUrl = String(input);
+    return new Response(JSON.stringify([{ match_id: 1, gold_per_min: 620, xp_per_min: 710 }]), {
+      status: 200,
+    });
+  }) as typeof fetch;
+
+  try {
+    const list = await getMatches(888, { limit: 50 });
+    assert.equal(list[0].gold_per_min, 620);
+    assert.ok(capturedUrl.includes('project=gold_per_min'));
+    assert.ok(capturedUrl.includes('project=xp_per_min'));
+    assert.ok(capturedUrl.includes('project=lane_role'));
   } finally {
     globalThis.fetch = originalFetch;
   }

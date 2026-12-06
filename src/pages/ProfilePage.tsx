@@ -222,15 +222,46 @@ export const ProfilePage: React.FC = () => {
 
   // Top héroes con métricas medias de GPM, XPM y KDA (desde matches recientes)
   const topHeroesExtended = useMemo(() => {
-    const acc: Record<number, { kills: number; deaths: number; assists: number; gpm: number; xpm: number; games: number; wins: number }> = {};
+    const acc: Record<
+      number,
+      {
+        kills: number;
+        deaths: number;
+        assists: number;
+        gpm: number;
+        gpmCount: number;
+        xpm: number;
+        xpmCount: number;
+        games: number;
+        wins: number;
+      }
+    > = {};
     for (const m of matches) {
-      if (!acc[m.hero_id]) acc[m.hero_id] = { kills: 0, deaths: 0, assists: 0, gpm: 0, xpm: 0, games: 0, wins: 0 };
+      if (!acc[m.hero_id]) {
+        acc[m.hero_id] = {
+          kills: 0,
+          deaths: 0,
+          assists: 0,
+          gpm: 0,
+          gpmCount: 0,
+          xpm: 0,
+          xpmCount: 0,
+          games: 0,
+          wins: 0,
+        };
+      }
       const e = acc[m.hero_id];
       e.kills += m.kills;
       e.deaths += m.deaths;
       e.assists += m.assists;
-      e.gpm += m.gold_per_min ?? 0;
-      e.xpm += m.xp_per_min ?? 0;
+      if (typeof m.gold_per_min === 'number' && Number.isFinite(m.gold_per_min)) {
+        e.gpm += m.gold_per_min;
+        e.gpmCount++;
+      }
+      if (typeof m.xp_per_min === 'number' && Number.isFinite(m.xp_per_min)) {
+        e.xpm += m.xp_per_min;
+        e.xpmCount++;
+      }
       e.games++;
       if (didWin(m.player_slot, m.radiant_win)) e.wins++;
     }
@@ -242,8 +273,8 @@ export const ProfilePage: React.FC = () => {
         const avgKda = v.deaths === 0
           ? (v.kills + v.assists).toFixed(1)
           : ((v.kills + v.assists) / v.deaths).toFixed(2);
-        const avgGpm = Math.round(v.gpm / v.games);
-        const avgXpm = Math.round(v.xpm / v.games);
+        const avgGpm = v.gpmCount > 0 ? Math.round(v.gpm / v.gpmCount) : null;
+        const avgXpm = v.xpmCount > 0 ? Math.round(v.xpm / v.xpmCount) : null;
         return { heroId, wr, games: v.games, wins: v.wins, avgKda, avgGpm, avgXpm };
       })
       .sort((a, b) => b.games - a.games)
@@ -852,8 +883,8 @@ export const ProfilePage: React.FC = () => {
                           {h.wr}%
                         </td>
                         <td className="py-2 text-center font-mono text-slate-300">{h.avgKda}</td>
-                        <td className="py-2 text-center font-mono text-amber-300">{h.avgGpm}</td>
-                        <td className="py-2 text-center font-mono text-sky-300">{h.avgXpm}</td>
+                        <td className="py-2 text-center font-mono text-amber-300">{h.avgGpm ?? 'N/D'}</td>
+                        <td className="py-2 text-center font-mono text-sky-300">{h.avgXpm ?? 'N/D'}</td>
                       </tr>
                     ))}
                   </tbody>

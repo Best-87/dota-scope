@@ -545,14 +545,40 @@ export async function getRecentMatches(accountId: number): Promise<RecentMatch[]
   );
 }
 
+const DEFAULT_MATCH_PROJECTION = [
+  'hero_id',
+  'start_time',
+  'version',
+  'kills',
+  'deaths',
+  'assists',
+  'average_rank',
+  'leaver_status',
+  'party_size',
+  'gold_per_min',
+  'xp_per_min',
+  'last_hits',
+  'lane',
+  'lane_role',
+  'is_roaming',
+  'hero_damage',
+  'tower_damage',
+  'hero_healing',
+];
+
 /**
  * Fetches matches for a player with optional filters.
+ * Incluye proyección de GPM/XPM/carril/daño por defecto porque OpenDota /players/{id}/matches los omite sin `project`.
  */
 export async function getMatches(
   accountId: number,
   params?: MatchQueryParams
 ): Promise<RecentMatch[]> {
-  const qs = buildQueryString(params as Record<string, unknown>);
+  const effectiveParams: Record<string, unknown> = {
+    ...(params as Record<string, unknown>),
+    project: params?.project ?? DEFAULT_MATCH_PROJECTION,
+  };
+  const qs = buildQueryString(effectiveParams);
   return fetchWithRetry<RecentMatch[]>(
     `${BASE_URL}/players/${accountId}/matches${qs}`,
     undefined,
