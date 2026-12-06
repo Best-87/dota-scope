@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "typecheck": "node ./node_modules/typescript/bin/tsc -b --noEmit",
+    "test": "node scripts/run-tests.mjs",
     "build": "node ./node_modules/typescript/bin/tsc -b && node ./node_modules/vite/bin/vite.js build",
     "preview": "vite preview"
   },

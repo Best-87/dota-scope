@@ -1,6 +1,6 @@
 # 🎮 DotaScope — Analizador Táctico de Partidas de Dota 2
 
-Plataforma interactiva de analítica y diagnóstico táctico de partidas de Dota 2 impulsada por la telemetría de OpenDota y un Coach Táctico con Inteligencia Artificial.
+Plataforma interactiva de analítica y diagnóstico táctico de partidas de Dota 2 impulsada por la telemetría de OpenDota, arquitectura TypeScript estricta, PWA instalable y Coach Táctico con separación estricta entre hechos observados e hipótesis.
 
 ![DotaScope](https://img.shields.io/badge/Dota_2-Analytics-red?style=for-the-badge&logo=steam)
 ![React](https://img.shields.io/badge/React_19-Vite_6-blue?style=for-the-badge&logo=react)
@@ -8,41 +8,39 @@ Plataforma interactiva de analítica y diagnóstico táctico de partidas de Dota
 
 ---
 
-## 🚀 Características Principales
+## 🚀 Arquitectura y Características Principales
 
-- **Diagnóstico Integral de Partida (Autopsia Táctica)**:
-  - ¿Por qué se perdió la partida? Auditoría de causas raíz y punto de quiebre (*Tipping Point* con minuto exacto y desplome de oro).
-  - Radar de Equipo interactivo (Líneas, Visión, Economía, Teamfight y Objetivos).
-- **Evaluación por Posición (Roles 1 al 5)**:
-  - Detección automática y precisa de roles (`Pos 1 · HC`, `Pos 2 · Mid`, `Pos 3 · Offlane`, `Pos 4 · Soft Support`, `Pos 5 · Hard Support`).
-  - Calificación en escala S/A/B/C/D/F (0 a 100 puntos) con gráficas de barras comparativas frente al estándar competitivo.
-  - Desglose de fallos críticos y aciertos por jugador.
-- **Coach Táctico con Inteligencia Artificial**:
-  - Resumen ejecutivo automático de la partida.
-  - Momentos decisivos del encuentro.
-  - Consejos de mejora personalizados para cada una de las 5 posiciones.
-  - Recomendaciones macro para las siguientes partidas.
-- **Herramientas de Partida**:
-  - Banner para solicitar parseo de repetición en partidas sin procesar.
-  - Mapa interactivo de Wards (Observer y Sentry).
-  - Curvas de ventaja de Oro y XP minuto a minuto.
-  - Línea de tiempo de compra de ítems clave.
-- **Glosario y Leyenda**:
-  - Explicación de todas las métricas (KDA, GPM, XPM, LH/DN, Networth, visión, stuns, etc.).
+- **Detección Unificada de Posiciones (`Pos 1–5`)** ([positionDetector.ts](src/utils/positionDetector.ts)):
+  - Fuente única de verdad compartida entre `MatchDetail`, `MatchAutopsy`, `RoleAnalysis`, `ProfilePage` y `opendotaLaning`.
+  - Diferencia carril físico (`lane`, `lane_role`, `is_roaming`) de prioridad económica (`net_worth`, `gold_per_min`, `lh_t@10`, `gold_t@10`), admite asignación manual y reporta confianza (`high`, `medium`, `low`, `unknown`) sin inventar clasificaciones cuando faltan datos.
+- **Comparador Temporal de Builds** ([itemComparison.ts](src/utils/itemComparison.ts)):
+  - Clasifica compras por etapa real mediante `purchase_log` (`Early <= 15m`, `Mid 15–32m`, `Late > 32m`).
+  - Distingue objetos comprados en etapa, mejorados, consumidos, vendidos/ausentes, inventario final sin parsear y no adquiridos; aclara las limitaciones de `/itemPopularity` (frecuencia global histórica, sin filtro por rol, parche o winrate).
+- **Autopsia Táctica Contextual** ([matchAutopsy.ts](src/utils/matchAutopsy.ts)):
+  - Diagnósticos estructurados que separan **dato observado**, **regla aplicada**, **interpretación**, **contexto** y **nivel de confianza**.
+  - Evaluaciones contextuales según composición enemiga, duración y recursos disponibles; diferencia valor `0` confirmado de dato ausente (`N/D` / `null`) e informa índices heurísticos con desglose de factores (`scoreFactors`).
+- **Control Real de OpenDota API** ([opendota.ts](src/api/opendota.ts)):
+  - Pool con ventana deslizante (`55 req / 60s`), concurrencia limitada, espaciado mínimo, manejo seguro de `HTTP 429` con `Retry-After` y backoff exponencial fuera de la cola, deduplicación GET en vuelo y cachés TTL cortas.
+  - Proyección automática de métricas clave (`gold_per_min`, `xp_per_min`, `lane`, `lane_role`, daño) en `getMatches`.
+- **Coach Táctico con IA Resiliente y BYOK Seguro** ([useGeminiAnalysis.ts](src/hooks/useGeminiAnalysis.ts), [ai.ts](src/config/ai.ts)):
+  - Separación explícita de *hechos verificados*, *hipótesis* y *limitaciones de telemetría* (sin atribuir Roshan/peleas no registradas a caídas económicas).
+  - Modo local determinístico siempre disponible; soporte opcional para **Pollinations AI** o **Google Gemini** mediante clave personal BYOK guardada únicamente en `localStorage` del navegador (sin claves incrustadas en variables `VITE_*` del bundle).
+- **Herramientas Adicionales**:
+  - Asistente de Draft, Estadísticas del Meta por bracket, Enciclopedia de Héroes, Base de Datos de Ítems, Mapas de Wards y Posición, Curvas de Oro/XP y Service Worker PWA (`public/sw.js`) compatible con GitHub Pages (`HashRouter`).
 
 ---
 
 ## 🛠️ Tecnologías
 
-- **Frontend**: React 19 + TypeScript + Vite 6
+- **Frontend**: React 19 + TypeScript estricto + Vite 6
 - **Estilos**: Tailwind CSS + Lucide Icons
-- **Gráficas**: Recharts (RadarChart, BarChart, AreaChart)
-- **API**: OpenDota API (telemetría oficial de repeticiones de Valve)
-- **IA**: Motor Táctico Autónomo + soporte para Pollinations AI / Google Gemini
+- **Gráficas**: Recharts (`RadarChart`, `BarChart`, `AreaChart`, `LineChart`)
+- **Datos**: OpenDota API
+- **Pruebas**: `esbuild` + `node --test` (sin dependencias de runtime adicionales)
 
 ---
 
-## 💻 Desarrollo Local
+## 💻 Desarrollo y Verificación Local
 
 ```bash
 # Instalar dependencias
@@ -51,10 +49,12 @@ npm install
 # Iniciar servidor de desarrollo
 npm run dev
 
-# Compilar para producción
+# Verificar tipos TypeScript
+npm run typecheck
+
+# Ejecutar pruebas unitarias (posición, timings, autopsia, rate limiter, coach)
+npm test
+
+# Compilar para producción (dist/)
 npm run build
 ```
-
----
-
-Desarrollado con ❤️ para la comunidad competitiva de Dota 2.

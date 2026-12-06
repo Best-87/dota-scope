@@ -88,72 +88,111 @@ function getHeroName(id) {
   return HERO_NAMES[id] || (id ? 'Héroe #' + id : 'Héroe');
 }
 
+let swNextAllowedCheckAt = 0;
+let swBackoffMs = 60 * 1000;
+let swInFlightCheck = null;
+
+function parseSwRetryAfterMs(headerVal) {
+  if (!headerVal) return null;
+  const trimmed = String(headerVal).trim();
+  if (/^\d+$/.test(trimmed)) {
+    const secs = Number(trimmed);
+    if (Number.isFinite(secs) && secs >= 0) {
+      return Math.min(10 * 60 * 1000, Math.max(5000, secs * 1000));
+    }
+  }
+  const ts = Date.parse(trimmed);
+  if (!Number.isNaN(ts)) {
+    return Math.min(10 * 60 * 1000, Math.max(5000, ts - Date.now()));
+  }
+  return null;
+}
+
 async function checkMatchesInBackground() {
   if (!monitoredAccountId) return;
-  try {
-    const res = await fetch(`https://api.opendota.com/api/players/${monitoredAccountId}/recentMatches`);
-    if (!res.ok) return;
-    const matches = await res.json();
-    if (!Array.isArray(matches) || matches.length === 0) return;
+  const now = Date.now();
+  if (now < swNextAllowedCheckAt) return;
+  if (swInFlightCheck) return swInFlightCheck;
 
-    const newest = matches[0];
-
-    if (!lastKnownMatchId) {
-      lastKnownMatchId = newest.match_id;
-      matches.slice(0, 10).forEach((m) => {
-        if (m.version && m.version > 0) knownParsedMatches.push(m.match_id);
-      });
-      return;
-    }
-
-    if (newest.match_id !== lastKnownMatchId) {
-      const newMatches = matches.filter((m) => m.match_id > lastKnownMatchId);
-      for (const m of newMatches) {
-        const hero = getHeroName(m.hero_id);
-        const won = (m.player_slot < 128) === Boolean(m.radiant_win);
-        const resultText = won ? '✅ Victoria' : '❌ Derrota';
-        
-        const appUrl = new URL(`#/match/${m.match_id}`, self.registration.scope).href;
-        await self.registration.showNotification(`⚔️ Nueva Partida: ${hero}`, {
-          body: `Match #${m.match_id} con ${hero} finalizada — ${resultText}. Toca para ver la autopsia.`,
-          icon: './icons/icon-192.png',
-          badge: './icons/badge-96.png',
-          tag: `bg_new_match_${m.match_id}`,
-          renotify: true,
-          data: { url: appUrl, matchId: m.match_id, accountId: monitoredAccountId },
-          vibrate: [200, 100, 200],
-          actions: [{ action: 'open', title: 'Ver Análisis' }],
-        });
+  swNextAllowedCheckAt = now + 45 * 1000;
+  swInFlightCheck = (async () => {
+    try {
+      const res = await fetch(`https://api.opendota.com/api/players/${monitoredAccountId}/recentMatches`);
+      if (res.status === 429) {
+        const retryMs = parseSwRetryAfterMs(res.headers.get('Retry-After')) || swBackoffMs;
+        swNextAllowedCheckAt = Date.now() + retryMs;
+        swBackoffMs = Math.min(5 * 60 * 1000, swBackoffMs * 2);
+        return;
       }
-      lastKnownMatchId = newest.match_id;
-    }
+      if (!res.ok) return;
+      swBackoffMs = 60 * 1000;
 
-    for (const m of matches.slice(0, 8)) {
-      if (m.version && m.version > 0 && !knownParsedMatches.includes(m.match_id)) {
-        knownParsedMatches.push(m.match_id);
-        const hero = getHeroName(m.hero_id);
-        const appUrl = new URL(`#/match/${m.match_id}`, self.registration.scope).href;
-        await self.registration.showNotification(`🔬 Análisis Listo: ${hero}`, {
-          body: `El análisis de wards, laning y economía de la partida #${m.match_id} ya está disponible.`,
-          icon: './icons/icon-192.png',
-          badge: './icons/badge-96.png',
-          tag: `bg_parsed_${m.match_id}`,
-          renotify: true,
-          data: { url: appUrl, matchId: m.match_id, accountId: monitoredAccountId },
-          vibrate: [200, 100, 200],
-          actions: [{ action: 'open', title: 'Abrir Partida' }],
+      const matches = await res.json();
+      if (!Array.isArray(matches) || matches.length === 0) return;
+
+      const newest = matches[0];
+
+      if (!lastKnownMatchId) {
+        lastKnownMatchId = newest.match_id;
+        matches.slice(0, 10).forEach((m) => {
+          if (m.version && m.version > 0) knownParsedMatches.push(m.match_id);
         });
+        return;
       }
+
+      if (newest.match_id !== lastKnownMatchId) {
+        const newMatches = matches.filter((m) => m.match_id > lastKnownMatchId);
+        for (const m of newMatches) {
+          const hero = getHeroName(m.hero_id);
+          const won = (m.player_slot < 128) === Boolean(m.radiant_win);
+          const resultText = won ? '✅ Victoria' : '❌ Derrota';
+
+          const appUrl = new URL(`#/match/${m.match_id}`, self.registration.scope).href;
+          await self.registration.showNotification(`⚔️ Nueva Partida: ${hero}`, {
+            body: `Match #${m.match_id} con ${hero} finalizada — ${resultText}. Toca para ver la autopsia.`,
+            icon: './icons/icon-192.png',
+            badge: './icons/badge-96.png',
+            tag: `bg_new_match_${m.match_id}`,
+            renotify: true,
+            data: { url: appUrl, matchId: m.match_id, accountId: monitoredAccountId },
+            vibrate: [200, 100, 200],
+            actions: [{ action: 'open', title: 'Ver Análisis' }],
+          });
+        }
+        lastKnownMatchId = newest.match_id;
+      }
+
+      for (const m of matches.slice(0, 8)) {
+        if (m.version && m.version > 0 && !knownParsedMatches.includes(m.match_id)) {
+          knownParsedMatches.push(m.match_id);
+          const hero = getHeroName(m.hero_id);
+          const appUrl = new URL(`#/match/${m.match_id}`, self.registration.scope).href;
+          await self.registration.showNotification(`🔬 Análisis Listo: ${hero}`, {
+            body: `El análisis de wards, laning y economía de la partida #${m.match_id} ya está disponible.`,
+            icon: './icons/icon-192.png',
+            badge: './icons/badge-96.png',
+            tag: `bg_parsed_${m.match_id}`,
+            renotify: true,
+            data: { url: appUrl, matchId: m.match_id, accountId: monitoredAccountId },
+            vibrate: [200, 100, 200],
+            actions: [{ action: 'open', title: 'Abrir Partida' }],
+          });
+        }
+      }
+    } catch (e) {
+      // Silent fail in background network glitches
+    } finally {
+      swInFlightCheck = null;
     }
-  } catch (e) {
-    // Silent fail in background network glitches
-  }
+  })();
+
+  return swInFlightCheck;
 }
 
 let backgroundTimer = null;
 function startSwPolling() {
   if (backgroundTimer) clearInterval(backgroundTimer);
-  backgroundTimer = setInterval(checkMatchesInBackground, 50 * 1000);
+  backgroundTimer = setInterval(checkMatchesInBackground, 60 * 1000);
 }
 
 // ─── Message listener ─────────────────────────────────────────
@@ -165,9 +204,11 @@ self.addEventListener('message', (event) => {
   }
 
   if (event.data.type === 'SET_ACTIVE_ACCOUNT') {
+    const accountChanged = monitoredAccountId !== event.data.accountId;
     monitoredAccountId = event.data.accountId;
     if (event.data.lastMatchId) lastKnownMatchId = event.data.lastMatchId;
     if (monitoredAccountId) {
+      if (accountChanged) swNextAllowedCheckAt = 0;
       startSwPolling();
       checkMatchesInBackground();
     }
@@ -268,18 +309,20 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. External APIs
+  // 2. External APIs & CDN
   if (url.origin.includes('opendota.com') || url.origin.includes('steamstatic.com')) {
+    const isCacheableExternal =
+      url.origin.includes('steamstatic.com') || url.pathname.includes('/constants/');
     event.respondWith(
       fetch(event.request)
         .then((response) => {
-          if (response && response.status === 200) {
+          if (isCacheableExternal && response && response.status === 200) {
             const clone = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
           }
           return response;
         })
-        .catch(() => caches.match(event.request))
+        .catch(() => (isCacheableExternal ? caches.match(event.request) : Response.error()))
     );
     return;
   }

@@ -23,6 +23,7 @@ pnpm-debug.log*
 # TypeScript build info & scratch
 tsconfig.tsbuildinfo
 test_autopsy.ts
+.cache
 
 # OS & Editors
 .DS_Store
