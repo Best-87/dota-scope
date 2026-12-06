@@ -32,6 +32,15 @@ import {
   getTailoredAntiItemsForHero,
   type AntiItemDetail,
 } from '../components/guides/HeroCountersSection';
+import {
+  getAbilityConstants,
+  getHeroAbilityConstants,
+  getHeroConstants,
+  getHeroItemPopularity,
+  getHeroMatchups,
+  getItemConstants,
+  getItemIdsConstants,
+} from '../api/opendota';
 
 // ─── INTERFACES & TYPES ───────────────────────────────────────────────────────
 
@@ -1241,10 +1250,8 @@ const ItemPopularity: React.FC<ItemPopularityProps> = ({ heroId, itemsDict, item
     }
 
     try {
-      const res = await fetch(`https://api.opendota.com/api/heroes/${heroId}/itemPopularity`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = await res.json();
-      setData(json);
+      const json = await getHeroItemPopularity(heroId);
+      setData(json as unknown as ItemPopularityResponse);
       setLocalCache(`item_pop_${heroId}`, json);
     } catch {
       setError(true);
@@ -1388,9 +1395,7 @@ const CountersAndAllies: React.FC<CountersAndAlliesProps> = ({ heroId, heroesDic
     }
 
     try {
-      const res = await fetch(`https://api.opendota.com/api/heroes/${heroId}/matchups`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = await res.json();
+      const json = await getHeroMatchups(heroId);
       if (Array.isArray(json)) {
         setMatchups(json);
         setLocalCache(`matchups_${heroId}`, json);
@@ -1966,20 +1971,7 @@ export const HeroEncyclopediaPage: React.FC = () => {
       // 1. Heroes
       let cachedHeroes = getLocalCache<Record<number, HeroData>>('heroes_constants');
       if (!cachedHeroes) {
-        const res = await fetch('https://api.opendota.com/api/constants/heroes');
-        if (!res.ok) throw new Error(`Error al obtener héroes: HTTP ${res.status}`);
-        const raw = await res.json();
-        cachedHeroes = {};
-        if (Array.isArray(raw)) {
-          for (const h of raw) {
-            if (h && typeof h.id === 'number') cachedHeroes[h.id] = h;
-          }
-        } else if (raw && typeof raw === 'object') {
-          for (const [k, v] of Object.entries(raw)) {
-            const num = Number(k);
-            if (!isNaN(num) && v) cachedHeroes[num] = v as HeroData;
-          }
-        }
+        cachedHeroes = (await getHeroConstants()) as unknown as Record<number, HeroData>;
         setLocalCache('heroes_constants', cachedHeroes);
       }
       setHeroes(cachedHeroes || {});
@@ -1987,10 +1979,11 @@ export const HeroEncyclopediaPage: React.FC = () => {
       // 2. Abilities
       let cachedAbilities = getLocalCache<Record<string, AbilityConstant>>('abilities_constants');
       if (!cachedAbilities) {
-        const res = await fetch('https://api.opendota.com/api/constants/abilities');
-        if (res.ok) {
-          cachedAbilities = await res.json();
+        try {
+          cachedAbilities = await getAbilityConstants<Record<string, AbilityConstant>>();
           setLocalCache('abilities_constants', cachedAbilities);
+        } catch {
+          // Non-critical constants fallback
         }
       }
       setAbilitiesDict(cachedAbilities || {});
@@ -1999,10 +1992,11 @@ export const HeroEncyclopediaPage: React.FC = () => {
       let cachedHeroAbilities =
         getLocalCache<Record<string, HeroAbilityMapping>>('hero_abilities_constants');
       if (!cachedHeroAbilities) {
-        const res = await fetch('https://api.opendota.com/api/constants/hero_abilities');
-        if (res.ok) {
-          cachedHeroAbilities = await res.json();
+        try {
+          cachedHeroAbilities = await getHeroAbilityConstants<Record<string, HeroAbilityMapping>>();
           setLocalCache('hero_abilities_constants', cachedHeroAbilities);
+        } catch {
+          // Non-critical constants fallback
         }
       }
       setHeroAbilitiesDict(cachedHeroAbilities || {});
@@ -2010,10 +2004,11 @@ export const HeroEncyclopediaPage: React.FC = () => {
       // 4. Items
       let cachedItems = getLocalCache<Record<string, ItemConstant>>('items_constants');
       if (!cachedItems) {
-        const res = await fetch('https://api.opendota.com/api/constants/items');
-        if (res.ok) {
-          cachedItems = await res.json();
+        try {
+          cachedItems = (await getItemConstants()) as unknown as Record<string, ItemConstant>;
           setLocalCache('items_constants', cachedItems);
+        } catch {
+          // Non-critical constants fallback
         }
       }
       setItemsDict(cachedItems || {});
@@ -2021,10 +2016,11 @@ export const HeroEncyclopediaPage: React.FC = () => {
       // 5. Item IDs mapping (numeric id to item string key)
       let cachedItemIds = getLocalCache<Record<string, string>>('item_ids_constants');
       if (!cachedItemIds) {
-        const res = await fetch('https://api.opendota.com/api/constants/item_ids');
-        if (res.ok) {
-          cachedItemIds = await res.json();
+        try {
+          cachedItemIds = await getItemIdsConstants();
           setLocalCache('item_ids_constants', cachedItemIds);
+        } catch {
+          // Non-critical constants fallback
         }
       }
       setItemIdsDict(cachedItemIds || {});

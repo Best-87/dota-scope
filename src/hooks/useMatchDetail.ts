@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { getMatch, requestParse as apiRequestParse } from '../api/opendota';
+import { getMatch, getParseJobStatus, requestParse as apiRequestParse } from '../api/opendota';
 import type { MatchDetail } from '../api/types';
 import { useNotifications } from '../context/NotificationContext';
 
@@ -232,14 +232,11 @@ export const useMatchDetail = (
           // If we have jobId, check job status
           if (jobId) {
             try {
-              const jobRes = await fetch(`https://api.opendota.com/api/request/${jobId}`);
-              if (jobRes.ok) {
-                const jobData = await jobRes.json();
-                if (jobData === null) {
-                  setParseJobStatus('Procesando repetición...');
-                } else if (jobData && jobData.attempts) {
-                  setParseJobStatus(`En cola de OpenDota (intento ${jobData.attempts})...`);
-                }
+              const jobData = await getParseJobStatus(jobId);
+              if (jobData === null) {
+                setParseJobStatus('Procesando repetición...');
+              } else if (jobData && jobData.attempts) {
+                setParseJobStatus(`En cola de OpenDota (intento ${jobData.attempts})...`);
               }
             } catch {
               // Ignore job poll failure

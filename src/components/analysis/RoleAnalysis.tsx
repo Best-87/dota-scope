@@ -9,112 +9,16 @@ import {
   CartesianGrid,
   Cell,
 } from 'recharts';
-import { Shield, Target, Award, Compass, Star } from 'lucide-react';
+import { Shield, Target, Award, Compass, Star, Info } from 'lucide-react';
 import type { RecentMatch } from '../../api/types';
-import { didWin, calculateKDA, isRadiant } from '../../utils/formatting';
-import { HERO_PRIMARY_ROLE } from '../../utils/matchAutopsy';
+import { didWin, calculateKDA } from '../../utils/formatting';
+import { detectSoloMatchPosition, type DotaPosition } from '../../utils/positionDetector';
 
 interface RoleAnalysisProps {
   matches: RecentMatch[];
 }
 
-/**
- * Intelligent and accurate position inference for a match player (Pos 1 to 5).
- * Uses competitive Dota 2 criteria:
- * 1. Base archetype (HERO_PRIMARY_ROLE for all 127 heroes)
- * 2. Team side (Radiant vs Dire):
- *    - Radiant: Safe = Lane 1, Off = Lane 3
- *    - Dire: Safe = Lane 3, Off = Lane 1
- *    - Mid = Lane 2
- * 3. CS/min and GPM thresholds to disambiguate Core (Pos 1/2/3) vs Support (Pos 4/5)
- * 4. Roaming telemetry (is_roaming) -> Soft Support (Pos 4)
- * 5. Safe vs Offlane support positioning:
- *    - Support in safe lane with core -> Pos 5 (Hard Support)
- *    - Support roaming or in offlane -> Pos 4 (Soft Support)
- */
-function inferPosition(match: RecentMatch): 1 | 2 | 3 | 4 | 5 {
-  const heroId = match.hero_id;
-  const primaryPos = HERO_PRIMARY_ROLE[heroId] || 4;
-  const lane = match.lane; // 1=Bot, 2=Mid, 3=Top
-  const laneRole = match.lane_role; // 1=Safe core, 2=Mid core, 3=Off core, 4=Jungle/Roam
-  const isRoaming = Boolean(match.is_roaming);
-  const lh = match.last_hits || 0;
-  const gpm = match.gold_per_min || 0;
-  const duration = match.duration || 1800;
-  const csPerMin = duration > 0 ? (lh * 60) / duration : 0;
-  const radiant = isRadiant(match.player_slot);
-
-  const safeLaneNum = radiant ? 1 : 3;
-  const offLaneNum = radiant ? 3 : 1;
-
-  const isHighFarm = csPerMin >= 4.0 || gpm >= 420;
-  const isLowFarm = csPerMin < 2.8 && gpm < 380;
-
-  // ── 1. Telemetría de Líneas Directa (Prioridad Absoluta) ────────────────────
-  // Safe lane (Línea Segura: Lane 1 en Radiant, Lane 3 en Dire)
-  if (lane === safeLaneNum || laneRole === 1) {
-    if (isLowFarm && (primaryPos === 5 || primaryPos === 4)) {
-      return 5;
-    }
-    // Si farmea como core en safe lane, es Pos 1 (Carry) aunque el héroe sea DK, Lina, etc.
-    return 1;
-  }
-
-  // Offlane (Línea Difícil: Lane 3 en Radiant, Lane 1 en Dire)
-  if (lane === offLaneNum || laneRole === 3) {
-    if (isLowFarm && (primaryPos === 4 || primaryPos === 5 || isRoaming)) {
-      return 4;
-    }
-    // Si farmea como core en offlane, es Pos 3 (Offlaner)
-    return 3;
-  }
-
-  // Midlane (Lane 2 o lane_role 2)
-  if (lane === 2 || laneRole === 2) {
-    if ((primaryPos === 4 || primaryPos === 5) && csPerMin < 2.5 && isRoaming) {
-      return 4;
-    }
-    return 2;
-  }
-
-  // ── 2. Roaming / Soft Support ──────────────────────────────────────────────
-  if (isRoaming || laneRole === 4) {
-    return 4;
-  }
-
-  // ── 3. Partidas sin telemetría de carril (lane es null/undefined) ───────────
-  // Si el farm es muy alto de carry (top CS y GPM alto), catalogar como Carry
-  if (csPerMin >= 6.5 || (gpm >= 560 && csPerMin >= 4.5)) {
-    return 1;
-  }
-
-  // Si tiene arquetipo Mid pero con farm bajo, no es mid
-  if (primaryPos === 2) {
-    if (isLowFarm) return 4;
-    return 2;
-  }
-
-  if (primaryPos === 1) {
-    return 1;
-  }
-
-  if (primaryPos === 3) {
-    return 3;
-  }
-
-  if (primaryPos === 4 || primaryPos === 5) {
-    if (isHighFarm && csPerMin >= 5.0) return 1;
-    return primaryPos;
-  }
-
-  // Criterios generales por métricas
-  if (csPerMin >= 4.2 || gpm >= 440) return 3;
-  if (csPerMin < 2.0 && gpm < 320) return 5;
-
-  return primaryPos;
-}
-
-type PositionKey = 1 | 2 | 3 | 4 | 5;
+type PositionKey = DotaPosition;
 
 interface PositionData {
   name: string;
@@ -126,8 +30,12 @@ interface PositionData {
   deaths: number;
   assists: number;
   gpm: number;
+  gpmGames: number;
   xpm: number;
+  xpmGames: number;
   lh: number;
+  lhGames: number;
+  estimatedGames: number;
 }
 
 const POSITION_META: Record<PositionKey, { name: string; shortName: string; color: string }> = {
@@ -139,38 +47,61 @@ const POSITION_META: Record<PositionKey, { name: string; shortName: string; colo
 };
 
 export const RoleAnalysis: React.FC<RoleAnalysisProps> = ({ matches }) => {
-  // ── Use improved position inference on each match ─────────────────────────
-  const roleStats = React.useMemo(() => {
+  // ── Use single source of truth for match position inference ─────────────────
+  const { roleStats, unknownCount, estimatedCount } = React.useMemo(() => {
     const roles: Record<PositionKey, PositionData> = {
-      1: { ...POSITION_META[1], games: 0, wins: 0, kills: 0, deaths: 0, assists: 0, gpm: 0, xpm: 0, lh: 0 },
-      2: { ...POSITION_META[2], games: 0, wins: 0, kills: 0, deaths: 0, assists: 0, gpm: 0, xpm: 0, lh: 0 },
-      3: { ...POSITION_META[3], games: 0, wins: 0, kills: 0, deaths: 0, assists: 0, gpm: 0, xpm: 0, lh: 0 },
-      4: { ...POSITION_META[4], games: 0, wins: 0, kills: 0, deaths: 0, assists: 0, gpm: 0, xpm: 0, lh: 0 },
-      5: { ...POSITION_META[5], games: 0, wins: 0, kills: 0, deaths: 0, assists: 0, gpm: 0, xpm: 0, lh: 0 },
+      1: { ...POSITION_META[1], games: 0, wins: 0, kills: 0, deaths: 0, assists: 0, gpm: 0, gpmGames: 0, xpm: 0, xpmGames: 0, lh: 0, lhGames: 0, estimatedGames: 0 },
+      2: { ...POSITION_META[2], games: 0, wins: 0, kills: 0, deaths: 0, assists: 0, gpm: 0, gpmGames: 0, xpm: 0, xpmGames: 0, lh: 0, lhGames: 0, estimatedGames: 0 },
+      3: { ...POSITION_META[3], games: 0, wins: 0, kills: 0, deaths: 0, assists: 0, gpm: 0, gpmGames: 0, xpm: 0, xpmGames: 0, lh: 0, lhGames: 0, estimatedGames: 0 },
+      4: { ...POSITION_META[4], games: 0, wins: 0, kills: 0, deaths: 0, assists: 0, gpm: 0, gpmGames: 0, xpm: 0, xpmGames: 0, lh: 0, lhGames: 0, estimatedGames: 0 },
+      5: { ...POSITION_META[5], games: 0, wins: 0, kills: 0, deaths: 0, assists: 0, gpm: 0, gpmGames: 0, xpm: 0, xpmGames: 0, lh: 0, lhGames: 0, estimatedGames: 0 },
     };
 
+    let unknown = 0;
+    let estimated = 0;
+
     for (const m of matches) {
-      const pos = inferPosition(m);
-      const target = roles[pos];
+      const detected = detectSoloMatchPosition(m);
+      if (detected.position === null) {
+        unknown += 1;
+        continue;
+      }
+      if (detected.isEstimated || detected.confidence === 'low') {
+        estimated += 1;
+      }
+
+      const target = roles[detected.position];
       target.games += 1;
+      if (detected.isEstimated || detected.confidence === 'low') {
+        target.estimatedGames += 1;
+      }
       if (didWin(m.player_slot, m.radiant_win)) {
         target.wins += 1;
       }
       target.kills += m.kills || 0;
       target.deaths += m.deaths || 0;
       target.assists += m.assists || 0;
-      target.gpm += m.gold_per_min || 0;
-      target.xpm += m.xp_per_min || 0;
-      target.lh += m.last_hits || 0;
+      if (typeof m.gold_per_min === 'number' && m.gold_per_min > 0) {
+        target.gpm += m.gold_per_min;
+        target.gpmGames += 1;
+      }
+      if (typeof m.xp_per_min === 'number' && m.xp_per_min > 0) {
+        target.xpm += m.xp_per_min;
+        target.xpmGames += 1;
+      }
+      if (typeof m.last_hits === 'number') {
+        target.lh += m.last_hits;
+        target.lhGames += 1;
+      }
     }
 
-    return (Object.keys(roles) as unknown as PositionKey[]).map((id) => {
+    const stats = (Object.keys(roles) as unknown as PositionKey[]).map((id) => {
       const data = roles[id as PositionKey];
       const winrate = data.games > 0 ? Number(((data.wins / data.games) * 100).toFixed(1)) : 0;
       const kda = calculateKDA(data.kills, data.deaths, data.assists);
-      const avgGpm = data.games > 0 ? Math.round(data.gpm / data.games) : 0;
-      const avgXpm = data.games > 0 ? Math.round(data.xpm / data.games) : 0;
-      const avgLh = data.games > 0 ? Math.round(data.lh / data.games) : 0;
+      const avgGpm = data.gpmGames > 0 ? Math.round(data.gpm / data.gpmGames) : 0;
+      const avgXpm = data.xpmGames > 0 ? Math.round(data.xpm / data.xpmGames) : 0;
+      const avgLh = data.lhGames > 0 ? Math.round(data.lh / data.lhGames) : 0;
       return {
         id: Number(id) as PositionKey,
         name: data.name,
@@ -183,8 +114,11 @@ export const RoleAnalysis: React.FC<RoleAnalysisProps> = ({ matches }) => {
         avgGpm,
         avgXpm,
         avgLh,
+        estimatedGames: data.estimatedGames,
       };
     });
+
+    return { roleStats: stats, unknownCount: unknown, estimatedCount: estimated };
   }, [matches]);
 
   // Only show positions with at least 1 game (filter empty ones in chart)
@@ -204,6 +138,25 @@ export const RoleAnalysis: React.FC<RoleAnalysisProps> = ({ matches }) => {
 
   return (
     <div className="space-y-6">
+      {(unknownCount > 0 || estimatedCount > 0) && (
+        <div className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-slate-900/80 border border-slate-700/80 text-xs text-gray-300">
+          <Info className="w-4 h-4 text-sky-400 flex-shrink-0 mt-0.5" />
+          <div className="space-y-0.5">
+            {unknownCount > 0 && (
+              <p>
+                <strong className="text-white">{unknownCount}</strong> partida{unknownCount > 1 ? 's' : ''} marcada{unknownCount > 1 ? 's' : ''} como{' '}
+                <strong className="text-sky-300">posición indeterminada</strong> por falta de telemetría de línea/farm en el historial (no se asignan arbitrariamente).
+              </p>
+            )}
+            {estimatedCount > 0 && (
+              <p className="text-gray-400">
+                {estimatedCount} partida{estimatedCount > 1 ? 's' : ''} clasificada{estimatedCount > 1 ? 's' : ''} de forma estimada (baja certeza o sin carril explícito).
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Main role badge */}
       {mainRole && mainRole.games > 0 && (
         <div

@@ -5,6 +5,7 @@
  */
 
 import type { MatchDetail, MatchPlayer } from '../api/types';
+import { detectTeamPositions, type DotaPosition } from './positionDetector';
 
 export enum PhysicalLane {
   Bottom = 1,
@@ -21,6 +22,14 @@ export const OPENDOTA_ROLE_POSITIONS: Record<OpenDotaLaneRole, 1 | 2 | 3 | 4 | 5
   offlane: 3,
   softSupport: 4,
   hardSupport: 5,
+};
+
+const POSITION_TO_OPENDOTA_ROLE: Record<DotaPosition, OpenDotaLaneRole> = {
+  1: 'carry',
+  2: 'midlane',
+  3: 'offlane',
+  4: 'softSupport',
+  5: 'hardSupport',
 };
 
 export const OPENDOTA_ROLE_LABELS: Record<OpenDotaLaneRole, { name: string; shortName: string; color: string }> = {
@@ -77,58 +86,19 @@ export function getHeroLevelFromXp(totalXp: number): number {
 }
 
 /**
- * Estimates one team's roles exactly as implemented in OpenDota UI.
- * @param players Full roster.
- * @param isRadiant Whether to inspect Radiant (true) or Dire (false).
+ * Obtiene los roles de carril de un equipo usando la única fuente de verdad (detectTeamPositions).
  */
 export function getLaningRoles(
   players: readonly MatchPlayer[],
   isRadiant: boolean
 ): Partial<Record<OpenDotaLaneRole, MatchPlayer>> {
-  const team = players.filter(
-    (player) => (player.player_slot < 128) === isRadiant && !player.is_roaming
-  );
-  const midPlayers = team.filter((player) => player.lane === PhysicalLane.Middle);
+  const team = players.filter((player) => (player.player_slot < 128) === isRadiant);
+  const detected = detectTeamPositions(team);
+  const roles: Partial<Record<OpenDotaLaneRole, MatchPlayer>> = {};
 
-  const assignSideLane = (
-    lane: PhysicalLane,
-    core: OpenDotaLaneRole,
-    support: OpenDotaLaneRole
-  ): Partial<Record<OpenDotaLaneRole, MatchPlayer>> => {
-    const lanePlayers = team.filter((player) => player.lane === lane);
-    if (lanePlayers.length === 1) return { [core]: lanePlayers[0] };
-    if (lanePlayers.length !== 2) return {};
-
-    const [first, second] = lanePlayers;
-    const lh1 = first.lh_t?.[10] ?? first.last_hits ?? 0;
-    const lh2 = second.lh_t?.[10] ?? second.last_hits ?? 0;
-
-    const [corePlayer, supportPlayer] = lh1 >= lh2 ? [first, second] : [second, first];
-    return { [core]: corePlayer, [support]: supportPlayer };
-  };
-
-  // Physical lanes: Radiant safe is Bottom (1), Dire safe is Top (3)
-  const roles: Partial<Record<OpenDotaLaneRole, MatchPlayer>> = {
-    ...(midPlayers.length === 1 ? { midlane: midPlayers[0] } : {}),
-    ...assignSideLane(isRadiant ? PhysicalLane.Bottom : PhysicalLane.Top, 'carry', 'hardSupport'),
-    ...assignSideLane(isRadiant ? PhysicalLane.Top : PhysicalLane.Bottom, 'offlane', 'softSupport'),
-  };
-
-  // Missing roaming supports
-  const missingSupports = (['hardSupport', 'softSupport'] as const).filter(
-    (role) => !roles[role]
-  );
-  const assignedPlayers = new Set(Object.values(roles));
-  const roamers = players.filter(
-    (player) =>
-      (player.player_slot < 128) === isRadiant &&
-      player.is_roaming &&
-      !assignedPlayers.has(player)
-  );
-
-  if (missingSupports.length === 1 && roamers.length === 1) {
-    return { ...roles, [missingSupports[0]]: roamers[0] };
-  }
+  detected.forEach((info, pos) => {
+    roles[POSITION_TO_OPENDOTA_ROLE[pos]] = info.player;
+  });
 
   return roles;
 }

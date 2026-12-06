@@ -28,6 +28,7 @@ import {
   Eye,
   SlidersHorizontal,
 } from 'lucide-react';
+import { getItemConstants } from '../api/opendota';
 
 // ─── API & TYPE DEFINITIONS ──────────────────────────────────────────────────
 
@@ -1205,13 +1206,9 @@ export const ItemsDatabasePage: React.FC = () => {
       }
     }
 
-    // 2. Fetch from OpenDota Constants API
+    // 2. Fetch from OpenDota Constants API via rate-limited client
     try {
-      const response = await fetch('https://api.opendota.com/api/constants/items');
-      if (!response.ok) {
-        throw new Error(`Error en servidor OpenDota: ${response.status} ${response.statusText}`);
-      }
-      const data: Record<string, RawItem> = await response.json();
+      const data = (await getItemConstants()) as unknown as Record<string, RawItem>;
 
       if (data && typeof data === 'object' && Object.keys(data).length > 0) {
         setItemsMap(data);

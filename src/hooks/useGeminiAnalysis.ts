@@ -1,7 +1,7 @@
 import { useState, useCallback, useRef } from 'react';
 import type { MatchDetail } from '../api/types';
 import type { MatchAutopsyResult as AutopsyResult } from '../utils/matchAutopsy';
-import { getStoredGeminiKey } from '../config/ai';
+import { getStoredGeminiKey, isValidGeminiKeyFormat } from '../config/ai';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -9,6 +9,9 @@ export type AiProviderType = 'gemini' | 'pollinations' | 'local';
 
 export interface GeminiAnalysis {
   summary: string;
+  knownFacts?: string[];
+  hypotheses?: string[];
+  limitations?: string[];
   keyMoments: string[];
   perRoleAdvice: { role: string; advice: string }[];
   generalTips: string[];
@@ -20,7 +23,11 @@ export type AiStatus = 'idle' | 'loading' | 'done' | 'error';
 
 // ─── Prompt builder ───────────────────────────────────────────────────────────
 
-function buildPrompt(match: MatchDetail, autopsy: AutopsyResult, heroNames: Record<number, string>): string {
+export function buildPrompt(
+  match: MatchDetail,
+  autopsy: AutopsyResult,
+  heroNames: Record<number, string>
+): string {
   const winner = match.radiant_win ? 'Radiant' : 'Dire';
   const dur = `${Math.floor(match.duration / 60)}m ${match.duration % 60}s`;
   const team = autopsy.targetTeamIsRadiant ? 'Radiant' : 'Dire';
@@ -31,69 +38,73 @@ function buildPrompt(match: MatchDetail, autopsy: AutopsyResult, heroNames: Reco
       const r = autopsy.roles[p];
       if (!r) return null;
       const hero = heroNames[r.heroId] || `Hero#${r.heroId}`;
-      const metrics = r.metrics.map((m) => `${m.label}=${m.value}(meta:${m.benchmark},${m.status})`).join(' | ');
-      const mistakes = r.criticalMistakes.join('; ') || 'ninguno';
-      const strengths = r.keyStrengths.join('; ') || 'ninguno';
-      return `Pos${p} [${r.positionName}] ${hero} — Nota:${r.grade}(${r.score}/100)\n  Métricas: ${metrics}\n  Fallos: ${mistakes}\n  Fortalezas: ${strengths}`;
+      const metrics = r.metrics
+        .map((m) => `${m.label}=${m.value}(ref:${m.benchmark},${m.status})`)
+        .join(' | ');
+      const mistakes = r.criticalMistakes.join('; ') || 'ninguno registrado';
+      const strengths = r.keyStrengths.join('; ') || 'ninguno registrado';
+      const factors = r.scoreFactors?.join(', ') || '';
+      return `Pos${p} [${r.positionName}] ${hero} — Confianza pos:${r.positionConfidence ?? 'unknown'} | Índice heurístico:${r.score}/100 (${r.grade}) [${factors}]\n  Métricas: ${metrics}\n  Observaciones: ${mistakes}\n  Fortalezas: ${strengths}`;
     })
     .filter(Boolean)
     .join('\n\n');
 
-  const findings = autopsy.findings
-    .slice(0, 10)
-    .map((f) => `- [${f.severity}][${f.category}] ${f.title}: ${f.description}`)
-    .join('\n');
+  const findings =
+    autopsy.findings
+      .slice(0, 10)
+      .map((f) => `- [${f.severity}][${f.category}] ${f.title}: ${f.description}`)
+      .join('\n') || '- Sin alertas críticas registradas con los datos actuales.';
 
   const tipping = autopsy.tippingPoint
-    ? `Punto de quiebre en minuto ${autopsy.tippingPoint.minute}: ${autopsy.tippingPoint.description} (caída de ${autopsy.tippingPoint.goldSwing.toLocaleString()} oro)`
-    : 'No se detectó punto de quiebre claro.';
+    ? `Variación económica máxima: minuto ${autopsy.tippingPoint.minute}:00 (variación neta de -${autopsy.tippingPoint.goldSwing.toLocaleString()} oro). Dato observado: ${autopsy.tippingPoint.observedFact || autopsy.tippingPoint.description}. NOTA: La serie radiant_gold_adv no registra qué pelea u objetivo ocurrió exactamente en ese minuto.`
+    : 'No se registró una variación abrupta >= 3,000 oro en ventana de 3 minutos.';
 
-  return `Eres un coach experto de Dota 2 (nivel 8k MMR) con conocimiento profundo de estrategia, drafting y análisis estadístico. Responde SIEMPRE en español.
+  return `Eres un analista estadístico y coach de Dota 2. Responde SIEMPRE en español con rigor factual.
 
 PARTIDA ANALIZADA:
 Match ID: ${match.match_id} | Ganador: ${winner} | Duración: ${dur}
-Equipo analizado: ${team} → ${teamWon ? '✅ VICTORIA' : '❌ DERROTA'}
-Kills: Radiant ${match.radiant_score} — Dire ${match.dire_score}
+Equipo analizado: ${team} → ${teamWon ? 'VICTORIA' : 'DERROTA'}
+Telemetría parseada disponible: ${autopsy.hasParsedTelemetry ? 'SÍ (replay parseado)' : 'NO (solo resumen sin parsear; visión, timings de compra y series minuto a minuto pueden faltar)'}
+Marcador: Radiant ${match.radiant_score} — Dire ${match.dire_score}
+Puntajes de equipo (heurísticos): Líneas=${autopsy.teamScores.laning}/100, Visión=${autopsy.teamScores.vision ?? 'N/D'}, Economía=${autopsy.teamScores.economy}/100, Peleas=${autopsy.teamScores.teamfight}/100, Objetivos=${autopsy.teamScores.objectives ?? 'N/D'}
 
-EVALUACIÓN POR ROL (datos reales de la partida):
-${roles}
+EVALUACIÓN POR ROL (datos reales observados):
+${roles || 'Posiciones indeterminadas por falta de datos suficientes.'}
 
-FACTORES TÁCTICOS DETECTADOS:
+OBSERVACIONES TÁCTICAS:
 ${findings}
 
+ECONOMÍA POR MINUTO:
 ${tipping}
 
-RESUMEN AUTOMÁTICO:
-${autopsy.executiveSummary.join('\n')}
+REGLAS OBLIGATORIAS DE FIDELIDAD:
+1. Usa EXCLUSIVAMENTE datos presentes arriba. NO inventes peleas grupales, Roshan, smokes, torres ni movimientos no registrados.
+2. Separa explícitamente HECHOS OBSERVADOS de HIPÓTESIS interpretativas y LIMITACIONES de datos.
+3. PROHIBIDO afirmar causalidad cuando solo haya correlación temporal o caída económica (por ejemplo, si solo hay variación de oro, indica que no se puede confirmar si fue por Roshan o una pelea).
+4. Si la telemetría no está parseada o la confianza de posición es baja/media, menciónalo como limitación y evita afirmar certezas absolutas.
+5. No des consejos genéricos inconexos con los héroes y métricas reales de la partida.
 
-INSTRUCCIONES:
-Analiza esta partida como un coach profesional de Dota 2 usando EXCLUSIVAMENTE los datos reales presentados arriba.
-Responde ÚNICAMENTE en formato JSON válido (sin explicaciones antes ni después, sin bloques markdown):
+Responde ÚNICAMENTE en formato JSON válido (sin markdown alrededor):
 {
-  "summary": "Párrafo de 3 a 4 oraciones explicando claramente por qué se ganó o perdió la partida.",
-  "keyMoments": [
-    "Momento decisivo 1 con contexto del juego",
-    "Momento decisivo 2",
-    "Momento decisivo 3"
-  ],
+  "summary": "Síntesis de 3 oraciones separando hechos observados e hipótesis prudentes.",
+  "knownFacts": ["Hecho verificado 1 con cifras exactas", "Hecho verificado 2"],
+  "hypotheses": ["Hipótesis razonable 1 explicando que no es certeza", "Hipótesis 2"],
+  "limitations": ["Limitación de telemetría o datos faltantes si aplica"],
+  "keyMoments": ["Momento observado con precisión factual"],
   "perRoleAdvice": [
-    {"role": "Pos 1 · HC", "advice": "Consejo específico y accionable basado en sus métricas reales."},
-    {"role": "Pos 2 · Mid", "advice": "..."},
-    {"role": "Pos 3 · Offlaner", "advice": "..."},
-    {"role": "Pos 4 · Soft Support", "advice": "..."},
-    {"role": "Pos 5 · Hard Support", "advice": "..."}
+    {"role": "Pos 1 · HC", "advice": "Recomendación específica basada solo en sus datos reales."}
   ],
-  "generalTips": [
-    "Tip de mejora de equipo 1",
-    "Tip de mejora de equipo 2",
-    "Tip de mejora de equipo 3"
-  ]
+  "generalTips": ["Recomendación de equipo anclada en los datos reales"]
 }`;
 }
 
 // ─── Helpers: Parser ──────────────────────────────────────────────────────────
 
-function parseAiJson(rawText: string, providerName: string, providerType: AiProviderType): GeminiAnalysis {
+export function parseAiJson(
+  rawText: string,
+  providerName: string,
+  providerType: AiProviderType
+): GeminiAnalysis {
   let clean = rawText.trim();
   clean = clean.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
 
@@ -106,7 +117,10 @@ function parseAiJson(rawText: string, providerName: string, providerType: AiProv
   const parsed = JSON.parse(clean);
 
   return {
-    summary: parsed.summary || 'Análisis táctico completado por el Coach.',
+    summary: parsed.summary || 'Análisis táctico completado.',
+    knownFacts: Array.isArray(parsed.knownFacts) ? parsed.knownFacts : undefined,
+    hypotheses: Array.isArray(parsed.hypotheses) ? parsed.hypotheses : undefined,
+    limitations: Array.isArray(parsed.limitations) ? parsed.limitations : undefined,
     keyMoments: Array.isArray(parsed.keyMoments) ? parsed.keyMoments : [],
     perRoleAdvice: Array.isArray(parsed.perRoleAdvice) ? parsed.perRoleAdvice : [],
     generalTips: Array.isArray(parsed.generalTips) ? parsed.generalTips : [],
@@ -117,97 +131,210 @@ function parseAiJson(rawText: string, providerName: string, providerType: AiProv
 
 // ─── Local Tactical Coach Generator (Zero external network dependencies) ─────
 
-function generateLocalCoachAnalysis(
+export function generateLocalCoachAnalysis(
   match: MatchDetail,
   autopsy: AutopsyResult,
   heroNames: Record<number, string>
 ): GeminiAnalysis {
-  const { isVictory, tippingPoint, roles, teamScores, findings } = autopsy;
+  const { isVictory, tippingPoint, roles, teamScores, findings, hasParsedTelemetry } = autopsy;
   const teamLabel = autopsy.targetTeamIsRadiant ? 'Radiant' : 'Dire';
   const durationMin = Math.floor(match.duration / 60);
 
-  // 1. Synthesize summary
-  let summary = '';
-  if (isVictory) {
-    summary = `Victoria convincente de ${teamLabel} tras ${durationMin} minutos de juego. El equipo logró mantener una ventaja económica sostenida (Puntaje de economía: ${teamScores.economy}/100) y cerrar objetivos clave con buena coordinación en peleas grupales.`;
-  } else {
-    const weakestArea = Object.entries(teamScores)
-      .filter(([k, v]) => v !== null && k !== 'vision')
-      .sort((a, b) => (a[1] as number) - (b[1] as number))[0];
-    const weakLabel = weakestArea ? {
-      laning: 'la fase de líneas temprana',
-      economy: 'el déficit económico y ritmo de farmeo',
-      teamfight: 'la ejecución en peleas grupales y exceso de muertes',
-      objectives: 'la falta de daño a estructuras rivales',
-    }[weakestArea[0]] || 'la ejecución táctica' : 'la ejecución táctica';
+  const knownFacts: string[] = [
+    `${teamLabel} ${isVictory ? 'ganó' : 'perdió'} en ${durationMin} min (${match.radiant_score}–${match.dire_score} en kills totales).`,
+    `Índices de equipo disponibles: Líneas ${teamScores.laning}/100, Economía ${teamScores.economy}/100, Peleas ${teamScores.teamfight}/100${teamScores.objectives !== null ? `, Objetivos ${teamScores.objectives}/100` : ''}.`,
+  ];
 
-    summary = `La partida se complicó principalmente debido a ${weakLabel} (puntaje: ${weakestArea ? weakestArea[1] : 40}/100) frente a la escuadra rival. ${tippingPoint ? `El colapso decisivo ocurrió alrededor del minuto ${tippingPoint.minute}:00 con un desplome de ${tippingPoint.goldSwing.toLocaleString()} oro que otorgó control total del mapa al enemigo.` : 'Las ventajas rivales se acumularon hasta hacer insostenible la defensa de base.'}`;
+  const limitations: string[] = [];
+  if (!hasParsedTelemetry) {
+    limitations.push(
+      'Partida sin parsear en OpenDota: faltan datos exactos de Observer/Sentry colocados, timings de compra (purchase_log) y registros detallados de líneas.'
+    );
+  }
+  if (teamScores.objectives === null) {
+    limitations.push('No hay registro completo de daño a estructuras (tower_damage) para evaluar presión a torres.');
   }
 
-  // 2. Key Moments
+  const lowConfRoles = ([1, 2, 3, 4, 5] as const)
+    .map((p) => roles[p])
+    .filter((r) => r && r.positionConfidence && r.positionConfidence !== 'high');
+  if (lowConfRoles.length > 0) {
+    limitations.push(
+      `${lowConfRoles.length} rol(es) tienen asignación estimada (confianza ${lowConfRoles.some((r) => r?.positionConfidence === 'low') ? 'baja/media' : 'media'}) por falta de datos completos de línea.`
+    );
+  }
+
+  const hypotheses: string[] = [];
+
+  // 1. Synthesize factual summary + cautious tipping-point framing
+  let summary = '';
+  if (tippingPoint) {
+    const startMinute = Math.max(0, tippingPoint.minute - 3);
+    const swingFact =
+      tippingPoint.observedFact ||
+      `Entre los minutos ${startMinute}:00 y ${tippingPoint.minute}:00 se registró una oscilación neta de -${tippingPoint.goldSwing.toLocaleString()} de oro.`;
+    knownFacts.push(swingFact);
+    hypotheses.push(
+      `La caída de ${tippingPoint.goldSwing.toLocaleString()} oro alrededor del minuto ${tippingPoint.minute}:00 pudo coincidir con una pelea desfavorable, pérdida de objetivos o Roshan, pero la serie de oro por sí sola no permite confirmar cuál fue la causa exacta.`
+    );
+
+    if (isVictory) {
+      summary = `Hecho observado: ${teamLabel} cerró la victoria en ${durationMin} minutos (Economía ${teamScores.economy}/100). Pese a una variación negativa de ${tippingPoint.goldSwing.toLocaleString()} de oro entre los min ${startMinute}:00 y ${tippingPoint.minute}:00, el equipo recuperó margen suficiente para ganar; las causas concretas de cada giro requieren revisar el replay.`;
+    } else {
+      summary = `Hecho observado: ${teamLabel} cayó en ${durationMin} minutos. Entre los minutos ${startMinute}:00 y ${tippingPoint.minute}:00 se registró una caída de ${tippingPoint.goldSwing.toLocaleString()} de oro. Hipótesis: ese tramo pudo inclinar el ritmo hacia el rival, aunque los datos disponibles no confirman si estuvo ligado a Roshan, una pelea grupal o caída de torres.`;
+    }
+  } else {
+    const dimensionEntries = [
+      { key: 'laning', label: 'la fase de líneas', val: teamScores.laning },
+      { key: 'economy', label: 'el ritmo económico', val: teamScores.economy },
+      { key: 'teamfight', label: 'la participación y bajas en peleas', val: teamScores.teamfight },
+      ...(teamScores.objectives !== null
+        ? [{ key: 'objectives', label: 'el daño a estructuras', val: teamScores.objectives }]
+        : []),
+    ].sort((a, b) => a.val - b.val);
+
+    const weakest = dimensionEntries[0];
+    if (isVictory) {
+      summary = `Hecho observado: ${teamLabel} obtuvo la victoria en ${durationMin} min con índices orientativos de Economía ${teamScores.economy}/100 y Peleas ${teamScores.teamfight}/100. No se detectaron oscilaciones abruptas >= 3,000 oro en ventanas de 3 minutos.`;
+      if (weakest && weakest.val < 65) {
+        hypotheses.push(
+          `Aunque la partida terminó en victoria, la dimensión con menor puntaje relativo fue ${weakest.label} (${weakest.val}/100), un área revisable en el replay.`
+        );
+      }
+    } else {
+      summary = `Hecho observado: ${teamLabel} perdió en ${durationMin} min. La dimensión heurística más baja registrada fue ${weakest.label} (${weakest.val}/100), sin picos registrados de cambio de ventaja >= 3,000 oro en 3 minutos. Hipótesis: la desventaja probablemente se acumuló de forma gradual.`;
+      hypotheses.push(
+        `El déficit sostenido en ${weakest.label} sugiere revisar secuencias de farmeo y decisiones de escaramuza en el replay completo.`
+      );
+    }
+  }
+
+  // 2. Key Moments (strictly anchored in recorded observations)
   const keyMoments: string[] = [];
   if (tippingPoint) {
-    keyMoments.push(`Minuto ${tippingPoint.minute}:00: ${tippingPoint.description} (-${tippingPoint.goldSwing.toLocaleString()} de ventaja neta)`);
+    const factPart = tippingPoint.observedFact || tippingPoint.description;
+    keyMoments.push(
+      `[Dato observado · Min ${tippingPoint.minute}:00] ${factPart} (No se confirma el evento exacto sin eventos de combate parseados).`
+    );
   }
-  const dangerFindings = findings.filter((f) => f.severity === 'danger').slice(0, 2);
-  dangerFindings.forEach((df) => {
-    keyMoments.push(`${df.timestamp ? `Alrededor del ${df.timestamp}: ` : ''}${df.title} — ${df.description}`);
-  });
+  findings
+    .filter((f) => f.severity === 'danger')
+    .slice(0, 2)
+    .forEach((df) => {
+      const factPrefix = df.diagnostic?.observedFact || df.description;
+      keyMoments.push(`${df.timestamp ? `[Min ${df.timestamp}] ` : ''}${df.title}: ${factPrefix}`);
+    });
+
   if (keyMoments.length === 0) {
-    keyMoments.push(`Balance general de fase de líneas: ${teamScores.laning}/100 (sin eventos críticos de oro registrados en los datos disponibles).`);
-    keyMoments.push(`Rendimiento en peleas grupales: ${teamScores.teamfight}/100 | Presión a objetivos: ${teamScores.objectives}/100.`);
+    keyMoments.push(
+      `Índices globales observados: Líneas ${teamScores.laning}/100 · Economía ${teamScores.economy}/100 · Peleas ${teamScores.teamfight}/100 · Objetivos ${
+        teamScores.objectives !== null ? `${teamScores.objectives}/100` : 'N/D'
+      }.`
+    );
   }
 
-  // 3. Per Role Advice
+  // 3. Per Role Advice grounded strictly in each role's actual data
   const posLabels: Record<number, string> = {
     1: 'Pos 1 · HC',
-    2: 'Mid · Pos 2',
-    3: 'Offlane · Pos 3',
-    4: 'Soft Support · Pos 4',
-    5: 'Hard Support · Pos 5',
+    2: 'Pos 2 · Mid',
+    3: 'Pos 3 · Offlane',
+    4: 'Pos 4 · Soft Support',
+    5: 'Pos 5 · Hard Support',
   };
 
   const perRoleAdvice = ([1, 2, 3, 4, 5] as const).map((pos) => {
     const r = roles[pos];
     const label = posLabels[pos];
-    if (!r) return { role: label, advice: 'Mantener comunicación constante y priorizar objetivos.' };
-    const hName = heroNames[r.heroId] || `Héroe`;
+    if (!r) {
+      return {
+        role: label,
+        advice: 'Sin datos suficientes para asignar con fiabilidad este rol en la partida.',
+      };
+    }
+    const hName = heroNames[r.heroId] || `Héroe #${r.heroId}`;
+    const confNote =
+      r.positionConfidence && r.positionConfidence !== 'high'
+        ? ` [Rol estimado · confianza ${r.positionConfidence === 'medium' ? 'media' : 'baja'}]`
+        : '';
+
+    const primaryDiag = r.structuredDiagnostics?.[0];
+    if (primaryDiag) {
+      return {
+        role: `${label} (${hName})${confNote}`,
+        advice: `Dato: ${primaryDiag.observedFact} Lectura: ${primaryDiag.interpretation}`,
+      };
+    }
 
     if (r.criticalMistakes.length > 0) {
       return {
-        role: `${label} (${hName})`,
-        advice: `${r.criticalMistakes[0]}. ${r.score < 50 ? 'Necesita enfocar las prioridades básicas de su rol antes de sumarse a escaramuzas arriesgadas.' : 'Ajustar timings de ítems de supervivencia para no perder presencia.'}`
+        role: `${label} (${hName})${confNote}`,
+        advice: `Dato observado: ${r.criticalMistakes[0]} (índice heurístico ${r.score}/100). Conviene contrastar este registro con el replay antes de concluir fallo individual.`,
       };
     }
-    if (r.score >= 75) {
+
+    const firstMetric = r.metrics.find((m) => m.status !== 'unknown');
+    if (r.keyStrengths.length > 0) {
       return {
-        role: `${label} (${hName})`,
-        advice: `Gran desempeño (${r.score}/100). Mantener este nivel de impacto y capitalizar las ventajas para forzar torres enemigas y control de Roshan.`
+        role: `${label} (${hName})${confNote}`,
+        advice: `Registro destacado (${r.score}/100): ${r.keyStrengths[0]}${
+          firstMetric ? ` (${firstMetric.label}: ${firstMetric.value}).` : ''
+        }`,
       };
     }
+
     return {
-      role: `${label} (${hName})`,
-      advice: `Rendimiento aceptable (${r.score}/100). Optimizar tiempos muertos entre oleadas de creeps para acelerar la llegada a sus objetos centrales.`
+      role: `${label} (${hName})${confNote}`,
+      advice: `Desempeño dentro de parámetros esperados (${r.score}/100)${
+        firstMetric ? ` con ${firstMetric.label}: ${firstMetric.value}` : ''
+      }. No se detectaron anomalías graves con los datos actuales.`,
     };
   });
 
-  // 4. General Tips (grounded in actual teamScores)
-  const generalTips = [
-    teamScores.vision === null
-      ? 'Telemetría de visión no disponible (partida sin parsear en OpenDota). Solicita el parseo para evaluar wards colocados.'
-      : teamScores.vision < 50
-        ? 'Guerra de Visión: Colocar Observer Wards en entradas de jungla antes de farmear zonas alejadas para evitar ganks sorpresa.'
-        : 'Control de Visión: Mantener centinelas (Sentries) en cuellos de botella del mapa para denegar visión rival.',
-    teamScores.objectives < 55
-      ? 'Conversión de Objetivos: Tras ganar una escaramuza, priorizar el empuje inmediato de torres cercanas en lugar de dispersarse a la jungla.'
-      : 'Control de Mapa: Aprovechar la presión ejercida en estructuras para asegurar visión profunda y control de Roshan.',
-    teamScores.economy < 55
-      ? 'Eficiencia Económica: Reducir rotaciones sin objetivo claro y coordinar el farmeo de líneas seguras con campamentos cercanos.'
-      : 'Disciplina de Ventaja: Evitar peleas aisladas sin visión cuando el equipo lidera en valor neto.'
-  ];
+  // 4. General Tips strictly reflecting available vs missing telemetry
+  const generalTips: string[] = [];
+  if (teamScores.vision === null) {
+    generalTips.push(
+      'Visión no evaluable: la partida no tiene telemetría parseada (obs_placed/sen_placed ausentes). Solicita el parseo en OpenDota antes de extraer conclusiones sobre wards.'
+    );
+  } else if (teamScores.vision < 50) {
+    generalTips.push(
+      `Control de visión bajo (${teamScores.vision}/100 según registros de wards): revisar zonas y tiempos de colocación de Observers y Sentries.`
+    );
+  } else {
+    generalTips.push(
+      `Cobertura de visión registrada aceptable (${teamScores.vision}/100 según conteo de wards).`
+    );
+  }
+
+  if (teamScores.objectives === null) {
+    generalTips.push(
+      'Presión a estructuras no registrada: faltan valores válidos de tower_damage en la respuesta.'
+    );
+  } else if (teamScores.objectives < 55) {
+    generalTips.push(
+      `Bajo daño neto a estructuras (${teamScores.objectives}/100): revisar ventanas tras escaramuzas donde el equipo pudiera haber convertido ventaja en torres.`
+    );
+  } else {
+    generalTips.push(
+      `Presión a objetivos registrada: índice ${teamScores.objectives}/100 frente al daño estructural rival.`
+    );
+  }
+
+  if (teamScores.economy < 55) {
+    generalTips.push(
+      `Índice económico de equipo bajo (${teamScores.economy}/100): contrastar la distribución de GPM/CS entre los 3 cores para ver dónde se perdió eficiencia.`
+    );
+  } else {
+    generalTips.push(
+      `Ritmo económico de equipo sostenido (${teamScores.economy}/100). Mantener vigilancia sobre pérdidas de ventaja en ventanas cortas.`
+    );
+  }
 
   return {
     summary,
+    knownFacts,
+    hypotheses,
+    limitations,
     keyMoments,
     perRoleAdvice,
     generalTips,
@@ -223,15 +350,16 @@ async function callPollinationsAi(prompt: string, signal: AbortSignal): Promise<
     messages: [
       {
         role: 'system',
-        content: 'Eres un analista profesional de Dota 2. Responde ÚNICAMENTE con código JSON válido respetando el esquema pedido, sin texto adicional.'
+        content:
+          'Eres un analista estadístico profesional de Dota 2. Responde ÚNICAMENTE con código JSON válido respetando el esquema pedido, separando hechos observados de hipótesis sin inventar eventos.',
       },
       {
         role: 'user',
-        content: prompt
-      }
+        content: prompt,
+      },
     ],
     jsonMode: true,
-    model: 'openai'
+    model: 'openai',
   };
 
   // Try local proxy only in Vite dev mode to avoid 404s in production (GitHub Pages)
@@ -265,26 +393,33 @@ async function callPollinationsAi(prompt: string, signal: AbortSignal): Promise<
   throw lastErr || new Error('No se pudo conectar al servicio externo de IA');
 }
 
-// ─── Provider: Gemini API (if user provides Google AI Studio key) ───────────
+// ─── Provider: Gemini API (BYOK: user-supplied Google AI Studio key only) ─────
 
-async function callGeminiApi(prompt: string, apiKey: string, signal: AbortSignal): Promise<GeminiAnalysis> {
+async function callGeminiApi(
+  prompt: string,
+  apiKey: string,
+  signal: AbortSignal
+): Promise<GeminiAnalysis> {
   const CANDIDATE_MODELS = ['gemini-2.5-flash', 'gemini-1.5-flash'];
   let lastError: Error | null = null;
 
   for (const model of CANDIDATE_MODELS) {
     if (signal.aborted) break;
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
     try {
       const res = await fetch(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
         signal,
         body: JSON.stringify({
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
           generationConfig: {
-            temperature: 0.25,
-            maxOutputTokens: 1500,
+            temperature: 0.2,
+            maxOutputTokens: 1600,
             responseMimeType: 'application/json',
           },
         }),
@@ -317,30 +452,47 @@ export function useGeminiAnalysis() {
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
-  const analyze = useCallback(async (
-    match: MatchDetail,
-    autopsy: AutopsyResult,
-    heroNames: Record<number, string>,
-    customKey?: string,
-  ) => {
-    abortRef.current?.abort();
-    abortRef.current = new AbortController();
-    const signal = abortRef.current.signal;
+  const analyze = useCallback(
+    async (
+      match: MatchDetail,
+      autopsy: AutopsyResult,
+      heroNames: Record<number, string>,
+      customKey?: string
+    ) => {
+      abortRef.current?.abort();
+      abortRef.current = new AbortController();
+      const signal = abortRef.current.signal;
 
-    setStatus('loading');
-    setAnalysis(null);
-    setError(null);
+      setStatus('loading');
+      setAnalysis(null);
+      setError(null);
 
-    const prompt = buildPrompt(match, autopsy, heroNames);
-    const key = customKey?.trim() || getStoredGeminiKey();
-    const isGoogleKey = Boolean(key && key.startsWith('AIza'));
+      const prompt = buildPrompt(match, autopsy, heroNames);
+      const key = customKey?.trim() || getStoredGeminiKey();
+      const isGoogleKey = isValidGeminiKeyFormat(key);
 
-    const externalErrors: string[] = [];
+      const externalErrors: string[] = [];
 
-    // 1. Try Gemini if official Google key is provided
-    if (isGoogleKey) {
+      // 1. Try Gemini only if user explicitly configured a personal Google AI Studio key
+      if (isGoogleKey) {
+        try {
+          const result = await callGeminiApi(prompt, key, signal);
+          if (!signal.aborted) {
+            setAnalysis(result);
+            setStatus('done');
+            return;
+          }
+        } catch (err: unknown) {
+          if (err instanceof Error && err.name === 'AbortError') return;
+          const msg = err instanceof Error ? err.message : String(err);
+          externalErrors.push(`Gemini: ${msg}`);
+          console.warn('Gemini falló, probando proveedor secundario...', err);
+        }
+      }
+
+      // 2. Try Pollinations AI (via Vite proxy or direct)
       try {
-        const result = await callGeminiApi(prompt, key, signal);
+        const result = await callPollinationsAi(prompt, signal);
         if (!signal.aborted) {
           setAnalysis(result);
           setStatus('done');
@@ -349,37 +501,24 @@ export function useGeminiAnalysis() {
       } catch (err: unknown) {
         if (err instanceof Error && err.name === 'AbortError') return;
         const msg = err instanceof Error ? err.message : String(err);
-        externalErrors.push(`Gemini: ${msg}`);
-        console.warn('Gemini falló, probando IA secundaria...', err);
+        externalErrors.push(`Pollinations: ${msg}`);
+        console.warn('Pollinations AI falló, activando Coach Táctico Local...', err);
       }
-    }
 
-    // 2. Try Pollinations AI (via Vite proxy or direct)
-    try {
-      const result = await callPollinationsAi(prompt, signal);
+      // 3. Resilient Local Engine: Always succeeds with factual vs hypothesis separation
       if (!signal.aborted) {
-        setAnalysis(result);
+        const localResult = generateLocalCoachAnalysis(match, autopsy, heroNames);
+        setAnalysis(localResult);
         setStatus('done');
-        return;
+        if (externalErrors.length > 0) {
+          setError(
+            `IA externa no disponible (${externalErrors.join(' | ')}). Usando motor local determinístico.`
+          );
+        }
       }
-    } catch (err: unknown) {
-      if (err instanceof Error && err.name === 'AbortError') return;
-      const msg = err instanceof Error ? err.message : String(err);
-      externalErrors.push(`Pollinations: ${msg}`);
-      console.warn('Pollinations AI falló, activando Coach Táctico Local...', err);
-    }
-
-    // 3. Resilient Local Engine: Always succeeds and generates rich tailored analysis
-    if (!signal.aborted) {
-      const localResult = generateLocalCoachAnalysis(match, autopsy, heroNames);
-      setAnalysis(localResult);
-      setStatus('done');
-      // Expose external failures as a soft warning (not a blocking error)
-      if (externalErrors.length > 0) {
-        setError(`IA externa no disponible (${externalErrors.join(' | ')}). Usando motor local.`);
-      }
-    }
-  }, []);
+    },
+    []
+  );
 
   const reset = useCallback(() => {
     abortRef.current?.abort();

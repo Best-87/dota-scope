@@ -11,6 +11,7 @@ import {
   TrendingDown,
 } from 'lucide-react';
 import { useConstants } from '../../hooks/useConstants';
+import { getHeroMatchups } from '../../api/opendota';
 
 // ─── VISUAL IMAGE HELPERS (STEAM CDN) ─────────────────────────────────────────
 const HeroThumb: React.FC<{ heroKey: string; name: string; className?: string }> = ({
@@ -1044,11 +1045,7 @@ export const HeroCountersSection: React.FC = () => {
     let isMounted = true;
     setLoadingMatchups(true);
 
-    fetch(`https://api.opendota.com/api/heroes/${selectedHeroId}/matchups`)
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json();
-      })
+    getHeroMatchups(selectedHeroId)
       .then((data) => {
         if (isMounted && Array.isArray(data)) {
           setMatchupsData((prev) => ({ ...prev, [selectedHeroId]: data }));

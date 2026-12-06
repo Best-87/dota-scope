@@ -1,14 +1,29 @@
 import type { MatchDetail, MatchPlayer } from '../api/types';
 import { didWin, isRadiant } from './formatting';
+import {
+  HERO_PRIMARY_ROLE,
+  detectTeamPositions,
+  assignPositions,
+  type DotaPosition,
+  type PositionConfidence,
+  type AssignedPositionInfo,
+} from './positionDetector';
 
-export type DotaPosition = 1 | 2 | 3 | 4 | 5;
-export type PositionConfidence = 'high' | 'medium' | 'low' | 'unknown';
+export {
+  HERO_PRIMARY_ROLE,
+  detectTeamPositions as assignPositionsDetailed,
+  assignPositions,
+  type DotaPosition,
+  type PositionConfidence,
+  type AssignedPositionInfo,
+};
 
-export interface AssignedPositionInfo {
-  player: MatchPlayer;
-  confidence: PositionConfidence;
-  reason: string;
-  isManualOverride: boolean;
+export interface DiagnosticEntry {
+  observedFact: string;
+  ruleApplied: string;
+  interpretation: string;
+  context: string;
+  confidence: 'high' | 'medium' | 'low';
 }
 
 export interface RoleEvaluation {
@@ -17,21 +32,24 @@ export interface RoleEvaluation {
   positionConfidence?: PositionConfidence;
   positionReason?: string;
   isManualOverride?: boolean;
+  isHeuristic: boolean;
+  scoreFactors: string[];
   heroId: number;
   playerName: string;
   playerSlot: number;
   accountId?: number;
   grade: 'S' | 'A' | 'B' | 'C' | 'D' | 'F';
-  score: number; // 0 - 100
+  score: number; // 0 - 100 (puntuación heurística orientativa)
   summary: string;
   metrics: {
     label: string;
     value: string | number;
     benchmark: string;
-    status: 'good' | 'average' | 'poor';
+    status: 'good' | 'average' | 'poor' | 'unknown';
   }[];
   criticalMistakes: string[];
   keyStrengths: string[];
+  structuredDiagnostics?: DiagnosticEntry[];
 }
 
 export interface Finding {
@@ -42,6 +60,7 @@ export interface Finding {
   timestamp?: string;
   culpritHeroId?: number;
   position?: DotaPosition;
+  diagnostic?: DiagnosticEntry;
 }
 
 export interface TippingPoint {
@@ -61,7 +80,7 @@ export interface MatchAutopsyResult {
   hasParsedTelemetry: boolean;
   tippingPoint: TippingPoint | null;
   executiveSummary: string[];
-  roles: Record<DotaPosition, RoleEvaluation>;
+  roles: Partial<Record<DotaPosition, RoleEvaluation>>;
   findings: Finding[];
   recommendations: string[];
   teamScores: {
@@ -69,14 +88,17 @@ export interface MatchAutopsyResult {
     vision: number | null;
     economy: number;
     teamfight: number;
-    objectives: number;
+    objectives: number | null;
     overall: number;
   };
 }
 
-// Common item IDs
+// IDs estándar de ítems en OpenDota
 const ITEM_IDS = {
   BLINK: 1,
+  OVERWHELMING_BLINK: 600,
+  SWIFT_BLINK: 603,
+  ARCANE_BLINK: 604,
   BKB: 116,
   FORCE_STAFF: 102,
   GLIMMER_CAPE: 254,
@@ -90,11 +112,23 @@ const ITEM_IDS = {
   MEKANSM: 79,
   GREAVES: 231,
   HURRICANE_PIKE: 263,
-  DRAGON_LANCE: 240,
-  MAELSTROM: 166,
   AEON_DISK: 256,
   SOLAR_CREST: 229,
   VLADMIR: 81,
+  LINKEN: 123,
+  MANTA: 147,
+  SATANIC: 156,
+  SANGE_AND_YASHA: 154,
+  SHIVAS_GUARD: 119,
+  ASSAULT_CUIRASS: 112,
+  HEAVENS_HALBERD: 210,
+  AGHANIMS_SCEPTER: 108,
+  AGHANIMS_SHARD: 609,
+  HOLY_LOCKET: 269,
+  ETERNAL_SHROUD: 692,
+  BOOTS_OF_BEARING: 931,
+  HARPOON: 939,
+  PAVISE: 1128,
 };
 
 const DEFENSIVE_SAVE_ITEMS = new Set([
@@ -109,21 +143,54 @@ const DEFENSIVE_SAVE_ITEMS = new Set([
   ITEM_IDS.MEKANSM,
   ITEM_IDS.GREAVES,
   ITEM_IDS.VLADMIR,
+  ITEM_IDS.BOOTS_OF_BEARING,
+  ITEM_IDS.PAVISE,
+  ITEM_IDS.HOLY_LOCKET,
+  ITEM_IDS.PIPE,
 ]);
 
-const OFF_AURA_ITEMS = new Set([
+const SUPPORT_UTILITY_EXTENDED = new Set([
+  ...DEFENSIVE_SAVE_ITEMS,
+  ITEM_IDS.BLINK,
+  ITEM_IDS.SPIRIT_VESSEL,
+  ITEM_IDS.AGHANIMS_SCEPTER,
+  ITEM_IDS.AGHANIMS_SHARD,
+]);
+
+const CARRY_DEFENSIVE_ALTS = new Set([
+  ITEM_IDS.LINKEN,
+  ITEM_IDS.MANTA,
+  ITEM_IDS.SATANIC,
+  ITEM_IDS.LOTUS_ORB,
+  ITEM_IDS.AEON_DISK,
+  ITEM_IDS.HURRICANE_PIKE,
+  ITEM_IDS.SANGE_AND_YASHA,
+]);
+
+const OFF_TEAM_UTILITY_ITEMS = new Set([
   ITEM_IDS.PIPE,
   ITEM_IDS.CRIMSON_GUARD,
   ITEM_IDS.GREAVES,
   ITEM_IDS.LOTUS_ORB,
   ITEM_IDS.BLADE_MAIL,
   ITEM_IDS.VLADMIR,
+  ITEM_IDS.SHIVAS_GUARD,
+  ITEM_IDS.ASSAULT_CUIRASS,
+  ITEM_IDS.HEAVENS_HALBERD,
+  ITEM_IDS.ETERNAL_SHROUD,
+  ITEM_IDS.BOOTS_OF_BEARING,
+  ITEM_IDS.SOLAR_CREST,
 ]);
 
-/**
- * Carries that frequently and legitimately skip Black King Bar (BKB)
- * depending on the draft (illusion heroes, built-in survivability, or kit).
- */
+const OFF_INIT_ITEMS = new Set([
+  ITEM_IDS.BLINK,
+  ITEM_IDS.OVERWHELMING_BLINK,
+  ITEM_IDS.FORCE_STAFF,
+  ITEM_IDS.HARPOON,
+  ITEM_IDS.EUL,
+  ITEM_IDS.BKB,
+]);
+
 const HEROES_BKB_OPTIONAL = new Set([
   12, // Phantom Lancer
   61, // Broodmother
@@ -133,18 +200,12 @@ const HEROES_BKB_OPTIONAL = new Set([
   94, // Medusa
 ]);
 
-/**
- * Carries whose primary win condition is teamfight/pickoff rather than direct tower siege.
- */
 const HEROES_TOWER_DAMAGE_IRRELEVANT = new Set([
   12, // Phantom Lancer
   67, // Spectre
   94, // Medusa
 ]);
 
-/**
- * Offlaners that commonly prioritize damage/sustain/tempo items instead of Blink + Aura builds.
- */
 const HEROES_OFFLANE_NON_AURA = new Set([
   15,  // Razor
   47,  // Viper
@@ -157,9 +218,23 @@ const HEROES_OFFLANE_NON_AURA = new Set([
   135, // Dawnbreaker
 ]);
 
-/**
- * Hard supports with built-in save/heal kits that may prioritize other utility items.
- */
+const HEROES_TEMPO_CORES = new Set([
+  13,  // Puck
+  17,  // Storm Spirit
+  19,  // Tiny
+  22,  // Zeus
+  23,  // Kunkka
+  32,  // Riki
+  60,  // Night Stalker
+  71,  // Spirit Breaker
+  93,  // Slark
+  106, // Ember Spirit
+  114, // Monkey King
+  120, // Pangolier
+  126, // Void Spirit
+  136, // Marci
+]);
+
 const HEROES_BUILT_IN_SAVE = new Set([
   50,  // Dazzle
   57,  // Omniknight
@@ -168,358 +243,37 @@ const HEROES_BUILT_IN_SAVE = new Set([
   111, // Oracle
 ]);
 
-/**
- * Standard competitive Dota 2 primary position mappings for heroes.
- * Used for accurate assignment especially when matches are unparsed or lane data is missing.
- */
-export const HERO_PRIMARY_ROLE: Record<number, DotaPosition> = {
-  // Pos 1 (Hard Carries / Safe Lane Core)
-  1: 1,   // Anti-Mage
-  4: 1,   // Bloodseeker
-  6: 1,   // Drow Ranger
-  8: 1,   // Juggernaut
-  10: 1,  // Morphling
-  12: 1,  // Phantom Lancer
-  18: 1,  // Sven
-  32: 1,  // Riki
-  35: 1,  // Sniper
-  41: 1,  // Faceless Void
-  42: 1,  // Wraith King
-  44: 1,  // Phantom Assassin
-  48: 1,  // Luna
-  54: 1,  // Lifestealer
-  56: 1,  // Clinkz
-  63: 1,  // Weaver
-  67: 1,  // Spectre
-  70: 1,  // Ursa
-  72: 1,  // Gyrocopter
-  73: 1,  // Alchemist
-  77: 1,  // Lycan
-  80: 1,  // Lone Druid
-  81: 1,  // Chaos Knight
-  89: 1,  // Naga Siren
-  93: 1,  // Slark
-  94: 1,  // Medusa
-  95: 1,  // Troll Warlord
-  109: 1, // Terrorblade
-  113: 1, // Arc Warden
-  114: 1, // Monkey King
-  138: 1, // Muerta
-  145: 1, // Kez
+// Héroes enemigos cuya presencia incrementa fuertemente la necesidad de inmunidad a hechizos/control
+const HEROES_HIGH_CONTROL_OR_BURST = new Set([
+  2,   // Axe
+  3,   // Bane
+  7,   // Earthshaker
+  13,  // Puck
+  14,  // Pudge
+  16,  // Sand King
+  17,  // Storm Spirit
+  22,  // Zeus
+  25,  // Lina
+  26,  // Lion
+  27,  // Shadow Shaman
+  29,  // Tidehunter
+  33,  // Enigma
+  41,  // Faceless Void
+  64,  // Jakiro
+  65,  // Batrider
+  74,  // Invoker
+  76,  // Outworld Destroyer
+  86,  // Rubick
+  87,  // Disruptor
+  97,  // Magnus
+  101, // Skywrath Mage
+  104, // Legion Commander
+  121, // Grimstroke
+  129, // Mars
+]);
 
-  // Pos 2 (Midlaners / Tempo Cores)
-  11: 2,  // Shadow Fiend
-  13: 2,  // Puck
-  15: 2,  // Razor
-  17: 2,  // Storm Spirit
-  22: 2,  // Zeus
-  23: 2,  // Kunkka
-  25: 2,  // Lina
-  34: 2,  // Tinker
-  36: 2,  // Necrophos
-  39: 2,  // Queen of Pain
-  43: 3,  // Death Prophet (Primary Modern Meta: Offlaner / Pos 3)
-  45: 2,  // Pugna
-  46: 2,  // Templar Assassin
-  47: 2,  // Viper
-  49: 2,  // Dragon Knight
-  52: 2,  // Leshrac
-  59: 2,  // Huskar
-  65: 2,  // Batrider
-  74: 2,  // Invoker
-  76: 2,  // Outworld Destroyer
-  82: 2,  // Meepo
-  106: 2, // Ember Spirit
-  120: 2, // Pangolier
-  126: 2, // Void Spirit
-
-  // Pos 3 (Offlaners / Initiators / Durable Cores)
-  2: 3,   // Axe
-  16: 3,  // Sand King
-  28: 3,  // Slardar
-  29: 3,  // Tidehunter
-  33: 3,  // Enigma
-  38: 3,  // Beastmaster
-  53: 3,  // Nature's Prophet
-  55: 3,  // Dark Seer
-  60: 3,  // Night Stalker
-  61: 3,  // Broodmother
-  69: 3,  // Doom
-  71: 3,  // Spirit Breaker
-  78: 3,  // Brewmaster
-  92: 3,  // Visage
-  96: 3,  // Centaur Warrunner
-  97: 3,  // Magnus
-  98: 3,  // Timbersaw
-  99: 3,  // Bristleback
-  103: 3, // Elder Titan
-  104: 3, // Legion Commander
-  108: 3, // Underlord
-  129: 3, // Mars
-  135: 3, // Dawnbreaker
-  137: 3, // Primal Beast
-
-  // Pos 4 (Soft Supports / Roamers / Utility)
-  7: 4,   // Earthshaker
-  9: 4,   // Mirana
-  14: 4,  // Pudge
-  19: 4,  // Tiny
-  20: 4,  // Vengeful Spirit
-  21: 4,  // Windranger
-  40: 4,  // Venomancer
-  51: 4,  // Clockwerk
-  62: 4,  // Bounty Hunter
-  86: 4,  // Rubick
-  88: 4,  // Nyx Assassin
-  100: 4, // Tusk
-  105: 4, // Techies
-  107: 4, // Earth Spirit
-  110: 4, // Phoenix
-  119: 4, // Dark Willow
-  123: 4, // Hoodwink
-  131: 4, // Ringmaster
-  136: 4, // Marci
-  155: 4, // Largo
-
-  // Pos 5 (Hard Supports / Safe Lane Support)
-  3: 5,   // Bane
-  5: 5,   // Crystal Maiden
-  26: 5,  // Lion
-  27: 5,  // Shadow Shaman
-  30: 5,  // Witch Doctor
-  31: 5,  // Lich
-  37: 5,  // Warlock
-  50: 5,  // Dazzle
-  57: 5,  // Omniknight
-  58: 5,  // Enchantress
-  64: 5,  // Jakiro
-  66: 5,  // Chen
-  68: 5,  // Ancient Apparition
-  75: 5,  // Silencer
-  79: 5,  // Shadow Demon
-  83: 5,  // Treant Protector
-  84: 5,  // Ogre Magi
-  85: 5,  // Undying
-  87: 5,  // Disruptor
-  90: 5,  // Keeper of the Light
-  91: 5,  // Io
-  101: 5, // Skywrath Mage
-  102: 5, // Abaddon
-  111: 5, // Oracle
-  112: 5, // Winter Wyvern
-  121: 5, // Grimstroke
-  128: 5, // Snapfire
-};
-
-/**
- * Intelligent and accurate position assigner (Pos 1 to Pos 5) with confidence levels.
- * Evidence hierarchy:
- *  1. Manual user override
- *  2. Parsed lane telemetry (lane_role, lane, is_roaming, lane_efficiency) + farm distribution
- *  3. Farm distribution + primary hero archetype fallback (for unparsed matches)
- */
-export function assignPositionsDetailed(
-  teamPlayers: MatchPlayer[],
-  customOverrides?: Record<DotaPosition, number>
-): Map<DotaPosition, AssignedPositionInfo> {
-  const assigned = new Map<DotaPosition, AssignedPositionInfo>();
-  const unassigned = [...teamPlayers];
-
-  if (unassigned.length === 0) return assigned;
-
-  const setAssigned = (
-    pos: DotaPosition,
-    player: MatchPlayer,
-    confidence: PositionConfidence,
-    reason: string,
-    isManualOverride = false
-  ) => {
-    assigned.set(pos, { player, confidence, reason, isManualOverride });
-  };
-
-  // 0. Manual role overrides from UI selector
-  if (customOverrides) {
-    for (const [posStr, playerSlot] of Object.entries(customOverrides)) {
-      const pos = Number(posStr) as DotaPosition;
-      const player = unassigned.find((p) => p.player_slot === playerSlot);
-      if (player) {
-        setAssigned(pos, player, 'high', 'Asignado manualmente por el usuario', true);
-        const idx = unassigned.indexOf(player);
-        if (idx !== -1) unassigned.splice(idx, 1);
-      }
-    }
-  }
-
-  // Check if lane telemetry is available
-  const hasLaneData = unassigned.some(
-    (p) => (p.lane !== undefined && p.lane !== null) || (p.lane_role !== undefined && p.lane_role !== null)
-  );
-  const isRad = isRadiant(teamPlayers[0].player_slot);
-  const safeLaneNumber = isRad ? 1 : 3;
-  const offLaneNumber = isRad ? 3 : 1;
-
-  // Composite core-farm score to disambiguate trilanes/duos in the same lane
-  const coreFarmScore = (p: MatchPlayer) =>
-    (p.last_hits || 0) * 1.5 + (p.gold_per_min || 0) * 0.5 - (p.is_roaming ? 120 : 0);
-
-  const claim = (predicate: (p: MatchPlayer) => boolean): MatchPlayer | null => {
-    const idx = unassigned.findIndex(predicate);
-    if (idx !== -1) {
-      return unassigned.splice(idx, 1)[0];
-    }
-    return null;
-  };
-
-  // 1. Identify Mid (Pos 2)
-  if (!assigned.has(2)) {
-    let mid: MatchPlayer | null = null;
-    if (hasLaneData) {
-      const midCandidates = unassigned
-        .filter((p) => (p.lane === 2 || p.lane_role === 2) && !p.is_roaming)
-        .sort((a, b) => coreFarmScore(b) - coreFarmScore(a));
-      if (midCandidates.length > 0) {
-        mid = claim((p) => p.player_slot === midCandidates[0].player_slot);
-        if (mid) {
-          const conf: PositionConfidence =
-            mid.lane_role === 2 && (mid.last_hits || 0) >= 20 ? 'high' : 'medium';
-          setAssigned(2, mid, conf, 'Telemetría de línea central (Mid)');
-        }
-      }
-    }
-    if (!assigned.has(2) && !hasLaneData) {
-      mid = claim((p) => HERO_PRIMARY_ROLE[p.hero_id] === 2);
-      if (mid) setAssigned(2, mid, 'medium', 'Arquetipo de héroe Mid (sin datos de línea)');
-    }
-  }
-
-  // 2. Identify Carry (Pos 1)
-  if (!assigned.has(1)) {
-    let carry: MatchPlayer | null = null;
-    if (hasLaneData) {
-      const safePlayers = unassigned
-        .filter((p) => (p.lane === safeLaneNumber || p.lane_role === 1) && !p.is_roaming)
-        .sort((a, b) => coreFarmScore(b) - coreFarmScore(a));
-      if (safePlayers.length > 0) {
-        carry = claim((p) => p.player_slot === safePlayers[0].player_slot);
-        if (carry) {
-          const conf: PositionConfidence =
-            carry.lane_role === 1 && (carry.last_hits || 0) >= 40 ? 'high' : 'medium';
-          setAssigned(1, carry, conf, 'Línea segura + mayor distribución de farm');
-        }
-      }
-    }
-    if (!assigned.has(1)) {
-      carry = claim((p) => HERO_PRIMARY_ROLE[p.hero_id] === 1);
-      if (carry) {
-        setAssigned(1, carry, hasLaneData ? 'low' : 'medium', 'Arquetipo de héroe Carry');
-      }
-    }
-    if (!assigned.has(1) && unassigned.length > 0) {
-      unassigned.sort((a, b) => coreFarmScore(b) - coreFarmScore(a));
-      carry = unassigned.shift()!;
-      setAssigned(1, carry, 'low', 'Mayor farm disponible en el equipo');
-    }
-  }
-
-  // 3. Identify Offlaner (Pos 3)
-  if (!assigned.has(3)) {
-    let offlaner: MatchPlayer | null = null;
-    if (hasLaneData) {
-      const offPlayers = unassigned
-        .filter((p) => (p.lane === offLaneNumber || p.lane_role === 3) && !p.is_roaming)
-        .sort((a, b) => coreFarmScore(b) - coreFarmScore(a));
-      if (offPlayers.length > 0) {
-        offlaner = claim((p) => p.player_slot === offPlayers[0].player_slot);
-        if (offlaner) {
-          const conf: PositionConfidence =
-            offlaner.lane_role === 3 && (offlaner.last_hits || 0) >= 30 ? 'high' : 'medium';
-          setAssigned(3, offlaner, conf, 'Offlane + mayor farm de línea difícil');
-        }
-      }
-    }
-    if (!assigned.has(3)) {
-      offlaner = claim((p) => HERO_PRIMARY_ROLE[p.hero_id] === 3);
-      if (offlaner) {
-        setAssigned(3, offlaner, hasLaneData ? 'low' : 'medium', 'Arquetipo de héroe Offlaner');
-      }
-    }
-    if (!assigned.has(3) && unassigned.length > 0) {
-      unassigned.sort((a, b) => coreFarmScore(b) - coreFarmScore(a));
-      offlaner = unassigned.shift()!;
-      setAssigned(3, offlaner, 'low', 'Tercer mayor recurso económico restante');
-    }
-  }
-
-  // Fallback Mid if still unassigned
-  if (!assigned.has(2) && unassigned.length > 0) {
-    unassigned.sort((a, b) => (b.net_worth || 0) - (a.net_worth || 0));
-    setAssigned(2, unassigned.shift()!, 'low', 'Mayor valor neto restante para Mid');
-  }
-
-  // 4. Identify Hard Support (Pos 5)
-  if (!assigned.has(5)) {
-    let pos5: MatchPlayer | null = null;
-    if (hasLaneData) {
-      const safeSupports = unassigned
-        .filter((p) => (p.lane === safeLaneNumber || p.lane_role === 1) && !p.is_roaming)
-        .sort((a, b) => (a.last_hits || 0) - (b.last_hits || 0));
-      if (safeSupports.length > 0 && ((safeSupports[0].last_hits || 0) < 80 || HERO_PRIMARY_ROLE[safeSupports[0].hero_id] === 5)) {
-        pos5 = claim((p) => p.player_slot === safeSupports[0].player_slot);
-        if (pos5) {
-          setAssigned(5, pos5, 'high', 'Soporte en línea segura con menor farm');
-        }
-      }
-    }
-    if (!assigned.has(5)) {
-      pos5 = claim((p) => HERO_PRIMARY_ROLE[p.hero_id] === 5);
-      if (pos5) {
-        setAssigned(5, pos5, hasLaneData ? 'medium' : 'medium', 'Arquetipo de Hard Support');
-      }
-    }
-    if (!assigned.has(5) && unassigned.length > 0) {
-      unassigned.sort((a, b) => (a.last_hits || 0) - (b.last_hits || 0));
-      pos5 = unassigned.shift()!;
-      setAssigned(5, pos5, 'low', 'Menor cantidad de Last Hits del equipo');
-    }
-  }
-
-  // 5. Remaining player becomes Soft Support (Pos 4)
-  if (!assigned.has(4) && unassigned.length > 0) {
-    const p4 = unassigned.shift()!;
-    const conf: PositionConfidence =
-      p4.is_roaming || HERO_PRIMARY_ROLE[p4.hero_id] === 4 ? 'high' : hasLaneData ? 'medium' : 'low';
-    setAssigned(
-      4,
-      p4,
-      conf,
-      p4.is_roaming ? 'Roamer / soporte móvil detectado' : 'Soporte de utilidad / línea difícil'
-    );
-  }
-
-  // Fallback cleanup to guarantee all 5 positions exist
-  for (let pos = 1; pos <= 5; pos++) {
-    if (!assigned.has(pos as DotaPosition)) {
-      const usedPlayers = new Set(Array.from(assigned.values()).map((v) => v.player));
-      const leftover = teamPlayers.find((tp) => !usedPlayers.has(tp));
-      if (leftover) {
-        setAssigned(pos as DotaPosition, leftover, 'unknown', 'Asignación residual por falta de datos');
-      }
-    }
-  }
-
-  return assigned;
-}
-
-export function assignPositions(
-  teamPlayers: MatchPlayer[],
-  customOverrides?: Record<DotaPosition, number>
-): Map<DotaPosition, MatchPlayer> {
-  const detailed = assignPositionsDetailed(teamPlayers, customOverrides);
-  const simple = new Map<DotaPosition, MatchPlayer>();
-  detailed.forEach((info, pos) => {
-    simple.set(pos, info.player);
-  });
-  return simple;
+function numOrNull(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
 }
 
 function getGrade(score: number): 'S' | 'A' | 'B' | 'C' | 'D' | 'F' {
@@ -540,24 +294,53 @@ const getPlayerItems = (p: MatchPlayer) => [
   p.item_5,
 ];
 
+function playerBoughtKey(p: MatchPlayer, keys: string[]): boolean {
+  if (!Array.isArray(p.purchase_log)) return false;
+  return p.purchase_log.some((e) => keys.includes(e.key));
+}
+
 /**
- * Real Post-Match Loss Forensic Analysis & Coach.
- * Analyzes telemetry strictly, never invents unparsed data, and produces distinct role scores.
+ * Evalúa si la composición enemiga ejerce presión real de control o ráfaga mágica.
+ */
+function assessEnemyControlPressure(
+  enemyPlayers: MatchPlayer[],
+  hasParsedTelemetry: boolean
+): { highPressure: boolean; stunsSum: number | null; ccHeroCount: number } {
+  const ccHeroCount = enemyPlayers.filter((e) => HEROES_HIGH_CONTROL_OR_BURST.has(e.hero_id)).length;
+  const parsedStuns = enemyPlayers.map((e) => numOrNull(e.stuns)).filter((v): v is number => v !== null);
+  const stunsSum = parsedStuns.length > 0 ? parsedStuns.reduce((s, x) => s + x, 0) : null;
+
+  if (hasParsedTelemetry && stunsSum !== null) {
+    return {
+      highPressure: stunsSum >= 25 || ccHeroCount >= 2,
+      stunsSum,
+      ccHeroCount,
+    };
+  }
+  return {
+    highPressure: ccHeroCount >= 2,
+    stunsSum,
+    ccHeroCount,
+  };
+}
+
+/**
+ * Motor heurístico de análisis post-partida.
+ * Distingue estrictamente hechos observados, reglas aplicadas e interpretaciones contextuales,
+ * y diferencia valores 0 confirmados de datos ausentes/no parseados.
  */
 export function analyzeMatchLoss(
   match: MatchDetail,
   focusAccountId?: number | null,
-  customRoleOverrides?: Record<DotaPosition, number>,
+  customRoleOverrides?: Partial<Record<DotaPosition, number>>,
   forceTeamIsRadiant?: boolean
 ): MatchAutopsyResult {
   const players = match.players || [];
   const durationMins = Math.max(1, Math.round(match.duration / 60));
   const radiantWon = Boolean(match.radiant_win);
 
-  // Target team determination
-  let focusPlayer = players.find(
-    (p) => focusAccountId && p.account_id === focusAccountId
-  ) || null;
+  let focusPlayer =
+    players.find((p) => focusAccountId && p.account_id === focusAccountId) || null;
 
   let targetTeamIsRadiant = false;
   if (forceTeamIsRadiant !== undefined) {
@@ -581,26 +364,35 @@ export function analyzeMatchLoss(
   const enemyPlayers = players.filter((p) => isRadiant(p.player_slot) !== targetTeamIsRadiant);
 
   const teamKills = teamPlayers.reduce((acc, p) => acc + (p.kills || 0), 0);
-  const enemyKills = enemyPlayers.reduce((acc, p) => acc + (p.kills || 0), 0);
-  const teamHeroDmg = Math.max(1, teamPlayers.reduce((acc, p) => acc + (p.hero_damage || 0), 0));
+  const teamHeroDmgValues = teamPlayers.map((p) => numOrNull(p.hero_damage)).filter((v): v is number => v !== null);
+  const teamHeroDmg = teamHeroDmgValues.length > 0 ? Math.max(1, teamHeroDmgValues.reduce((a, b) => a + b, 0)) : null;
 
-  // Check if replay was parsed by OpenDota (radiant_gold_adv can exist on unparsed summaries, so rely on version or parsed player fields)
+  const teamTowerValues = teamPlayers.map((p) => numOrNull(p.tower_damage)).filter((v): v is number => v !== null);
+  const enemyTowerValues = enemyPlayers.map((p) => numOrNull(p.tower_damage)).filter((v): v is number => v !== null);
+  const teamTowerDmg = teamTowerValues.length > 0 ? teamTowerValues.reduce((a, b) => a + b, 0) : null;
+  const enemyTowerDmg = enemyTowerValues.length > 0 ? enemyTowerValues.reduce((a, b) => a + b, 0) : null;
+
   const hasParsedTelemetry =
-    (match.version !== null && match.version !== undefined) ||
+    (typeof match.version === 'number' && match.version > 0) ||
     teamPlayers.some((p) => p.obs_placed !== undefined && p.stuns !== undefined);
 
-  // Assign roles (Pos 1 to Pos 5) with confidence metadata
-  const posDetailedMap = assignPositionsDetailed(teamPlayers, customRoleOverrides);
+  // Única fuente de verdad para asignación de posiciones (Pos 1..5)
+  const posDetailedMap = detectTeamPositions(teamPlayers, customRoleOverrides);
   const posMap = new Map<DotaPosition, MatchPlayer>();
   posDetailedMap.forEach((info, pos) => posMap.set(pos, info.player));
   const enemyPosMap = assignPositions(enemyPlayers);
+
+  const enemyControl = assessEnemyControlPressure(enemyPlayers, hasParsedTelemetry);
+  const teamHasAllyAura = teamPlayers.some((tp) =>
+    getPlayerItems(tp).some((it) => OFF_TEAM_UTILITY_ITEMS.has(it))
+  );
 
   const findings: Finding[] = [];
   const recommendations: string[] = [];
   const executiveSummary: string[] = [];
 
   // --------------------------------------------------------------------------
-  // 1. TIPPING POINT (¿Dónde cambió drásticamente el oro?)
+  // 1. TIPPING POINT (solo basado en radiant_gold_adv observable)
   // --------------------------------------------------------------------------
   let tippingPoint: TippingPoint | null = null;
   const goldAdv = match.radiant_gold_adv || [];
@@ -628,19 +420,18 @@ export function analyzeMatchLoss(
       const startMinute = Math.max(0, swingMinute - 3);
 
       const observedFact = hadAdv
-        ? `Entre los minutos ${startMinute}:00 y ${swingMinute}:00 la ventaja del equipo cayó en ${Math.round(
+        ? `Entre los minutos ${startMinute}:00 y ${swingMinute}:00 la ventaja de oro del equipo descendió en ${Math.round(
             maxSwing
-          ).toLocaleString()} de oro (partiendo de +${Math.round(
-            leadingAdvBeforeSwing
-          ).toLocaleString()}).`
-        : `Entre los minutos ${startMinute}:00 y ${swingMinute}:00 el rival generó una diferencia neta de ${Math.round(
+          ).toLocaleString()} (desde +${Math.round(leadingAdvBeforeSwing).toLocaleString()}).`
+        : `Entre los minutos ${startMinute}:00 y ${swingMinute}:00 el rival amplió su ventaja neta en ${Math.round(
             maxSwing
-          ).toLocaleString()} de oro a su favor.`;
+          ).toLocaleString()} de oro.`;
 
       const interpretation =
-        'Sin registro detallado de peleas o Roshan en este resumen, un cambio económico de esta magnitud en 3 minutos suele coincidir con una escaramuza grupal desfavorable o pérdida de objetivos.';
+        'Los datos disponibles de ventaja de oro no registran si la causa exacta fue una pelea grupal, Roshan o caída de estructuras, aunque un cambio abrupto en 3 minutos suele correlacionar con alguno de esos eventos.';
 
       const desc = `${observedFact} ${interpretation}`;
+      const conf: 'high' | 'medium' | 'low' = hasParsedTelemetry ? 'medium' : 'low';
 
       tippingPoint = {
         minute: swingMinute,
@@ -648,142 +439,267 @@ export function analyzeMatchLoss(
         description: desc,
         observedFact,
         interpretation,
-        confidence: hasParsedTelemetry ? 'medium' : 'low',
+        confidence: conf,
         severity,
       };
 
       findings.push({
         category: 'macro',
         severity: 'danger',
-        title: `Punto de Inflexión Económico (Minuto ${swingMinute}:00)`,
+        title: `Variación Económica Brusca (Minuto ${swingMinute}:00)`,
         description: desc,
         timestamp: `${swingMinute}:00`,
+        diagnostic: {
+          observedFact,
+          ruleApplied: 'Variación negativa >= 3,000 de oro en ventana de 3 minutos (radiant_gold_adv).',
+          interpretation,
+          context: `Duración ${durationMins}m · ${hasParsedTelemetry ? 'Telemetría parseada' : 'Solo resumen sin replay'}`,
+          confidence: conf,
+        },
       });
     }
   }
 
   // --------------------------------------------------------------------------
-  // 2. STATISTICAL EVALUATION BY ROLE (POS 1 TO POS 5)
+  // 2. EVALUACIÓN CONTEXTUAL POR POSICIÓN (1 A 5)
   // --------------------------------------------------------------------------
-  const roles: Record<DotaPosition, RoleEvaluation> = {} as any;
+  const roles: Partial<Record<DotaPosition, RoleEvaluation>> = {};
 
   const getKP = (p: MatchPlayer) =>
     teamKills > 0 ? Math.round(((p.kills + p.assists) / teamKills) * 100) : 0;
+
+  const baseContext = (posInfo?: AssignedPositionInfo) =>
+    `${durationMins}m · ${hasParsedTelemetry ? 'parseada' : 'sin parsear'} · Posición: ${posInfo?.confidence ?? 'unknown'}`;
 
   // --- POSITION 1: CARRY ---
   const p1 = posMap.get(1);
   const enemyP1 = enemyPosMap.get(1);
   if (p1) {
-    const csPerMin = Number((p1.last_hits / durationMins).toFixed(1));
+    const p1Info = posDetailedMap.get(1);
+    const lh = numOrNull(p1.last_hits);
+    const gpm = numOrNull(p1.gold_per_min);
+    const dmg = numOrNull(p1.hero_damage);
+    const towerDmg = numOrNull(p1.tower_damage);
+    const csPerMin = lh !== null ? Number((lh / durationMins).toFixed(1)) : null;
+
     const items = getPlayerItems(p1);
-    const hasBkb = items.includes(ITEM_IDS.BKB);
+    const hasBkb = items.includes(ITEM_IDS.BKB) || playerBoughtKey(p1, ['black_king_bar']);
+    const hasDefensiveAlt = items.some((it) => CARRY_DEFENSIVE_ALTS.has(it));
     const kp = getKP(p1);
     const kdaRatio = (p1.kills + p1.assists) / Math.max(1, p1.deaths);
-    const dmgShare = Math.round((p1.hero_damage / teamHeroDmg) * 100);
+    const dmgShare = dmg !== null && teamHeroDmg !== null ? Math.round((dmg / teamHeroDmg) * 100) : null;
+
+    const isTempoCarry = HEROES_TEMPO_CORES.has(p1.hero_id);
+    const csTarget = durationMins < 24 ? (isTempoCarry ? 5.2 : 6.2) : isTempoCarry ? 6.2 : 7.5;
+    const gpmBenchmark = durationMins < 24 ? 480 : durationMins > 40 ? 630 : 570;
+
     const mistakes: string[] = [];
     const strengths: string[] = [];
+    const diagnostics: DiagnosticEntry[] = [];
+    const scoreFactors: string[] = [];
 
-    // Distinct continuous score:
-    // Farm (35%) + Combat & Damage (35%) + Survival (20%) + Objectives (10%)
-    const farmScore = Math.min(100, Math.max(10, Math.round((csPerMin / 8.0) * 55 + (p1.gold_per_min / 600) * 45)));
-    const combatScore = Math.min(100, Math.max(10, Math.round((dmgShare / 25) * 50 + (kdaRatio / 3.0) * 50)));
-    const survivalScore = Math.min(100, Math.max(10, 100 - p1.deaths * 6));
-    const objectiveScore = Math.min(100, Math.max(10, Math.round(((p1.tower_damage || 0) / 2500) * 100)));
+    // Pesos equilibrados sobre dimensiones observables
+    const farmComponent =
+      csPerMin !== null && gpm !== null
+        ? Math.min(100, Math.max(15, Math.round((csPerMin / csTarget) * 55 + (gpm / gpmBenchmark) * 45)))
+        : gpm !== null
+          ? Math.min(100, Math.max(15, Math.round((gpm / gpmBenchmark) * 100)))
+          : 55;
+    const combatComponent =
+      dmgShare !== null
+        ? Math.min(100, Math.max(15, Math.round((dmgShare / 25) * 50 + (kdaRatio / 3.0) * 50)))
+        : Math.min(100, Math.max(15, Math.round((kdaRatio / 3.0) * 100)));
+    const survivalComponent = Math.min(100, Math.max(15, 100 - p1.deaths * 5.5));
+    const objComponent =
+      towerDmg !== null
+        ? Math.min(100, Math.max(20, Math.round((towerDmg / 2500) * 100)))
+        : null;
 
-    let score = Math.round(farmScore * 0.35 + combatScore * 0.35 + survivalScore * 0.20 + objectiveScore * 0.10);
+    const weights: Array<{ val: number; w: number }> = [
+      { val: farmComponent, w: 0.35 },
+      { val: combatComponent, w: 0.35 },
+      { val: survivalComponent, w: 0.20 },
+    ];
+    if (objComponent !== null) weights.push({ val: objComponent, w: 0.10 });
+    const weightSum = weights.reduce((s, x) => s + x.w, 0);
+    let score = Math.round(weights.reduce((s, x) => s + x.val * x.w, 0) / weightSum);
 
-    // Grounded Diagnostics based on REAL telemetry
-    if (csPerMin < 4.5 && durationMins > 18) {
-      mistakes.push(`Ritmo de farmeo muy deficiente: solo ${csPerMin} CS/min (${p1.last_hits} Last Hits en ${durationMins}m). Meta: 7.5+ CS/min.`);
-      findings.push({
-        category: 'farming',
-        severity: 'danger',
-        title: 'Pos 1 (Carry) con déficit severo de farmeo',
-        description: `${p1.personaname || 'El Carry'} acumuló solo ${p1.last_hits} Last Hits (${csPerMin}/min). No pudo acelerar su net worth ni conseguir items mayores de daño.`,
-        culpritHeroId: p1.hero_id,
-        position: 1,
-      });
-      recommendations.push(
-        'Pos 1 (Carry): Priorizar rutas de farmeo constantes (línea segura + campos neutrales cercanos) para mantener al menos 7.5 CS/min.'
-      );
-    } else if (csPerMin >= 7.0) {
-      strengths.push(`Buen ritmo de farmeo: ${csPerMin} CS/min (${p1.last_hits} Last Hits).`);
+    scoreFactors.push(`Economía/Farm: ${farmComponent}/100`);
+    scoreFactors.push(`Combate/KDA: ${combatComponent}/100`);
+    scoreFactors.push(`Supervivencia: ${survivalComponent}/100`);
+    if (objComponent !== null) scoreFactors.push(`Presión torres: ${objComponent}/100`);
+
+    if (csPerMin !== null && lh !== null) {
+      if (csPerMin < csTarget * 0.62 && durationMins > 18) {
+        const fact = `Registró ${csPerMin} CS/min (${lh} Last Hits en ${durationMins} min).`;
+        const interp = `Está por debajo de la referencia contextual (~${csTarget} CS/min), lo que suele limitar la velocidad de escalado salvo que el equipo haya jugado a ritmo de peleas tempranas.`;
+        mistakes.push(`${fact} (Referencia: ${csTarget} CS/min).`);
+        diagnostics.push({
+          observedFact: fact,
+          ruleApplied: `CS/min < ${Number((csTarget * 0.62).toFixed(1))} en partida > 18m para Pos 1.`,
+          interpretation: interp,
+          context: baseContext(p1Info),
+          confidence: p1Info?.confidence === 'high' ? 'high' : 'medium',
+        });
+        findings.push({
+          category: 'farming',
+          severity: 'warning',
+          title: 'Pos 1 con CS/min por debajo de referencia',
+          description: `${fact} ${interp}`,
+          culpritHeroId: p1.hero_id,
+          position: 1,
+          diagnostic: diagnostics[diagnostics.length - 1],
+        });
+        recommendations.push('Pos 1: Evaluar rutas entre línea segura y campamentos cercanos para acelerar el ritmo de creeps por minuto.');
+      } else if (csPerMin >= csTarget * 0.9) {
+        strengths.push(`Sólido ritmo de farmeo: ${csPerMin} CS/min (${lh} Last Hits).`);
+      }
     }
 
     if (p1.deaths >= 10) {
-      mistakes.push(`Murió ${p1.deaths} veces, concediendo abundante oro de reinicio y tiempo muerto sin farmear.`);
+      const fact = `Acumuló ${p1.deaths} muertes en ${durationMins} minutos.`;
+      const interp = 'Un volumen alto de muertes reduce tiempo activo de farm y suele conceder recompensas de racha al rival.';
+      mistakes.push(fact);
+      diagnostics.push({
+        observedFact: fact,
+        ruleApplied: 'Muertes >= 10 en rol Pos 1.',
+        interpretation: interp,
+        context: baseContext(p1Info),
+        confidence: 'medium',
+      });
       findings.push({
         category: 'fighting',
         severity: 'danger',
-        title: 'Pos 1 (Carry) con exceso de muertes',
-        description: `Un Carry con ${p1.deaths} muertes pierde el control de su escalado y deja a su equipo sin daño físico en peleas de mapa.`,
+        title: 'Pos 1 con alto número de muertes',
+        description: `${fact} ${interp}`,
         culpritHeroId: p1.hero_id,
         position: 1,
+        diagnostic: diagnostics[diagnostics.length - 1],
       });
     } else if (p1.deaths <= 3 && durationMins >= 20) {
-      strengths.push(`Excelente supervivencia: solo ${p1.deaths} muertes en ${durationMins} minutos.`);
+      strengths.push(`Baja exposición: solo ${p1.deaths} muertes en ${durationMins} minutos.`);
     }
 
+    // Regla contextual de BKB: considera héroe, presión rival de CC/burst y alternativas defensivas
     if (!hasBkb && durationMins >= 28 && !HEROES_BKB_OPTIONAL.has(p1.hero_id)) {
-      score = Math.max(15, score - 6);
-      mistakes.push('No adquirió Black King Bar (BKB) a pesar de ser una partida de más de 28 minutos.');
-      findings.push({
-        category: 'items',
-        severity: 'warning',
-        title: 'Pos 1 (Carry) sin BKB en late game',
-        description: 'En peleas de más de 28 minutos, la falta de inmunidad a hechizos puede dejar al Carry vulnerable a aturdimientos y ráfagas mágicas según el draft rival.',
-        culpritHeroId: p1.hero_id,
-        position: 1,
-      });
-      recommendations.push(
-        'Pos 1 (Carry): Evaluar Black King Bar (BKB) antes del minuto 28 cuando la composición enemiga tenga control o daño mágico alto.'
-      );
+      if (hasDefensiveAlt) {
+        strengths.push('Optó por ítem defensivo alternativo (Linken/Manta/Lotus/Satanic) en lugar de BKB.');
+      } else if (enemyControl.highPressure) {
+        const fact = `No compró Black King Bar en una partida de ${durationMins} min frente a ${enemyControl.ccHeroCount} héroes rivales de control/ráfaga.`;
+        const interp = 'Aunque la decisión depende de cada escaramuza, ante alta presión de control suele evaluarse BKB para sostener daño continuo en teamfights.';
+        score = Math.max(15, score - 3);
+        scoreFactors.push('Ajuste contextual BKB: -3');
+        mistakes.push(fact);
+        const diag: DiagnosticEntry = {
+          observedFact: fact,
+          ruleApplied: 'Sin BKB ni alternativa defensiva frente a composición enemiga con >= 2 controles/burst en partida >= 28m.',
+          interpretation: interp,
+          context: `${baseContext(p1Info)} · Héroes CC/burst rival: ${enemyControl.ccHeroCount}`,
+          confidence: 'medium',
+        };
+        diagnostics.push(diag);
+        findings.push({
+          category: 'items',
+          severity: 'warning',
+          title: 'Pos 1 sin BKB frente a control rival',
+          description: `${fact} ${interp}`,
+          culpritHeroId: p1.hero_id,
+          position: 1,
+          diagnostic: diag,
+        });
+        recommendations.push('Pos 1: Valorar BKB o alternativa defensiva (Manta/Linken/Satanic) cuando la composición enemiga concentra múltiples incapacitaciones.');
+      }
     }
 
-    if (p1.tower_damage === 0 && durationMins > 20 && !HEROES_TOWER_DAMAGE_IRRELEVANT.has(p1.hero_id)) {
-      mistakes.push('Causó 0 daño a torres enemigas en toda la partida.');
-      findings.push({
-        category: 'objectives',
-        severity: 'warning',
-        title: 'Pos 1 (Carry) sin impacto en demolición de torres',
-        description: 'El carry principal registró 0 daño a estructuras enemigas, lo que puede indicar falta de ventanas de empuje o presión constante del rival.',
-        culpritHeroId: p1.hero_id,
-        position: 1,
-      });
-    } else if ((p1.tower_damage || 0) >= 3000) {
-      strengths.push(`Gran presión a estructuras: ${(p1.tower_damage || 0).toLocaleString()} de daño a torres.`);
+    // Daño a torres: diferencia dato ausente vs 0 confirmado, y contexto de equipo encerrado
+    if (towerDmg !== null) {
+      if (towerDmg === 0 && durationMins > 20 && !HEROES_TOWER_DAMAGE_IRRELEVANT.has(p1.hero_id)) {
+        if (teamTowerDmg !== null && teamTowerDmg < 600) {
+          const fact = `Registró 0 de daño a torres, en un equipo que sumó apenas ${teamTowerDmg} de daño total a estructuras.`;
+          diagnostics.push({
+            observedFact: fact,
+            ruleApplied: 'Tower damage = 0 con presión estructural de equipo < 600.',
+            interpretation: 'El equipo completo no consiguió ventanas de asedio; no indica necesariamente fallo individual en el Pos 1.',
+            context: baseContext(p1Info),
+            confidence: 'low',
+          });
+        } else {
+          const fact = `Registró 0 de daño a estructuras enemigas mientras el resto del equipo sumó ${(teamTowerDmg ?? 0).toLocaleString()}.`;
+          const interp = 'Pudo estar enfocado en cazar héroes o defender, pero conviene convertir peleas ganadas en presión a torres.';
+          mistakes.push('0 de daño a estructuras enemigas pese a que el equipo logró avanzar.');
+          const diag: DiagnosticEntry = {
+            observedFact: fact,
+            ruleApplied: 'Tower damage = 0 confirmado con daño de equipo >= 600 en partida > 20m.',
+            interpretation: interp,
+            context: baseContext(p1Info),
+            confidence: 'medium',
+          };
+          diagnostics.push(diag);
+          findings.push({
+            category: 'objectives',
+            severity: 'warning',
+            title: 'Pos 1 sin participación en daño a torres',
+            description: `${fact} ${interp}`,
+            culpritHeroId: p1.hero_id,
+            position: 1,
+            diagnostic: diag,
+          });
+        }
+      } else if (towerDmg >= 3000) {
+        strengths.push(`Gran presión a estructuras: ${towerDmg.toLocaleString()} de daño a torres.`);
+      }
     }
 
-    if (enemyP1 && p1.net_worth < enemyP1.net_worth * 0.7) {
-      mistakes.push(`Déficit neto frente al Carry rival (${(p1.net_worth / 1000).toFixed(1)}k vs ${(enemyP1.net_worth / 1000).toFixed(1)}k).`);
+    if (enemyP1 && p1.net_worth > 0 && enemyP1.net_worth > 0 && p1.net_worth < enemyP1.net_worth * 0.7) {
+      mistakes.push(`Diferencia neta frente al Carry rival (${(p1.net_worth / 1000).toFixed(1)}k vs ${(enemyP1.net_worth / 1000).toFixed(1)}k).`);
     }
-
-    const gpmBenchmark = durationMins < 25 ? 500 : durationMins > 40 ? 630 : 580;
-    const gpmAvgThreshold = Math.round(gpmBenchmark * 0.78);
 
     score = Math.max(15, Math.min(99, score));
-    const p1Info = posDetailedMap.get(1);
+    const gpmAvgThreshold = Math.round(gpmBenchmark * 0.78);
     roles[1] = {
       position: 1,
       positionName: 'Hard Carry (HC / Pos 1)',
       positionConfidence: p1Info?.confidence,
       positionReason: p1Info?.reason,
       isManualOverride: p1Info?.isManualOverride,
+      isHeuristic: true,
+      scoreFactors,
       heroId: p1.hero_id,
       playerName: p1.personaname || 'Carry (HC)',
       playerSlot: p1.player_slot,
       accountId: p1.account_id,
       grade: getGrade(score),
       score,
-      summary: mistakes.length > 0 ? mistakes[0] : 'Desempeño sólido en farmeo y daño sostenido.',
+      summary: mistakes.length > 0 ? mistakes[0] : 'Desempeño equilibrado en farmeo y presencia de combate.',
       metrics: [
-        { label: 'CS / Min', value: csPerMin, benchmark: '7.5 - 10.0', status: csPerMin >= 7.0 ? 'good' : csPerMin >= 5.0 ? 'average' : 'poor' },
-        { label: 'GPM', value: p1.gold_per_min, benchmark: `${gpmBenchmark}+`, status: p1.gold_per_min >= gpmBenchmark ? 'good' : p1.gold_per_min >= gpmAvgThreshold ? 'average' : 'poor' },
-        { label: 'KDA', value: `${p1.kills}/${p1.deaths}/${p1.assists}`, benchmark: '3.0+', status: p1.deaths <= 5 ? 'good' : 'poor' },
-        { label: 'Daño Torres', value: (p1.tower_damage || 0).toLocaleString(), benchmark: '3,000+', status: (p1.tower_damage || 0) >= 3000 ? 'good' : 'poor' },
+        {
+          label: 'CS / Min',
+          value: csPerMin ?? 'N/D',
+          benchmark: `${csTarget}+`,
+          status: csPerMin === null ? 'unknown' : csPerMin >= csTarget * 0.9 ? 'good' : csPerMin >= csTarget * 0.65 ? 'average' : 'poor',
+        },
+        {
+          label: 'GPM',
+          value: gpm ?? 'N/D',
+          benchmark: `${gpmBenchmark}+`,
+          status: gpm === null ? 'unknown' : gpm >= gpmBenchmark ? 'good' : gpm >= gpmAvgThreshold ? 'average' : 'poor',
+        },
+        {
+          label: 'KDA',
+          value: `${p1.kills}/${p1.deaths}/${p1.assists}`,
+          benchmark: '3.0+',
+          status: kdaRatio >= 3.0 || p1.deaths <= 5 ? 'good' : kdaRatio >= 2.0 ? 'average' : 'poor',
+        },
+        {
+          label: 'Daño Torres',
+          value: towerDmg !== null ? towerDmg.toLocaleString() : 'N/D',
+          benchmark: '3,000+',
+          status: towerDmg === null ? 'unknown' : towerDmg >= 3000 ? 'good' : towerDmg >= 1000 ? 'average' : 'poor',
+        },
       ],
       criticalMistakes: mistakes,
       keyStrengths: strengths,
+      structuredDiagnostics: diagnostics,
     };
   }
 
@@ -791,69 +707,131 @@ export function analyzeMatchLoss(
   const p2 = posMap.get(2);
   const enemyP2 = enemyPosMap.get(2);
   if (p2) {
+    const p2Info = posDetailedMap.get(2);
     const kp = getKP(p2);
     const kdaRatio = (p2.kills + p2.assists) / Math.max(1, p2.deaths);
-    const dmgShare = Math.round((p2.hero_damage / teamHeroDmg) * 100);
-    const csPerMin = Number((p2.last_hits / durationMins).toFixed(1));
+    const lh = numOrNull(p2.last_hits);
+    const gpm = numOrNull(p2.gold_per_min);
+    const dmg = numOrNull(p2.hero_damage);
+    const denies = numOrNull(p2.denies);
+    const dmgShare = dmg !== null && teamHeroDmg !== null ? Math.round((dmg / teamHeroDmg) * 100) : null;
+    const csPerMin = lh !== null ? Number((lh / durationMins).toFixed(1)) : null;
+
     const mistakes: string[] = [];
     const strengths: string[] = [];
+    const diagnostics: DiagnosticEntry[] = [];
+    const scoreFactors: string[] = [];
 
-    // Distinct continuous score for Mid:
-    // Tempo (35%) + Damage & Combat (35%) + Laning/Farm (20%) + Survival (10%)
-    const tempoScore = Math.min(100, Math.max(10, Math.round((kp / 55) * 55 + (dmgShare / 25) * 45)));
-    const combatScore = Math.min(100, Math.max(10, Math.round((kdaRatio / 3.0) * 60 + (p2.kills / (teamKills * 0.25 || 1)) * 40)));
-    const laningScore = Math.min(100, Math.max(10, Math.round((csPerMin / 5.5) * 50 + (p2.gold_per_min / 450) * 50)));
-    const survivalScore = Math.min(100, Math.max(10, 100 - p2.deaths * 7));
+    const isTempoMid = HEROES_TEMPO_CORES.has(p2.hero_id);
+    const midGpmBench = durationMins < 24 ? 420 : isTempoMid ? 470 : 520;
+    const midCsBench = isTempoMid ? 5.0 : 6.0;
+
+    const tempoScore =
+      dmgShare !== null
+        ? Math.min(100, Math.max(15, Math.round((kp / 55) * 55 + (dmgShare / 25) * 45)))
+        : Math.min(100, Math.max(15, Math.round((kp / 55) * 100)));
+    const combatScore = Math.min(100, Math.max(15, Math.round((kdaRatio / 3.0) * 60 + (p2.kills / Math.max(1, teamKills * 0.25)) * 40)));
+    const laningScore =
+      csPerMin !== null && gpm !== null
+        ? Math.min(100, Math.max(15, Math.round((csPerMin / midCsBench) * 50 + (gpm / midGpmBench) * 50)))
+        : gpm !== null
+          ? Math.min(100, Math.max(15, Math.round((gpm / midGpmBench) * 100)))
+          : 55;
+    const survivalScore = Math.min(100, Math.max(15, 100 - p2.deaths * 6.5));
 
     let score = Math.round(tempoScore * 0.35 + combatScore * 0.35 + laningScore * 0.20 + survivalScore * 0.10);
+    scoreFactors.push(`Tempo/Participación: ${tempoScore}/100`);
+    scoreFactors.push(`Combate/KDA: ${combatScore}/100`);
+    scoreFactors.push(`Línea/Economía: ${laningScore}/100`);
+    scoreFactors.push(`Supervivencia: ${survivalScore}/100`);
 
     if (p2.deaths <= 6 && durationMins > 20) {
       strengths.push(`Posicionamiento disciplinado: solo ${p2.deaths} muertes en ${durationMins} minutos.`);
     } else if (p2.deaths >= 10) {
-      mistakes.push(`Acumuló ${p2.deaths} muertes entregando valiosa experiencia de mid al enemigo.`);
+      const fact = `Acumuló ${p2.deaths} muertes en ${durationMins}m.`;
+      const interp = 'Un midlaner con muertes reiteradas pierde tiempo de presencia y control del mapa en fase media.';
+      mistakes.push(fact);
+      const diag: DiagnosticEntry = {
+        observedFact: fact,
+        ruleApplied: 'Muertes >= 10 en Pos 2.',
+        interpretation: interp,
+        context: baseContext(p2Info),
+        confidence: 'medium',
+      };
+      diagnostics.push(diag);
       findings.push({
         category: 'fighting',
         severity: 'danger',
         title: 'Pos 2 (Midlaner) con muertes reiteradas',
-        description: `Las muertes consecutivas en el mid frenan el tempo y permiten al rival controlar las runas de río.`,
+        description: `${fact} ${interp}`,
         culpritHeroId: p2.hero_id,
         position: 2,
+        diagnostic: diag,
       });
     }
 
-    if (p2.denies >= 12) {
-      strengths.push(`Excelente control de oleada en línea con ${p2.denies} denies.`);
+    if (denies !== null && denies >= 12) {
+      strengths.push(`Buen control de oleada en línea con ${denies} denies.`);
     }
 
-    if (kp < 40 && durationMins > 20) {
-      mistakes.push(`Baja presencia en peleas grupales: solo ${kp}% de Kill Participation.`);
+    if (kp < 38 && durationMins > 20 && teamKills >= 5) {
+      const fact = `Participación en bajas del ${kp}% (${p2.kills} kills + ${p2.assists} asistencias de ${teamKills} bajas del equipo).`;
+      const interp = 'Indica baja intervención en peleas del equipo, aunque puede responder a una estrategia enfocada en split-push o defensa.';
+      mistakes.push(`Baja participación en peleas: ${kp}% KP.`);
+      const diag: DiagnosticEntry = {
+        observedFact: fact,
+        ruleApplied: 'Kill Participation < 38% en partida > 20m con >= 5 bajas de equipo.',
+        interpretation: interp,
+        context: baseContext(p2Info),
+        confidence: 'medium',
+      };
+      diagnostics.push(diag);
       findings.push({
         category: 'fighting',
         severity: 'warning',
-        title: 'Pos 2 (Midlaner) con bajo impacto en rotaciones',
-        description: `Una participación de ${kp}% en bajas indica pocas rotaciones a las líneas laterales durante el juego temprano y medio.`,
+        title: 'Pos 2 con baja participación en escaramuzas',
+        description: `${fact} ${interp}`,
         culpritHeroId: p2.hero_id,
         position: 2,
+        diagnostic: diag,
       });
-      recommendations.push(
-        'Pos 2 (Mid): Buscar runas activas de río para gankear la línea difícil o segura del rival y crear espacio.'
-      );
     } else if (kp >= 55) {
       strengths.push(`Participación activa en combate: ${kp}% de Kill Participation.`);
     }
 
-    if (enemyP2 && p2.net_worth < enemyP2.net_worth * 0.75) {
-      mistakes.push(`Desventaja de valor neto frente al Mid rival (${(p2.net_worth / 1000).toFixed(1)}k vs ${(enemyP2.net_worth / 1000).toFixed(1)}k).`);
+    if (gpm !== null && gpm < midGpmBench * 0.78 && durationMins > 20) {
+      const fact = `Cerró con ${gpm} GPM (referencia contextual ~${midGpmBench} GPM).`;
+      diagnostics.push({
+        observedFact: fact,
+        ruleApplied: `GPM < ${Math.round(midGpmBench * 0.78)} en partida > 20m.`,
+        interpretation: 'Economía comprimida para carril central; puede reflejar presión intensa o falta de farm entre rotaciones.',
+        context: baseContext(p2Info),
+        confidence: 'medium',
+      });
+      findings.push({
+        category: 'farming',
+        severity: 'warning',
+        title: 'Pos 2 (Mid) con GPM inferior a la referencia',
+        description: fact,
+        culpritHeroId: p2.hero_id,
+        position: 2,
+        diagnostic: diagnostics[diagnostics.length - 1],
+      });
+    }
+
+    if (enemyP2 && p2.net_worth > 0 && enemyP2.net_worth > 0 && p2.net_worth < enemyP2.net_worth * 0.75) {
+      mistakes.push(`Desventaja neta frente al Mid rival (${(p2.net_worth / 1000).toFixed(1)}k vs ${(enemyP2.net_worth / 1000).toFixed(1)}k).`);
     }
 
     score = Math.max(15, Math.min(99, score));
-    const p2Info = posDetailedMap.get(2);
     roles[2] = {
       position: 2,
       positionName: 'Midlaner (Medio / Pos 2)',
       positionConfidence: p2Info?.confidence,
       positionReason: p2Info?.reason,
       isManualOverride: p2Info?.isManualOverride,
+      isHeuristic: true,
+      scoreFactors,
       heroId: p2.hero_id,
       playerName: p2.personaname || 'Midlaner',
       playerSlot: p2.player_slot,
@@ -863,238 +841,338 @@ export function analyzeMatchLoss(
       summary: mistakes.length > 0 ? mistakes[0] : 'Control de carril central y rotaciones consistentes.',
       metrics: [
         { label: 'Participación', value: `${kp}%`, benchmark: '50%+', status: kp >= 50 ? 'good' : kp >= 38 ? 'average' : 'poor' },
-        { label: 'Daño Héroe', value: (p2.hero_damage || 0).toLocaleString(), benchmark: '16,000+', status: (p2.hero_damage || 0) >= 16000 ? 'good' : 'poor' },
-        { label: 'Denies Línea', value: p2.denies, benchmark: '10+', status: p2.denies >= 10 ? 'good' : 'average' },
-        { label: 'KDA', value: `${p2.kills}/${p2.deaths}/${p2.assists}`, benchmark: '3.0+', status: p2.deaths <= 6 ? 'good' : 'poor' },
+        {
+          label: 'Daño Héroe',
+          value: dmg !== null ? dmg.toLocaleString() : 'N/D',
+          benchmark: '16,000+',
+          status: dmg === null ? 'unknown' : dmg >= 16000 ? 'good' : dmg >= 10000 ? 'average' : 'poor',
+        },
+        {
+          label: 'Denies Línea',
+          value: denies !== null ? denies : 'N/D',
+          benchmark: '10+',
+          status: denies === null ? 'unknown' : denies >= 10 ? 'good' : 'average',
+        },
+        { label: 'KDA', value: `${p2.kills}/${p2.deaths}/${p2.assists}`, benchmark: '3.0+', status: kdaRatio >= 3.0 || p2.deaths <= 6 ? 'good' : 'poor' },
       ],
       criticalMistakes: mistakes,
       keyStrengths: strengths,
+      structuredDiagnostics: diagnostics,
     };
   }
 
   // --- POSITION 3: OFFLANER ---
   const p3 = posMap.get(3);
   if (p3) {
+    const p3Info = posDetailedMap.get(3);
     const items = getPlayerItems(p3);
-    const hasAura = items.some((it) => OFF_AURA_ITEMS.has(it));
-    const hasInitiation = items.includes(ITEM_IDS.BLINK) || items.includes(ITEM_IDS.FORCE_STAFF);
+    const hasTeamUtility = items.some((it) => OFF_TEAM_UTILITY_ITEMS.has(it));
+    const hasInitiation = items.some((it) => OFF_INIT_ITEMS.has(it));
     const kp = getKP(p3);
     const kdaRatio = (p3.kills + p3.assists) / Math.max(1, p3.deaths);
+    const dmg = numOrNull(p3.hero_damage);
+    const towerDmg = numOrNull(p3.tower_damage);
+
     const mistakes: string[] = [];
     const strengths: string[] = [];
+    const diagnostics: DiagnosticEntry[] = [];
+    const scoreFactors: string[] = [];
 
-    // Distinct continuous score for Offlane:
-    // Initiation/Auras (40%) + Combat Impact (35%) + Pressure & Tower Dmg (15%) + Deaths (10%)
-    // For non-aura heroes, replace aura/init score with a combat-proxy score so they're not unfairly penalized.
     const isNonAuraHero = HEROES_OFFLANE_NON_AURA.has(p3.hero_id);
-    const initScore = isNonAuraHero
-      ? Math.min(100, Math.max(10, Math.round((kp / 50) * 60 + (kdaRatio / 2.5) * 40)))
-      : (hasAura ? 50 : 20) + (hasInitiation ? 50 : 20);
-    const combatScore = Math.min(100, Math.max(10, Math.round((kp / 50) * 55 + (kdaRatio / 2.5) * 45)));
-    const pressureScore = Math.min(100, Math.max(10, Math.round(((p3.tower_damage || 0) / 1500) * 50 + (p3.hero_damage / (teamHeroDmg * 0.22)) * 50)));
-    const deathScore = Math.min(100, Math.max(10, 100 - p3.deaths * 6));
+    const combatScore = Math.min(100, Math.max(15, Math.round((kp / 50) * 55 + (kdaRatio / 2.5) * 45)));
 
-    let score = Math.round(initScore * 0.40 + combatScore * 0.35 + pressureScore * 0.15 + deathScore * 0.10);
+    // Escala gradual sin castigo binario extremo: valora utilidad, iniciación, combate y cobertura aliada
+    let utilityScore = 62;
+    if (isNonAuraHero) {
+      utilityScore = Math.min(100, Math.max(30, combatScore));
+    } else {
+      utilityScore = 45;
+      if (hasTeamUtility) utilityScore += 28;
+      if (hasInitiation) utilityScore += 27;
+      if (!hasTeamUtility && teamHasAllyAura) utilityScore += 10; // Otro aliado ya cubrió auras
+      if (!hasTeamUtility && !hasInitiation && durationMins < 24) utilityScore += 15; // Partida muy corta
+      utilityScore = Math.min(100, utilityScore);
+    }
 
-    if (hasAura && hasInitiation) {
-      strengths.push('Excelente selección de items: combinó iniciación (Blink) con mitigación de equipo.');
-    } else if (!isNonAuraHero && !hasAura && !hasInitiation && durationMins > 24) {
-      mistakes.push('No armó auras de mitigación (Pipe/Crimson/Greaves) ni herramientas de iniciación (Blink).');
+    const dmgRatio = dmg !== null && teamHeroDmg !== null ? dmg / Math.max(1, teamHeroDmg * 0.22) : null;
+    const pressureScore =
+      towerDmg !== null && dmgRatio !== null
+        ? Math.min(100, Math.max(15, Math.round((towerDmg / 1500) * 50 + dmgRatio * 50)))
+        : dmgRatio !== null
+          ? Math.min(100, Math.max(15, Math.round(dmgRatio * 100)))
+          : 55;
+    const deathScore = Math.min(100, Math.max(15, 100 - p3.deaths * 5.5));
+
+    // Pesos equilibrados (ningún check binario de ítems domina el score)
+    let score = Math.round(combatScore * 0.35 + utilityScore * 0.25 + pressureScore * 0.25 + deathScore * 0.15);
+    scoreFactors.push(`Combate/KP: ${combatScore}/100`);
+    scoreFactors.push(`Utilidad/Iniciación: ${utilityScore}/100`);
+    scoreFactors.push(`Presión/Daño: ${pressureScore}/100`);
+    scoreFactors.push(`Supervivencia: ${deathScore}/100`);
+
+    if (hasTeamUtility && hasInitiation) {
+      strengths.push('Combinó herramientas de iniciación/movilidad con mitigación o aura de equipo.');
+    } else if (!isNonAuraHero && !hasTeamUtility && !hasInitiation && durationMins > 26 && p3.net_worth >= 7500) {
+      const fact = `En ${durationMins} min (${(p3.net_worth / 1000).toFixed(1)}k NW) no registró ítems de iniciación ni auras defensivas estándar.`;
+      const interp = teamHasAllyAura
+        ? 'Otro compañero cubrió auras defensivas, aunque una herramienta de iniciación (ej. Blink) suele ampliar las opciones del offlaner.'
+        : 'Ningún jugador del equipo armó Pipe/Crimson/Greaves/Lotus; un ítem de mitigación grupal suele ser valioso en peleas 5v5.';
+      mistakes.push(fact);
+      const diag: DiagnosticEntry = {
+        observedFact: fact,
+        ruleApplied: 'Pos 3 sin ítem de utilidad de equipo ni iniciación en partida > 26m y >= 7.5k NW.',
+        interpretation: interp,
+        context: `${baseContext(p3Info)} · Auras aliadas: ${teamHasAllyAura ? 'Sí' : 'No'}`,
+        confidence: 'medium',
+      };
+      diagnostics.push(diag);
       findings.push({
         category: 'items',
-        severity: 'danger',
-        title: 'Pos 3 (Offlaner) sin auras ni iniciación',
-        description: 'El Offlaner armó items individuales en lugar de items defensivos de equipo para sostener peleas 5v5.',
+        severity: teamHasAllyAura ? 'info' : 'warning',
+        title: 'Pos 3 sin auras ni herramienta de iniciación',
+        description: `${fact} ${interp}`,
         culpritHeroId: p3.hero_id,
         position: 3,
+        diagnostic: diag,
       });
-      recommendations.push(
-        'Pos 3 (Offlaner): Priorizar al menos un item de aura (Crimson Guard contra daño físico, Pipe contra magia) o Blink Dagger.'
-      );
     }
 
     if (p3.deaths >= 11) {
-      mistakes.push(`Murió ${p3.deaths} veces, sobreextendiéndose sin suficiente respaldo de su equipo.`);
+      mistakes.push(`Murió ${p3.deaths} veces en primera línea.`);
     }
 
-    if ((p3.tower_damage || 0) >= 1000) {
-      strengths.push(`Aportó presión directa a torres: ${(p3.tower_damage || 0).toLocaleString()} de daño a estructuras.`);
+    if (towerDmg !== null && towerDmg >= 1000) {
+      strengths.push(`Aportó presión directa a torres: ${towerDmg.toLocaleString()} de daño a estructuras.`);
     }
 
     score = Math.max(15, Math.min(99, score));
-    const p3Info = posDetailedMap.get(3);
     roles[3] = {
       position: 3,
       positionName: 'Offlaner (Lateral / Pos 3)',
       positionConfidence: p3Info?.confidence,
       positionReason: p3Info?.reason,
       isManualOverride: p3Info?.isManualOverride,
+      isHeuristic: true,
+      scoreFactors,
       heroId: p3.hero_id,
       playerName: p3.personaname || 'Offlaner (Lateral)',
       playerSlot: p3.player_slot,
       accountId: p3.account_id,
       grade: getGrade(score),
       score,
-      summary: mistakes.length > 0 ? mistakes[0] : 'Frontline sólida e iniciaciones oportunas.',
+      summary: mistakes.length > 0 ? mistakes[0] : 'Presencia sólida en primera línea e impacto en peleas.',
       metrics: [
-        { label: 'Participación', value: `${kp}%`, benchmark: '50%+', status: kp >= 50 ? 'good' : 'poor' },
-        { label: 'Daño Héroe', value: (p3.hero_damage || 0).toLocaleString(), benchmark: '14,000+', status: (p3.hero_damage || 0) >= 14000 ? 'good' : 'average' },
-        { label: isNonAuraHero ? 'Combate' : 'Auras / Blink', value: isNonAuraHero ? `${kp}% KP` : (hasAura && hasInitiation ? 'Ambos' : hasAura || hasInitiation ? 'Sí' : 'No'), benchmark: isNonAuraHero ? '50%+ KP' : 'Requerido', status: isNonAuraHero ? (kp >= 45 ? 'good' : 'poor') : (hasAura || hasInitiation ? 'good' : 'poor') },
-        { label: 'Daño Torres', value: (p3.tower_damage || 0).toLocaleString(), benchmark: '1,000+', status: (p3.tower_damage || 0) >= 1000 ? 'good' : 'average' },
+        { label: 'Participación', value: `${kp}%`, benchmark: '50%+', status: kp >= 50 ? 'good' : kp >= 38 ? 'average' : 'poor' },
+        {
+          label: 'Daño Héroe',
+          value: dmg !== null ? dmg.toLocaleString() : 'N/D',
+          benchmark: '14,000+',
+          status: dmg === null ? 'unknown' : dmg >= 14000 ? 'good' : 'average',
+        },
+        {
+          label: isNonAuraHero ? 'Combate' : 'Utilidad/Inic.',
+          value: isNonAuraHero ? `${kp}% KP` : hasTeamUtility && hasInitiation ? 'Ambos' : hasTeamUtility || hasInitiation ? 'Parcial' : 'Sin',
+          benchmark: isNonAuraHero ? '50%+ KP' : 'Contextual',
+          status: isNonAuraHero ? (kp >= 45 ? 'good' : 'average') : hasTeamUtility || hasInitiation ? 'good' : 'average',
+        },
+        {
+          label: 'Daño Torres',
+          value: towerDmg !== null ? towerDmg.toLocaleString() : 'N/D',
+          benchmark: '1,000+',
+          status: towerDmg === null ? 'unknown' : towerDmg >= 1000 ? 'good' : 'average',
+        },
       ],
       criticalMistakes: mistakes,
       keyStrengths: strengths,
+      structuredDiagnostics: diagnostics,
     };
   }
 
-
-  // --- POSITION 4: SOFT SUPPORT (ROAMER) ---
+  // --- POSITION 4: SOFT SUPPORT ---
   const p4 = posMap.get(4);
   if (p4) {
+    const p4Info = posDetailedMap.get(4);
     const kp = getKP(p4);
     const items = getPlayerItems(p4);
-    const hasUtility = items.some((it) => DEFENSIVE_SAVE_ITEMS.has(it) || it === ITEM_IDS.BLINK || it === ITEM_IDS.SPIRIT_VESSEL);
+    const hasUtility = items.some((it) => SUPPORT_UTILITY_EXTENDED.has(it));
     const kdaRatio = (p4.kills + p4.assists) / Math.max(1, p4.deaths);
-    const dmgShare = Math.round((p4.hero_damage / teamHeroDmg) * 100);
+    const dmg = numOrNull(p4.hero_damage);
+    const dmgShare = dmg !== null && teamHeroDmg !== null ? Math.round((dmg / teamHeroDmg) * 100) : null;
+
     const mistakes: string[] = [];
     const strengths: string[] = [];
+    const diagnostics: DiagnosticEntry[] = [];
+    const scoreFactors: string[] = [];
 
-    // Distinct continuous score for Pos 4:
-    // Combat presence (40%) + Damage/Disables (35%) + Item utility (15%) + Deaths (10%)
-    const combatScore = Math.min(100, Math.max(10, Math.round((kp / 55) * 55 + (kdaRatio / 2.5) * 45)));
-    const damageScore = Math.min(100, Math.max(10, Math.round((dmgShare / 20) * 60 + (p4.assists / Math.max(8, teamKills * 0.35)) * 40)));
-    const utilScore = hasUtility ? 90 : 45;
-    const deathScore = Math.min(100, Math.max(10, 100 - p4.deaths * 6));
+    const combatScore = Math.min(100, Math.max(15, Math.round((kp / 55) * 55 + (kdaRatio / 2.5) * 45)));
+    const damageScore =
+      dmgShare !== null
+        ? Math.min(100, Math.max(15, Math.round((dmgShare / 18) * 60 + (p4.assists / Math.max(8, teamKills * 0.35)) * 40)))
+        : Math.min(100, Math.max(15, Math.round((p4.assists / Math.max(8, teamKills * 0.35)) * 100)));
+    const utilScore = hasUtility ? 92 : p4.net_worth < 6000 || durationMins < 24 ? 65 : 52;
+    const deathScore = Math.min(100, Math.max(15, 100 - p4.deaths * 5.5));
 
-    let score = Math.round(combatScore * 0.40 + damageScore * 0.35 + utilScore * 0.15 + deathScore * 0.10);
+    let score = Math.round(combatScore * 0.40 + damageScore * 0.30 + utilScore * 0.15 + deathScore * 0.15);
+    scoreFactors.push(`Presencia/KP: ${combatScore}/100`);
+    scoreFactors.push(`Asistencias/Daño: ${damageScore}/100`);
+    scoreFactors.push(`Utilidad: ${utilScore}/100`);
+    scoreFactors.push(`Supervivencia: ${deathScore}/100`);
 
-    if (dmgShare >= 25) {
-      strengths.push(`Gran aporte de daño ofensivo: causó el ${dmgShare}% del daño total del equipo.`);
+    if (dmgShare !== null && dmgShare >= 22) {
+      strengths.push(`Alto aporte ofensivo para soporte: ${dmgShare}% del daño del equipo.`);
     }
-
     if (p4.deaths >= 10) {
-      mistakes.push(`Murió ${p4.deaths} veces, siendo eliminado al inicio de las peleas.`);
+      mistakes.push(`Murió ${p4.deaths} veces en ${durationMins}m.`);
     } else if (p4.deaths <= 5) {
       strengths.push(`Buen posicionamiento defensivo: solo ${p4.deaths} muertes.`);
     }
-
-    if (kp < 40 && durationMins > 20) {
-      mistakes.push(`Baja presencia en escaramuzas (${kp}% de Kill Participation).`);
+    if (kp < 40 && durationMins > 20 && teamKills >= 5) {
+      mistakes.push(`Participación moderada-baja en escaramuzas (${kp}% KP).`);
     }
 
     score = Math.max(15, Math.min(99, score));
-    const p4Info = posDetailedMap.get(4);
     roles[4] = {
       position: 4,
       positionName: 'Soft Support (Soporte 4)',
       positionConfidence: p4Info?.confidence,
       positionReason: p4Info?.reason,
       isManualOverride: p4Info?.isManualOverride,
+      isHeuristic: true,
+      scoreFactors,
       heroId: p4.hero_id,
       playerName: p4.personaname || 'Support 4',
       playerSlot: p4.player_slot,
       accountId: p4.account_id,
       grade: getGrade(score),
       score,
-      summary: mistakes.length > 0 ? mistakes[0] : 'Buen impacto de combate y soporte ofensivo.',
+      summary: mistakes.length > 0 ? mistakes[0] : 'Buen impacto de combate y utilidad de mapa.',
       metrics: [
-        { label: 'Participación', value: `${kp}%`, benchmark: '50%+', status: kp >= 50 ? 'good' : 'poor' },
-        { label: 'Daño Héroe', value: (p4.hero_damage || 0).toLocaleString(), benchmark: '12,000+', status: (p4.hero_damage || 0) >= 12000 ? 'good' : 'average' },
+        { label: 'Participación', value: `${kp}%`, benchmark: '50%+', status: kp >= 50 ? 'good' : kp >= 38 ? 'average' : 'poor' },
+        {
+          label: 'Daño Héroe',
+          value: dmg !== null ? dmg.toLocaleString() : 'N/D',
+          benchmark: '12,000+',
+          status: dmg === null ? 'unknown' : dmg >= 12000 ? 'good' : 'average',
+        },
         { label: 'Asistencias', value: p4.assists, benchmark: '12+', status: p4.assists >= 12 ? 'good' : 'average' },
-        { label: 'Item Utilidad', value: hasUtility ? 'Sí' : 'No', benchmark: 'Requerido', status: hasUtility ? 'good' : 'poor' },
+        { label: 'Utilidad', value: hasUtility ? 'Sí' : 'No', benchmark: 'Contextual', status: hasUtility ? 'good' : 'average' },
       ],
       criticalMistakes: mistakes,
       keyStrengths: strengths,
+      structuredDiagnostics: diagnostics,
     };
   }
 
   // --- POSITION 5: HARD SUPPORT ---
   const p5 = posMap.get(5);
   if (p5) {
+    const p5Info = posDetailedMap.get(5);
     const items = getPlayerItems(p5);
-    const hasSaveItem = items.some((it) => DEFENSIVE_SAVE_ITEMS.has(it));
+    const hasSaveItem = items.some((it) => SUPPORT_UTILITY_EXTENDED.has(it));
     const kp = getKP(p5);
     const kdaRatio = (p5.kills + p5.assists) / Math.max(1, p5.deaths);
+
     const mistakes: string[] = [];
     const strengths: string[] = [];
+    const diagnostics: DiagnosticEntry[] = [];
+    const scoreFactors: string[] = [];
 
-    // Check if vision telemetry exists
-    const hasObsData = p5.obs_placed !== undefined;
-    const obs = p5.obs_placed || 0;
-    const sen = p5.sen_placed || 0;
-    const expectedPos5Obs = Math.max(6, Math.round((durationMins / 40) * 12));
+    const obs = numOrNull(p5.obs_placed);
+    const sen = numOrNull(p5.sen_placed);
+    const expectedPos5Obs = Math.max(5, Math.round((durationMins / 40) * 11));
 
-    // Continuous score:
-    // If vision exists: Vision (40%) + Saves (30%) + Assist/Combat (20%) + Survival (10%)
-    // If vision unparsed: Saves & Itemization (45%) + Assist/Combat (35%) + Survival (20%)
+    const saveScore = hasSaveItem ? 90 : HEROES_BUILT_IN_SAVE.has(p5.hero_id) ? 75 : p5.net_worth < 6000 || durationMins < 26 ? 62 : 48;
+    const combatScore = Math.min(100, Math.max(15, Math.round((kp / 45) * 60 + (kdaRatio / 2.0) * 40)));
+    const deathScore = Math.min(100, Math.max(15, 100 - p5.deaths * 5.0));
+
     let score = 60;
-    if (hasObsData) {
-      const visionScore = Math.min(100, Math.max(15, Math.round((obs / expectedPos5Obs) * 65 + (sen / 8) * 35)));
-      const saveScore = hasSaveItem ? 90 : 40;
-      const combatScore = Math.min(100, Math.max(15, Math.round((kp / 45) * 60 + (kdaRatio / 2.0) * 40)));
-      const deathScore = Math.min(100, Math.max(10, 100 - p5.deaths * 5.5));
-      score = Math.round(visionScore * 0.40 + saveScore * 0.30 + combatScore * 0.20 + deathScore * 0.10);
+    if (obs !== null) {
+      const senScore = sen !== null ? (sen / 8) * 35 : 18;
+      const visionScore = Math.min(100, Math.max(15, Math.round((obs / expectedPos5Obs) * 65 + senScore)));
+      score = Math.round(visionScore * 0.35 + saveScore * 0.25 + combatScore * 0.25 + deathScore * 0.15);
+      scoreFactors.push(`Visión: ${visionScore}/100`);
 
       if (obs < expectedPos5Obs && durationMins > 20) {
-        mistakes.push(`Colocó solo ${obs} Observer Wards (esperado mínimo: ${expectedPos5Obs}).`);
+        const fact = `Colocó ${obs} Observer Wards en ${durationMins} min (referencia ~${expectedPos5Obs}).`;
+        const interp = 'Una cobertura reducida de visión dificulta anticipar rotaciones, aunque otros aliados o el deward rival también influyen.';
+        mistakes.push(fact);
+        const diag: DiagnosticEntry = {
+          observedFact: fact,
+          ruleApplied: `obs_placed < ${expectedPos5Obs} en partida > 20m (telemetría parseada).`,
+          interpretation: interp,
+          context: baseContext(p5Info),
+          confidence: 'medium',
+        };
+        diagnostics.push(diag);
         findings.push({
           category: 'vision',
-          severity: 'danger',
-          title: 'Pos 5 (Hard Support) con baja colocación de visión',
-          description: `El soporte 5 debe adquirir Observers continuamente sin dejar acumular stock en la tienda. En esta partida solo colocó ${obs} wards en ${durationMins} minutos.`,
+          severity: obs <= 2 ? 'danger' : 'warning',
+          title: 'Pos 5 con baja colocación de Observers',
+          description: `${fact} ${interp}`,
           culpritHeroId: p5.hero_id,
           position: 5,
+          diagnostic: diag,
         });
       } else if (obs >= expectedPos5Obs) {
-        strengths.push(`Excelente cobertura de visión con ${obs} Observers y ${sen} Sentries.`);
+        strengths.push(`Buena cobertura de visión con ${obs} Observers${sen !== null ? ` y ${sen} Sentries` : ''}.`);
       }
     } else {
-      // Unparsed replay: evaluate strictly on available items, assists, and deaths
-      const saveScore = hasSaveItem ? 88 : 45;
-      const combatScore = Math.min(100, Math.max(15, Math.round((kp / 45) * 60 + (kdaRatio / 2.0) * 40)));
-      const deathScore = Math.min(100, Math.max(10, 100 - p5.deaths * 5.5));
-      score = Math.round(saveScore * 0.45 + combatScore * 0.35 + deathScore * 0.20);
+      score = Math.round(saveScore * 0.30 + combatScore * 0.45 + deathScore * 0.25);
+      scoreFactors.push('Visión: N/D (sin parsear)');
     }
 
+    scoreFactors.push(`Utilidad/Salvación: ${saveScore}/100`);
+    scoreFactors.push(`Participación/KP: ${combatScore}/100`);
+    scoreFactors.push(`Supervivencia: ${deathScore}/100`);
+
     if (hasSaveItem) {
-      strengths.push('Adquirió items defensivos clave (Force Staff / Glimmer Cape) para proteger a sus cores.');
-    } else if (durationMins > 25 && !HEROES_BUILT_IN_SAVE.has(p5.hero_id)) {
-      mistakes.push('No compró items de rescate (Force Staff, Glimmer Cape ni Ghost Scepter).');
+      strengths.push('Adquirió ítems de utilidad o salvación para proteger a sus núcleos.');
+    } else if (HEROES_BUILT_IN_SAVE.has(p5.hero_id)) {
+      strengths.push('Héroe con herramientas de salvación/curación integradas en su kit.');
+    } else if (durationMins > 26 && p5.net_worth >= 6000) {
+      const fact = `En ${durationMins} min (${(p5.net_worth / 1000).toFixed(1)}k NW) no completó ítem clásico de salvación/utilidad (Force Staff, Glimmer, Eul, Lotus, Pavise).`;
+      const interp = 'Dependiendo del draft rival, un ítem de reposicionamiento o mitigación suele dar margen de supervivencia a los cores.';
+      mistakes.push(fact);
+      const diag: DiagnosticEntry = {
+        observedFact: fact,
+        ruleApplied: 'Pos 5 sin ítem de utilidad/rescate en partida > 26m y >= 6k NW.',
+        interpretation: interp,
+        context: baseContext(p5Info),
+        confidence: 'medium',
+      };
+      diagnostics.push(diag);
       findings.push({
         category: 'items',
         severity: 'warning',
-        title: 'Pos 5 (Hard Support) sin herramientas de salvación',
-        description: 'La ausencia de Force Staff o Glimmer Cape impidió reposicionar a los cores cuando fueron atrapados en iniciaciones enemigas.',
+        title: 'Pos 5 sin herramienta adicional de salvación',
+        description: `${fact} ${interp}`,
         culpritHeroId: p5.hero_id,
         position: 5,
+        diagnostic: diag,
       });
-      recommendations.push(
-        'Pos 5 (Hard Support): Adquirir al menos un item de rescate (Force Staff o Glimmer Cape) antes del minuto 25.'
-      );
-    } else if (HEROES_BUILT_IN_SAVE.has(p5.hero_id) && !hasSaveItem) {
-      strengths.push('Héroe con capacidad de salvación innata (habilidades de rescate incorporadas al kit).');
     }
 
     if (p5.deaths >= 12) {
-      mistakes.push(`Murió ${p5.deaths} veces, siendo blanco fácil de emboscadas enemigas.`);
+      mistakes.push(`Registró ${p5.deaths} muertes en ${durationMins}m.`);
       findings.push({
         category: 'fighting',
         severity: 'warning',
-        title: 'Pos 5 (Hard Support) cazado reiteradamente',
-        description: `${p5.deaths} muertes en un soporte de posición 5 indican falta de posicionamiento en la retaguardia de las peleas.`,
+        title: 'Pos 5 con muertes elevadas',
+        description: `${p5.deaths} muertes pueden reflejar iniciaciones difíciles de evitar o exposición al colocar visión.`,
         culpritHeroId: p5.hero_id,
         position: 5,
       });
     }
 
     score = Math.max(15, Math.min(99, score));
-    const p5Info = posDetailedMap.get(5);
     roles[5] = {
       position: 5,
       positionName: 'Hard Support (Soporte 5)',
       positionConfidence: p5Info?.confidence,
       positionReason: p5Info?.reason,
       isManualOverride: p5Info?.isManualOverride,
+      isHeuristic: true,
+      scoreFactors,
       heroId: p5.hero_id,
       playerName: p5.personaname || 'Support 5',
       playerSlot: p5.player_slot,
@@ -1103,114 +1181,109 @@ export function analyzeMatchLoss(
       score,
       summary: mistakes.length > 0 ? mistakes[0] : 'Protección de cores y soporte efectivo.',
       metrics: [
-        { label: 'Participación', value: `${kp}%`, benchmark: '45%+', status: kp >= 45 ? 'good' : 'poor' },
+        { label: 'Participación', value: `${kp}%`, benchmark: '45%+', status: kp >= 45 ? 'good' : kp >= 32 ? 'average' : 'poor' },
         { label: 'Asistencias', value: p5.assists, benchmark: '14+', status: p5.assists >= 14 ? 'good' : 'average' },
-        { label: 'Item Salvación', value: hasSaveItem ? 'Sí' : 'No', benchmark: 'Requerido', status: hasSaveItem ? 'good' : 'poor' },
-        { label: 'Muertes', value: p5.deaths, benchmark: '< 8', status: p5.deaths <= 7 ? 'good' : 'poor' },
+        { label: 'Utilidad/Save', value: hasSaveItem ? 'Sí' : 'No', benchmark: 'Contextual', status: hasSaveItem ? 'good' : 'average' },
+        { label: 'Muertes', value: p5.deaths, benchmark: '< 8', status: p5.deaths <= 7 ? 'good' : p5.deaths <= 10 ? 'average' : 'poor' },
       ],
       criticalMistakes: mistakes,
       keyStrengths: strengths,
+      structuredDiagnostics: diagnostics,
     };
   }
 
   // --------------------------------------------------------------------------
-  // 3. TEAM-WIDE MACRO & STRUCTURAL FINDINGS (Strict real checks)
+  // 3. HALLAZGOS MACRO DE EQUIPO (solo cuando los datos existen realmente)
   // --------------------------------------------------------------------------
-  const totalDenies = teamPlayers.reduce((acc, p) => acc + (p.denies || 0), 0);
-  const enemyDenies = enemyPlayers.reduce((acc, p) => acc + (p.denies || 0), 0);
-  if (totalDenies < 15 && durationMins > 15) {
-    findings.push({
-      category: 'laning',
-      severity: totalDenies < 8 ? 'danger' : 'warning',
-      title: 'Control de oleada limitado (Pocos Denies)',
-      description: `El equipo sumó ${totalDenies} denies en conjunto (vs ${enemyDenies} del rival). Sin control de creeps, las líneas quedaron expuestas.`,
-    });
-    recommendations.push(
-      'Fase de líneas: Denegar creeps bajo el 50% de vida y hacer pulls a campamentos para mantener la oleada cerca de la propia torre.'
-    );
-  } else if (totalDenies >= 25) {
-    findings.push({
-      category: 'laning',
-      severity: 'info',
-      title: 'Buen control de denies en fase de líneas',
-      description: `El equipo acumuló ${totalDenies} denies (vs ${enemyDenies} del rival), negando experiencia y oro clave en los primeros minutos.`,
-    });
+  const teamDeniesArr = teamPlayers.map((p) => numOrNull(p.denies)).filter((v): v is number => v !== null);
+  const enemyDeniesArr = enemyPlayers.map((p) => numOrNull(p.denies)).filter((v): v is number => v !== null);
+  if (teamDeniesArr.length === teamPlayers.length && teamPlayers.length > 0 && durationMins > 15) {
+    const totalDenies = teamDeniesArr.reduce((a, b) => a + b, 0);
+    const enemyDenies = enemyDeniesArr.reduce((a, b) => a + b, 0);
+    if (totalDenies < 15) {
+      findings.push({
+        category: 'laning',
+        severity: totalDenies < 8 ? 'danger' : 'warning',
+        title: 'Control de oleada limitado (Pocos Denies)',
+        description: `El equipo sumó ${totalDenies} denies confirmados (vs ${enemyDenies} del rival).`,
+      });
+    } else if (totalDenies >= 25) {
+      findings.push({
+        category: 'laning',
+        severity: 'info',
+        title: 'Buen control de denies en fase de líneas',
+        description: `El equipo acumuló ${totalDenies} denies (vs ${enemyDenies} del rival).`,
+      });
+    }
   }
 
-  // Laning 10-minute telemetry (when parsed)
-  const teamGold10 = teamPlayers.reduce((acc, p) => acc + (p.gold_t?.[10] ?? 0), 0);
-  const enemyGold10 = enemyPlayers.reduce((acc, p) => acc + (p.gold_t?.[10] ?? 0), 0);
-  if (teamGold10 > 0 && enemyGold10 > 0) {
+  // Telemetría minuto 10 (solo si todos o la mayoría tienen gold_t[10])
+  const teamGold10Arr = teamPlayers.map((p) => p.gold_t?.[10]).filter((v): v is number => typeof v === 'number');
+  const enemyGold10Arr = enemyPlayers.map((p) => p.gold_t?.[10]).filter((v): v is number => typeof v === 'number');
+  if (teamGold10Arr.length >= 4 && enemyGold10Arr.length >= 4) {
+    const teamGold10 = teamGold10Arr.reduce((a, b) => a + b, 0);
+    const enemyGold10 = enemyGold10Arr.reduce((a, b) => a + b, 0);
     const diff10 = teamGold10 - enemyGold10;
     if (diff10 <= -2000) {
       findings.push({
         category: 'laning',
         severity: 'danger',
         title: 'Desventaja temprana al minuto 10',
-        description: `Al minuto 10 el equipo estaba ${Math.abs(diff10).toLocaleString()} de oro abajo (${teamGold10.toLocaleString()} vs ${enemyGold10.toLocaleString()}).`,
+        description: `Al minuto 10 el equipo registraba ${Math.abs(diff10).toLocaleString()} menos de oro (${teamGold10.toLocaleString()} vs ${enemyGold10.toLocaleString()}).`,
       });
     } else if (diff10 >= 2000) {
       findings.push({
         category: 'laning',
         severity: 'info',
         title: 'Ventaja sólida al minuto 10',
-        description: `El equipo cerró la fase de líneas con +${diff10.toLocaleString()} de oro sobre el rival (${teamGold10.toLocaleString()} vs ${enemyGold10.toLocaleString()}).`,
+        description: `Al minuto 10 el equipo sumaba +${diff10.toLocaleString()} de oro (${teamGold10.toLocaleString()} vs ${enemyGold10.toLocaleString()}).`,
       });
     }
   }
 
-  // Farming telemetry across cores & team
-  const teamAvgGpm = Math.round(teamPlayers.reduce((acc, p) => acc + (p.gold_per_min || 0), 0) / Math.max(1, teamPlayers.length));
-  const enemyAvgGpm = Math.round(enemyPlayers.reduce((acc, p) => acc + (p.gold_per_min || 0), 0) / Math.max(1, enemyPlayers.length));
-  if (teamAvgGpm < enemyAvgGpm - 50) {
-    findings.push({
-      category: 'farming',
-      severity: 'warning',
-      title: 'Ritmo de economía inferior al rival',
-      description: `El GPM promedio del equipo fue ${teamAvgGpm} frente a ${enemyAvgGpm} del equipo contrario (-${enemyAvgGpm - teamAvgGpm} GPM por jugador).`,
-    });
-  } else if (teamAvgGpm >= enemyAvgGpm + 50) {
-    findings.push({
-      category: 'farming',
-      severity: 'info',
-      title: 'Superioridad de farmeo y economía',
-      description: `El equipo promedió ${teamAvgGpm} GPM frente a ${enemyAvgGpm} GPM del rival (+${teamAvgGpm - enemyAvgGpm} GPM por jugador).`,
-    });
+  const teamGpmArr = teamPlayers.map((p) => numOrNull(p.gold_per_min)).filter((v): v is number => v !== null && v > 0);
+  const enemyGpmArr = enemyPlayers.map((p) => numOrNull(p.gold_per_min)).filter((v): v is number => v !== null && v > 0);
+  if (teamGpmArr.length > 0 && enemyGpmArr.length > 0) {
+    const teamAvgGpm = Math.round(teamGpmArr.reduce((a, b) => a + b, 0) / teamGpmArr.length);
+    const enemyAvgGpm = Math.round(enemyGpmArr.reduce((a, b) => a + b, 0) / enemyGpmArr.length);
+    if (teamAvgGpm < enemyAvgGpm - 50) {
+      findings.push({
+        category: 'farming',
+        severity: 'warning',
+        title: 'Ritmo de economía inferior al rival',
+        description: `El GPM promedio observado del equipo fue ${teamAvgGpm} frente a ${enemyAvgGpm} del rival (-${enemyAvgGpm - teamAvgGpm} GPM).`,
+      });
+    } else if (teamAvgGpm >= enemyAvgGpm + 50) {
+      findings.push({
+        category: 'farming',
+        severity: 'info',
+        title: 'Superioridad de farmeo y economía',
+        description: `El equipo promedió ${teamAvgGpm} GPM frente a ${enemyAvgGpm} GPM del rival (+${teamAvgGpm - enemyAvgGpm} GPM).`,
+      });
+    }
   }
 
-  if (p2 && p2.gold_per_min < 450 && durationMins > 20) {
-    findings.push({
-      category: 'farming',
-      severity: 'warning',
-      title: 'Pos 2 (Mid) con GPM bajo para su rol',
-      description: `${p2.personaname || 'El Mid'} cerró con ${p2.gold_per_min} GPM y ${p2.last_hits} Last Hits en ${durationMins}m.`,
-      culpritHeroId: p2.hero_id,
-      position: 2,
-    });
+  if (teamTowerDmg !== null && enemyTowerDmg !== null) {
+    if ((teamTowerDmg < 2500 && durationMins > 25) || (teamTowerDmg < enemyTowerDmg * 0.55 && durationMins > 20)) {
+      findings.push({
+        category: 'objectives',
+        severity: 'danger',
+        title: 'Bajo daño a estructuras',
+        description: `El equipo registró ${teamTowerDmg.toLocaleString()} de daño a torres frente a ${enemyTowerDmg.toLocaleString()} del rival.`,
+      });
+      recommendations.push(
+        'Objetivos: Tras ganar escaramuzas clave con ventaja numérica, priorizar presión inmediata a torres cercanas.'
+      );
+    } else if (teamTowerDmg >= Math.max(5000, enemyTowerDmg * 1.3)) {
+      findings.push({
+        category: 'objectives',
+        severity: 'info',
+        title: 'Buena conversión de ventaja en objetivos',
+        description: `El equipo acumuló ${teamTowerDmg.toLocaleString()} de daño a estructuras (vs ${enemyTowerDmg.toLocaleString()} del rival).`,
+      });
+    }
   }
 
-  const teamTowerDmg = teamPlayers.reduce((acc, p) => acc + (p.tower_damage || 0), 0);
-  const enemyTowerDmg = enemyPlayers.reduce((acc, p) => acc + (p.tower_damage || 0), 0);
-  if ((teamTowerDmg < 2500 && durationMins > 25) || (teamTowerDmg < enemyTowerDmg * 0.55 && durationMins > 20)) {
-    findings.push({
-      category: 'objectives',
-      severity: 'danger',
-      title: 'Bajo daño a estructuras (Falta de presión a torres)',
-      description: `El equipo provocó ${teamTowerDmg.toLocaleString()} de daño a torres enemigas (contra ${enemyTowerDmg.toLocaleString()} del rival).`,
-    });
-    recommendations.push(
-      'Objetivos: Cada vez que consigan 2 o más bajas clave, empujar la línea más próxima y destruir la torre antes de volver a dispersarse.'
-    );
-  } else if (teamTowerDmg >= Math.max(5000, enemyTowerDmg * 1.3)) {
-    findings.push({
-      category: 'objectives',
-      severity: 'info',
-      title: 'Buena conversión de ventaja en objetivos',
-      description: `El equipo acumuló ${teamTowerDmg.toLocaleString()} de daño a estructuras (vs ${enemyTowerDmg.toLocaleString()} del rival).`,
-    });
-  }
-
-  // Vision Blackout Check - ONLY IF PARSED TELEMETRY EXISTS!
   if (hasParsedTelemetry) {
     const allObsLogs = teamPlayers
       .flatMap((p) => p.obs_log || [])
@@ -1232,8 +1305,8 @@ export function analyzeMatchLoss(
         findings.push({
           category: 'vision',
           severity: 'danger',
-          title: `Apagón de visión prolongado (Minuto ${minStart}:00)`,
-          description: `Durante ${Math.round(maxGap / 60)} minutos seguidos no se plantó ningún Observer Ward. El equipo operó a oscuras facilitando la emboscada enemiga.`,
+          title: `Intervalo sin colocación de Observers (desde min ${minStart}:00)`,
+          description: `Según obs_log, transcurrieron ${Math.round(maxGap / 60)} minutos sin colocar nuevos Observer Wards en el mapa.`,
           timestamp: `${minStart}:00`,
         });
       }
@@ -1241,68 +1314,93 @@ export function analyzeMatchLoss(
   }
 
   // --------------------------------------------------------------------------
-  // 4. EXECUTIVE SUMMARY & GROUNDED RECOMMENDATIONS
+  // 4. RESUMEN EJECUTIVO
   // --------------------------------------------------------------------------
-  if (findings.some((f) => f.category === 'macro')) {
+  if (findings.some((f) => f.category === 'macro') && tippingPoint) {
     executiveSummary.push(
-      `Punto de quiebre en el minuto ${tippingPoint?.minute || '?'}: caída brusca de ventaja económica detectada (ver punto de inflexión para el detalle).`
+      `Variación económica brusca en el minuto ${tippingPoint.minute}:00 (-${tippingPoint.goldSwing.toLocaleString()} de oro en 3 min).`
     );
   }
-  if (findings.some((f) => f.position === 1 && f.severity === 'danger')) {
-    executiveSummary.push(
-      'El Carry (Pos 1) quedó descapitalizado en farm o sufrió un exceso de muertes que impidió liderar peleas en late game.'
-    );
+  if (findings.some((f) => f.position === 1 && (f.severity === 'danger' || f.severity === 'warning'))) {
+    executiveSummary.push('Pos 1 presentó alertas en ritmo de escalado, supervivencia o participación en estructuras según su contexto.');
   }
-  if (findings.some((f) => f.position === 2 && f.severity === 'danger')) {
-    executiveSummary.push(
-      'El Midlaner (Pos 2) no logró imponer tempo ni rotaciones tempranas para crear espacio a sus líneas laterales.'
-    );
+  if (findings.some((f) => f.position === 2 && (f.severity === 'danger' || f.severity === 'warning'))) {
+    executiveSummary.push('Pos 2 registró señales de baja presencia en peleas o economía ajustada respecto a su referencia.');
   }
-  if (findings.some((f) => f.position === 3 && f.severity === 'danger')) {
-    executiveSummary.push(
-      'El Offlaner (Pos 3) construyó items individuales en lugar de auras defensivas (Pipe/Crimson) o iniciación (Blink).'
-    );
+  if (findings.some((f) => f.position === 3 && (f.severity === 'danger' || f.severity === 'warning'))) {
+    executiveSummary.push('Pos 3 mostró carencias de utilidad grupal o exceso de bajas en primera línea.');
   }
-  if (findings.some((f) => (f.position === 4 || f.position === 5) && f.severity === 'danger')) {
-    executiveSummary.push(
-      'Los Soportes sufrieron déficit de visión en el mapa o carecieron de items de salvación para rescatar a sus cores.'
-    );
+  if (findings.some((f) => (f.position === 4 || f.position === 5) && (f.severity === 'danger' || f.severity === 'warning'))) {
+    executiveSummary.push('Los soportes reflejaron oportunidades de mejora en cobertura de visión o ítems defensivos.');
   }
 
   if (executiveSummary.length === 0) {
     if (isVictory) {
-      executiveSummary.push('Buen desempeño colectivo; la ejecución táctica en peleas y toma de objetivos aseguró la victoria.');
+      executiveSummary.push('Desempeño colectivo consistente según las métricas observables de la partida.');
     } else {
-      executiveSummary.push('La partida fue disputada; el daño en peleas de equipo y la falta de presión a torres enemigas definieron el resultado.');
+      executiveSummary.push('No se detectaron anomalías individuales graves; el resultado estuvo ligado a la diferencia global en peleas y presión de mapa.');
     }
   }
 
   const uniqueRecommendations = Array.from(new Set(recommendations));
 
   // --------------------------------------------------------------------------
-  // 5. CALCULATE TEAM SCORES
+  // 5. TEAM SCORES (renormalizados sobre dimensiones realmente disponibles)
   // --------------------------------------------------------------------------
-  const laningScore = Math.round(
-    (roles[1]?.score || 60) * 0.30 +
-    (roles[2]?.score || 60) * 0.30 +
-    (roles[3]?.score || 60) * 0.20 +
-    (roles[4]?.score || 60) * 0.10 +
-    (roles[5]?.score || 60) * 0.10
-  );
-  const visionScore = hasParsedTelemetry ? (roles[5]?.score ? Math.round(roles[5].score * 0.7 + (roles[4]?.score || 60) * 0.3) : 55) : null;
-  const economyScore = Math.round(
-    (roles[1]?.score || 60) * 0.45 +
-    (roles[2]?.score || 60) * 0.30 +
-    (roles[3]?.score || 60) * 0.15 +
-    (roles[4]?.score || 60) * 0.05 +
-    (roles[5]?.score || 60) * 0.05
-  );
-  const teamfightScore = Math.round(((roles[3]?.score || 60) * 0.35 + (roles[4]?.score || 60) * 0.35 + (roles[2]?.score || 60) * 0.3));
-  const objectivesScore = Math.min(100, Math.max(15, Math.round((teamTowerDmg / Math.max(5000, enemyTowerDmg)) * 100)));
+  const weightedAvg = (pairs: Array<{ score: number | undefined; w: number }>, fallback = 50): number => {
+    const valid = pairs.filter((x): x is { score: number; w: number } => typeof x.score === 'number');
+    if (valid.length === 0) return fallback;
+    const totalW = valid.reduce((s, x) => s + x.w, 0);
+    return Math.round(valid.reduce((s, x) => s + x.score * x.w, 0) / totalW);
+  };
 
-  const overall = Math.round(
-    laningScore * 0.25 + (visionScore ? visionScore * 0.15 : 10) + economyScore * 0.25 + teamfightScore * 0.25 + objectivesScore * 0.15
-  );
+  const laningScore = weightedAvg([
+    { score: roles[1]?.score, w: 0.30 },
+    { score: roles[2]?.score, w: 0.30 },
+    { score: roles[3]?.score, w: 0.20 },
+    { score: roles[4]?.score, w: 0.10 },
+    { score: roles[5]?.score, w: 0.10 },
+  ]);
+
+  const visionScore = hasParsedTelemetry
+    ? weightedAvg([
+        { score: roles[5]?.score, w: 0.7 },
+        { score: roles[4]?.score, w: 0.3 },
+      ])
+    : null;
+
+  const economyScore = weightedAvg([
+    { score: roles[1]?.score, w: 0.45 },
+    { score: roles[2]?.score, w: 0.30 },
+    { score: roles[3]?.score, w: 0.15 },
+    { score: roles[4]?.score, w: 0.05 },
+    { score: roles[5]?.score, w: 0.05 },
+  ]);
+
+  // Incluye los 5 roles en teamfightScore (antes excluía Pos 1 y Pos 5)
+  const teamfightScore = weightedAvg([
+    { score: roles[1]?.score, w: 0.20 },
+    { score: roles[2]?.score, w: 0.25 },
+    { score: roles[3]?.score, w: 0.25 },
+    { score: roles[4]?.score, w: 0.15 },
+    { score: roles[5]?.score, w: 0.15 },
+  ]);
+
+  const objectivesScore =
+    teamTowerDmg !== null && enemyTowerDmg !== null
+      ? Math.min(100, Math.max(15, Math.round((teamTowerDmg / Math.max(5000, enemyTowerDmg)) * 100)))
+      : null;
+
+  // Overall renormalizado dinámicamente sin inventar valores por dimensiones null
+  const overallPairs: Array<{ val: number; w: number }> = [
+    { val: laningScore, w: 0.25 },
+    { val: economyScore, w: 0.25 },
+    { val: teamfightScore, w: 0.25 },
+  ];
+  if (visionScore !== null) overallPairs.push({ val: visionScore, w: 0.15 });
+  if (objectivesScore !== null) overallPairs.push({ val: objectivesScore, w: 0.10 });
+  const totalOverallW = overallPairs.reduce((s, x) => s + x.w, 0);
+  const overall = Math.round(overallPairs.reduce((s, x) => s + x.val * x.w, 0) / totalOverallW);
 
   return {
     isVictory,

@@ -24,6 +24,7 @@ import Loading from '../components/common/Loading';
 import NemesisAndPrey from '../components/dashboard/NemesisAndPrey';
 import AnalysisPage from './AnalysisPage';
 import { useConstants } from '../hooks/useConstants';
+import { detectSoloMatchPosition, POSITION_LABELS } from '../utils/positionDetector';
 
 const CHECKLIST_ITEMS = [
   { id: 'picks', label: 'Revisar tus picks recomendados de hoy' },
@@ -190,19 +191,13 @@ export const ProfilePage: React.FC = () => {
     return picks;
   }, [recentHeroes]);
 
-  // Rendimiento por rol basado en matches recientes (lane_role)
+  // Rendimiento por rol usando el detector unificado de posiciones (Pos 1–5)
   const rolePerf = useMemo(() => {
-    const ROLE_LABELS: Record<number, string> = {
-      1: 'Safe Lane (Pos 1)',
-      2: 'Mid Lane (Pos 2)',
-      3: 'Offlane (Pos 3)',
-      4: 'Soft Support (Pos 4)',
-      5: 'Hard Support (Pos 5)',
-    };
     const acc: Record<number, { wins: number; games: number; kda: number[] }> = {};
     for (const m of matches) {
-      const role = m.lane_role;
-      if (!role || role < 1 || role > 5) continue;
+      const detected = detectSoloMatchPosition(m);
+      const role = detected.position;
+      if (!role) continue;
       if (!acc[role]) acc[role] = { wins: 0, games: 0, kda: [] };
       if (didWin(m.player_slot, m.radiant_win)) acc[role].wins++;
       acc[role].games++;
@@ -215,12 +210,12 @@ export const ProfilePage: React.FC = () => {
     return Object.entries(acc)
       .filter(([, v]) => v.games >= 3)
       .map(([roleStr, v]) => {
-        const role = Number(roleStr);
+        const role = Number(roleStr) as 1 | 2 | 3 | 4 | 5;
         const wr = Math.round((v.wins / v.games) * 100);
         const avgKda = v.kda.length > 0
           ? (v.kda.reduce((s, x) => s + x, 0) / v.kda.length).toFixed(2)
           : '0.00';
-        return { role, label: ROLE_LABELS[role] || `Rol ${role}`, wr, games: v.games, wins: v.wins, avgKda };
+        return { role, label: POSITION_LABELS[role]?.name || `Rol ${role}`, wr, games: v.games, wins: v.wins, avgKda };
       })
       .sort((a, b) => b.games - a.games);
   }, [matches]);

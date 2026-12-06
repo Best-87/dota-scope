@@ -48,7 +48,7 @@ import {
 import HeroIcon from '../common/HeroIcon';
 import { useConstants } from '../../hooks/useConstants';
 import { useGeminiAnalysis } from '../../hooks/useGeminiAnalysis';
-import { getStoredGeminiKey, saveGeminiKey } from '../../config/ai';
+import { clearGeminiKey, getStoredGeminiKey, saveGeminiKey } from '../../config/ai';
 import { ResourceRecommender } from './ResourceRecommender';
 
 interface MatchAutopsyProps {
@@ -57,19 +57,26 @@ interface MatchAutopsyProps {
   onSelectTab?: (tab: 'scoreboard' | 'autopsy' | 'laning' | 'learning' | 'gold_xp' | 'wards' | 'items') => void;
 }
 
-function buildRadarData(ts: { laning: number; vision: number | null; economy: number; teamfight: number; objectives: number }) {
+function buildRadarData(ts: {
+  laning: number;
+  vision: number | null;
+  economy: number;
+  teamfight: number;
+  objectives: number | null;
+}) {
   return [
-    { subject: 'Líneas', score: ts.laning },
-    { subject: 'Visión', score: ts.vision ?? 0 },
-    { subject: 'Economía', score: ts.economy },
-    { subject: 'Teamfight', score: ts.teamfight },
-    { subject: 'Objetivos', score: ts.objectives },
+    { subject: 'Líneas', score: ts.laning, missing: false },
+    { subject: 'Visión', score: ts.vision ?? 0, missing: ts.vision === null },
+    { subject: 'Economía', score: ts.economy, missing: false },
+    { subject: 'Teamfight', score: ts.teamfight, missing: false },
+    { subject: 'Objetivos', score: ts.objectives ?? 0, missing: ts.objectives === null },
   ];
 }
 
-function metricColor(status: 'good' | 'average' | 'poor' | 'bad') {
+function metricColor(status: 'good' | 'average' | 'poor' | 'bad' | 'unknown') {
   if (status === 'good') return '#34d399';
   if (status === 'average') return '#fbbf24';
+  if (status === 'unknown') return '#64748b';
   return '#f87171';
 }
 
@@ -115,15 +122,16 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({ match, focusAccountI
   const filteredFindings = findings.filter((f) =>
     filterCategory === 'all' ? true : f.category === filterCategory
   );
-  const activeRoleEval = roles[selectedRole];
+  const availablePositions = ([1, 2, 3, 4, 5] as DotaPosition[]).filter((pos) => Boolean(roles[pos]));
+  const activeRoleEval = roles[selectedRole] ?? (availablePositions[0] ? roles[availablePositions[0]] : undefined);
   const radarData = buildRadarData(teamScores);
 
   const barData = activeRoleEval?.metrics.map((m) => ({
     name: m.label.length > 16 ? m.label.slice(0, 15) + '…' : m.label,
     fullLabel: m.label,
-    value: parseFloat(String(m.value)) || 0,
+    value: m.status === 'unknown' ? 0 : (parseFloat(String(m.value)) || 0),
     displayValue: m.value,
-    benchmark: parseFloat(String(m.benchmark)) || 0,
+    benchmark: m.status === 'unknown' ? 0 : (parseFloat(String(m.benchmark)) || 0),
     displayBenchmark: m.benchmark,
     status: m.status,
   })) ?? [];
@@ -155,6 +163,15 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({ match, focusAccountI
     resetAi();
     analyzedRef.current = '';
     setTimeout(() => analyze(match, autopsy, heroNameMap, keyInput.trim()), 200);
+  };
+
+  const handleClearKey = () => {
+    clearGeminiKey();
+    setKeyInput('');
+    setShowKeySettings(false);
+    resetAi();
+    analyzedRef.current = '';
+    setTimeout(() => analyze(match, autopsy, heroNameMap), 200);
   };
 
   const handleRetryAi = () => {
@@ -246,12 +263,12 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({ match, focusAccountI
                   <Radar name="Equipo" dataKey="score" stroke={isVictory ? '#34d399' : '#f87171'} fill={isVictory ? '#34d399' : '#f87171'} fillOpacity={0.25} strokeWidth={2} />
                   <Tooltip content={({ payload }) => {
                     if (!payload?.length) return null;
-                    const d = payload[0].payload;
-                    const color = d.score >= 75 ? '#34d399' : d.score >= 50 ? '#fbbf24' : '#f87171';
+                    const d = payload[0].payload as { subject: string; score: number; missing?: boolean };
+                    const color = d.missing ? '#94a3b8' : d.score >= 75 ? '#34d399' : d.score >= 50 ? '#fbbf24' : '#f87171';
                     return (
                       <div className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs font-mono">
                         <span className="text-gray-400">{d.subject}: </span>
-                        <span style={{ color }}>{d.score}/100</span>
+                        <span style={{ color }}>{d.missing ? 'N/D (sin dato)' : `${d.score}/100`}</span>
                       </div>
                     );
                   }} />
@@ -259,7 +276,9 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({ match, focusAccountI
               </ResponsiveContainer>
             </div>
             <span className="text-[10px] font-mono text-gray-500 text-center">
-              {autopsy.hasParsedTelemetry ? 'Métricas con telemetría parseada' : 'Estimación sin replay (±18 pts)'}
+              {autopsy.hasParsedTelemetry
+                ? 'Índices heurísticos con telemetría parseada'
+                : 'Estimación parcial sin replay (Visión N/D, ±18 pts)'}
             </span>
           </div>
         </div>
@@ -292,11 +311,11 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({ match, focusAccountI
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-5 gap-2 text-[11px]">
             {[
-              { k: 'Líneas', v: 'Rendimiento en laning phase' },
-              { k: 'Visión', v: 'Wards colocados (necesita parseo)' },
-              { k: 'Economía', v: 'GPM/XPM relativo al rival' },
-              { k: 'Teamfight', v: 'KDA y kill participation' },
-              { k: 'Objetivos', v: 'Daño a torres y estructuras' },
+              { k: 'Líneas', v: 'Rendimiento en laning phase (si hay telemetría)' },
+              { k: 'Visión', v: 'Wards colocados (N/D si falta parseo)' },
+              { k: 'Economía', v: 'GPM/XPM contextual al rol y duración' },
+              { k: 'Teamfight', v: 'KDA y participación en kills' },
+              { k: 'Objetivos', v: 'Daño a torres registrado (N/D si ausente)' },
             ].map(({ k, v }) => (
               <div key={k} className="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
                 <div className="font-bold text-gray-200 mb-0.5">{k}</div>
@@ -304,6 +323,9 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({ match, focusAccountI
               </div>
             ))}
           </div>
+          <p className="text-[11px] text-gray-400 italic">
+            Nota: Las puntuaciones y letras (S–F) son índices heurísticos orientativos basados en métricas disponibles, no mediciones científicas absolutas.
+          </p>
         </div>
       )}
 
@@ -315,15 +337,35 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({ match, focusAccountI
               <Flame className="w-6 h-6 text-rose-400 animate-pulse" />
             </div>
             <div className="flex-1">
-              <div className="flex items-center gap-2 mb-1">
-                <span className="text-xs font-black uppercase tracking-wider text-rose-400 bg-rose-500/20 px-2 py-0.5 rounded">Punto de Quiebre</span>
+              <div className="flex items-center gap-2 mb-1 flex-wrap">
+                <span className="text-xs font-black uppercase tracking-wider text-rose-400 bg-rose-500/20 px-2 py-0.5 rounded">Punto de Quiebre Económico</span>
                 <span className="text-xs font-mono text-gray-400 flex items-center gap-1"><Clock className="w-3.5 h-3.5 text-gray-500" /> Minuto {tippingPoint.minute}:00</span>
+                {tippingPoint.confidence && (
+                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-gray-300">
+                    Confianza: {tippingPoint.confidence === 'high' ? 'alta' : tippingPoint.confidence === 'medium' ? 'media' : 'baja'}
+                  </span>
+                )}
               </div>
-              <h3 className="text-lg font-bold text-white tracking-tight">El instante donde se desmoronó la victoria</h3>
-              <p className="text-sm text-gray-300 mt-2 leading-relaxed">{tippingPoint.description}</p>
+              <h3 className="text-lg font-bold text-white tracking-tight">Oscilación económica máxima registrada</h3>
+              {tippingPoint.observedFact ? (
+                <div className="mt-2 space-y-1 text-sm">
+                  <p className="text-gray-200">
+                    <span className="text-xs font-bold uppercase tracking-wider text-sky-400 mr-1.5">Dato observado:</span>
+                    {tippingPoint.observedFact}
+                  </p>
+                  {tippingPoint.interpretation && (
+                    <p className="text-gray-400 text-xs leading-relaxed">
+                      <span className="font-bold uppercase tracking-wider text-amber-400 mr-1.5">Interpretación:</span>
+                      {tippingPoint.interpretation}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <p className="text-sm text-gray-300 mt-2 leading-relaxed">{tippingPoint.description}</p>
+              )}
               <div className="mt-3 flex items-center gap-2 text-xs font-mono text-rose-300">
-                <span>Desplome:</span>
-                <strong className="text-rose-400">-{tippingPoint.goldSwing.toLocaleString()} Oro en 3 min</strong>
+                <span>Variación neta:</span>
+                <strong className="text-rose-400">-{tippingPoint.goldSwing.toLocaleString()} Oro</strong>
               </div>
             </div>
           </div>
@@ -337,11 +379,16 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({ match, focusAccountI
           <h3 className="text-lg font-bold text-white tracking-tight">Auditoría Individual (Roles 1–5)</h3>
         </div>
 
+        {availablePositions.length === 0 ? (
+          <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-4 text-xs text-gray-400">
+            Posiciones indeterminadas por falta de datos de jugadores en esta partida.
+          </div>
+        ) : (
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
           {([1, 2, 3, 4, 5] as DotaPosition[]).map((pos) => {
             const role = roles[pos];
             if (!role) return null;
-            const isSelected = selectedRole === pos;
+            const isSelected = activeRoleEval?.position === pos;
             const labels: Record<DotaPosition, string> = { 1: 'HC · Carry', 2: 'Mid · Medio', 3: 'Offlane', 4: 'Soft Support', 5: 'Hard Support' };
             return (
               <button key={pos} type="button" onClick={() => setSelectedRole(pos)}
@@ -377,6 +424,7 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({ match, focusAccountI
             );
           })}
         </div>
+        )}
 
 
         {/* Role Detail */}
@@ -421,7 +469,9 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({ match, focusAccountI
               </div>
               <div className="flex items-center gap-3">
                 <div className="text-right">
-                  <span className="text-[11px] text-gray-400 block">Puntaje orientativo</span>
+                  <span className="text-[11px] text-gray-400 block">
+                    {activeRoleEval.isHeuristic ? 'Índice heurístico' : 'Puntaje orientativo'}
+                  </span>
                   <span className="text-2xl font-black font-mono text-white">{activeRoleEval.score}<span className="text-xs text-gray-500 font-normal"> /100</span></span>
                   <span
                     className="block text-[10px] font-mono text-gray-500"
@@ -440,10 +490,21 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({ match, focusAccountI
               </div>
             </div>
 
+            {activeRoleEval.scoreFactors && activeRoleEval.scoreFactors.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span className="text-gray-500 font-semibold mr-1">Factores del índice:</span>
+                {activeRoleEval.scoreFactors.map((factor, idx) => (
+                  <span key={idx} className="px-2 py-0.5 rounded-md bg-slate-900 border border-slate-800 text-gray-300 font-mono">
+                    {factor}
+                  </span>
+                ))}
+              </div>
+            )}
+
             {/* BarChart: métricas vs benchmark */}
             {barData.length > 0 && (
               <div>
-                <h5 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">Métricas vs. Estándar Competitivo</h5>
+                <h5 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">Métricas vs. Referencia Contextual</h5>
                 <div className="h-44 w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={barData} layout="vertical" margin={{ top: 0, right: 70, left: 0, bottom: 0 }}>
@@ -457,7 +518,7 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({ match, focusAccountI
                           <div className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono space-y-1">
                             <div className="text-gray-300 font-bold">{d.fullLabel}</div>
                             <div><span className="text-gray-400">Valor: </span><span style={{ color: metricColor(d.status) }}>{d.displayValue}</span></div>
-                            <div><span className="text-gray-400">Meta: </span><span className="text-gray-300">{d.displayBenchmark}</span></div>
+                            <div><span className="text-gray-400">Ref.: </span><span className="text-gray-300">{d.displayBenchmark}</span></div>
                           </div>
                         );
                       }} />
@@ -468,34 +529,51 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({ match, focusAccountI
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
-                <div className="flex items-center gap-4 text-[10px] text-gray-500 font-mono mt-1">
-                  <span className="flex items-center gap-1"><span className="w-3 h-1.5 rounded bg-slate-600 inline-block" /> Meta</span>
+                <div className="flex items-center flex-wrap gap-4 text-[10px] text-gray-500 font-mono mt-1">
+                  <span className="flex items-center gap-1"><span className="w-3 h-1.5 rounded bg-slate-600 inline-block" /> Ref.</span>
                   <span className="flex items-center gap-1"><span className="w-3 h-1.5 rounded bg-emerald-400 inline-block" /> Bueno</span>
                   <span className="flex items-center gap-1"><span className="w-3 h-1.5 rounded bg-amber-400 inline-block" /> Regular</span>
                   <span className="flex items-center gap-1"><span className="w-3 h-1.5 rounded bg-rose-400 inline-block" /> Bajo</span>
+                  <span className="flex items-center gap-1"><span className="w-3 h-1.5 rounded bg-slate-500 inline-block" /> N/D (sin dato)</span>
                 </div>
               </div>
             )}
 
-            {/* Fallos y aciertos */}
+            {/* Fallos, diagnósticos y aciertos */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
               <div className="bg-rose-950/20 border border-rose-500/30 rounded-xl p-4 space-y-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-rose-400 flex items-center gap-1.5"><AlertTriangle className="w-4 h-4" /> Fallos Identificados</span>
-                {(() => {
-        const roleFindings = findings.filter(f => f.position === activeRoleEval.position);
-        return roleFindings.length === 0 ? (
-          <p className="text-xs text-gray-400 italic">No se detectaron fallos críticos graves.</p>
-        ) : (
-          <ul className="space-y-1.5 text-xs text-gray-300">
-            {roleFindings.map((f, i) => (
-              <li key={i} className="flex items-start gap-2">
-                <span className="text-rose-400 font-bold">•</span>
-                <span>{f.title}: {f.description}</span>
-              </li>
-            ))}
-          </ul>
-        );
-      })()}
+                <span className="text-xs font-bold uppercase tracking-wider text-rose-400 flex items-center gap-1.5"><AlertTriangle className="w-4 h-4" /> Diagnósticos y Alertas</span>
+                {activeRoleEval.structuredDiagnostics && activeRoleEval.structuredDiagnostics.length > 0 ? (
+                  <ul className="space-y-2.5 text-xs text-gray-300">
+                    {activeRoleEval.structuredDiagnostics.map((d, i) => (
+                      <li key={i} className="bg-slate-950/60 border border-slate-800/80 rounded-lg p-2.5 space-y-1">
+                        <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-gray-400">
+                          <span>{d.ruleApplied}</span>
+                          <span className="px-1.5 py-0.5 rounded bg-slate-800 text-gray-300">
+                            Confianza: {d.confidence === 'high' ? 'alta' : d.confidence === 'medium' ? 'media' : 'baja'}
+                          </span>
+                        </div>
+                        <div><strong className="text-sky-300">Dato:</strong> {d.observedFact}</div>
+                        <div><strong className="text-amber-300">Lectura:</strong> {d.interpretation}</div>
+                        <div className="text-[11px] text-gray-500"><strong>Contexto:</strong> {d.context}</div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (() => {
+                  const roleFindings = findings.filter(f => f.position === activeRoleEval.position);
+                  return roleFindings.length === 0 ? (
+                    <p className="text-xs text-gray-400 italic">No se detectaron alertas críticas con los datos disponibles.</p>
+                  ) : (
+                    <ul className="space-y-1.5 text-xs text-gray-300">
+                      {roleFindings.map((f, i) => (
+                        <li key={i} className="flex items-start gap-2">
+                          <span className="text-rose-400 font-bold">•</span>
+                          <span>{f.title}: {f.description}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  );
+                })()}
               </div>
               <div className="bg-emerald-950/20 border border-emerald-500/30 rounded-xl p-4 space-y-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4" /> Aciertos</span>
@@ -536,6 +614,15 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({ match, focusAccountI
                     </div>
                     <h4 className="text-sm font-bold text-gray-100">{f.title}</h4>
                     <p className="text-xs text-gray-400 mt-1.5 leading-relaxed">{f.description}</p>
+                    {f.diagnostic && (
+                      <div className="mt-2.5 pt-2 border-t border-slate-800/60 space-y-1 text-[11px] text-gray-400">
+                        <div><span className="text-sky-300 font-semibold">Dato observado:</span> {f.diagnostic.observedFact}</div>
+                        <div><span className="text-amber-300 font-semibold">Interpretación:</span> {f.diagnostic.interpretation}</div>
+                        <div className="text-[10px] text-gray-500 font-mono">
+                          Regla: {f.diagnostic.ruleApplied} · Confianza: {f.diagnostic.confidence}
+                        </div>
+                      </div>
+                    )}
                   </div>
                   {f.culpritHeroId && (
                     <div className="flex items-center gap-2 mt-3 pt-3 border-t border-slate-800/60">
@@ -578,14 +665,14 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({ match, focusAccountI
         {showKeySettings && (
           <div className="bg-slate-950/80 border border-indigo-500/20 rounded-xl p-4 space-y-3">
             <p className="text-xs text-indigo-300 font-semibold flex items-center gap-1.5">
-              <Brain className="w-3.5 h-3.5" /> Proveedor de IA
+              <Brain className="w-3.5 h-3.5" /> Proveedor de IA (BYOK local)
             </p>
             <p className="text-[11px] text-gray-400">
-              Por defecto se utiliza una IA gratuita (sin requerir key). Si tienes una clave de Google AI Studio (inicia con <code className="text-amber-400">AIzaSy...</code>), puedes ingresarla aquí:
+              Por defecto se intenta Pollinations IA gratuita y, si falla, se activa el Coach Local por reglas. Si deseas usar tu propia clave de Google AI Studio (inicia con <code className="text-amber-400">AIza...</code>), se guarda solo en tu navegador (<code className="text-gray-300">localStorage</code>).
             </p>
             <div className="flex gap-2">
               <input
-                type="text"
+                type="password"
                 value={keyInput}
                 onChange={(e) => setKeyInput(e.target.value)}
                 placeholder="Pegar Google AI Studio Key (opcional)..."
@@ -596,6 +683,12 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({ match, focusAccountI
                 className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white text-sm font-semibold transition flex-shrink-0">
                 Guardar
               </button>
+              {Boolean(getStoredGeminiKey()) && (
+                <button type="button" onClick={handleClearKey}
+                  className="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-rose-300 text-xs font-semibold transition flex-shrink-0">
+                  Borrar key
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -628,14 +721,20 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({ match, focusAccountI
         {aiStatus === 'done' && aiAnalysis && (
           <>
             {/* AI Summary banner */}
-            <div className={`rounded-xl p-4 space-y-2 border ${
+            <div className={`rounded-xl p-4 space-y-3 border ${
               aiAnalysis.providerType === 'local'
                 ? 'bg-slate-900/60 border-amber-500/30'
-                : 'bg-indigo-950/30 border-indigo-500/20'
+                : aiAnalysis.providerType === 'gemini'
+                  ? 'bg-emerald-950/20 border-emerald-500/25'
+                  : 'bg-indigo-950/30 border-indigo-500/20'
             }`}>
               <div className="flex items-center justify-between gap-2 flex-wrap mb-1">
                 <div className={`flex items-center gap-2 text-xs font-bold uppercase tracking-wider ${
-                  aiAnalysis.providerType === 'local' ? 'text-amber-400' : 'text-indigo-400'
+                  aiAnalysis.providerType === 'local'
+                    ? 'text-amber-400'
+                    : aiAnalysis.providerType === 'gemini'
+                      ? 'text-emerald-400'
+                      : 'text-indigo-400'
                 }`}>
                   {aiAnalysis.providerType !== 'local' && <Sparkles className="w-3.5 h-3.5" />}
                   {aiAnalysis.provider ? aiAnalysis.provider : 'Análisis Coach'}
@@ -643,12 +742,47 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({ match, focusAccountI
                 <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
                   aiAnalysis.providerType === 'local'
                     ? 'bg-amber-950/50 text-amber-300 border-amber-500/30'
-                    : 'bg-indigo-950/60 text-indigo-300 border-indigo-500/30'
+                    : aiAnalysis.providerType === 'gemini'
+                      ? 'bg-emerald-950/50 text-emerald-300 border-emerald-500/30'
+                      : 'bg-indigo-950/60 text-indigo-300 border-indigo-500/30'
                 }`}>
-                  {aiAnalysis.providerType === 'local' ? 'Motor Local · Reglas Determinísticas' : 'IA Generativa'}
+                  {aiAnalysis.providerType === 'local'
+                    ? 'Motor Local · Reglas Determinísticas'
+                    : aiAnalysis.providerType === 'gemini'
+                      ? 'Proveedor Gemini · BYOK'
+                      : 'Proveedor Pollinations · IA Externa'}
                 </span>
               </div>
               <p className="text-sm text-gray-300 leading-relaxed">{aiAnalysis.summary}</p>
+
+              {(aiAnalysis.knownFacts?.length || aiAnalysis.hypotheses?.length || aiAnalysis.limitations?.length) && (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 pt-2 border-t border-slate-800/70 text-xs">
+                  {aiAnalysis.knownFacts && aiAnalysis.knownFacts.length > 0 && (
+                    <div className="bg-slate-950/60 border border-sky-500/20 rounded-lg p-2.5 space-y-1">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-sky-400">Qué se sabe (Hechos)</div>
+                      <ul className="space-y-1 text-gray-300">
+                        {aiAnalysis.knownFacts.map((item, idx) => <li key={idx}>• {item}</li>)}
+                      </ul>
+                    </div>
+                  )}
+                  {aiAnalysis.hypotheses && aiAnalysis.hypotheses.length > 0 && (
+                    <div className="bg-slate-950/60 border border-amber-500/20 rounded-lg p-2.5 space-y-1">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-amber-400">Qué se interpreta (Hipótesis)</div>
+                      <ul className="space-y-1 text-gray-300">
+                        {aiAnalysis.hypotheses.map((item, idx) => <li key={idx}>• {item}</li>)}
+                      </ul>
+                    </div>
+                  )}
+                  {aiAnalysis.limitations && aiAnalysis.limitations.length > 0 && (
+                    <div className="bg-slate-950/60 border border-slate-700 rounded-lg p-2.5 space-y-1">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Qué no se puede confirmar</div>
+                      <ul className="space-y-1 text-gray-400">
+                        {aiAnalysis.limitations.map((item, idx) => <li key={idx}>• {item}</li>)}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Key Moments (IA) */}

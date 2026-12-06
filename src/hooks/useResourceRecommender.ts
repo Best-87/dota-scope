@@ -223,7 +223,7 @@ function generateCuratedRecommendations(
     { cat: 'vision' as const, count: visionIssues.length * 2.0 + (autopsy.teamScores.vision !== null && autopsy.teamScores.vision < 50 ? 3 : 0) },
     { cat: 'laning' as const, count: laneIssues.length * 2.0 + (autopsy.teamScores.laning < 50 ? 3 : 0) },
     { cat: 'items' as const, count: itemIssues.length * 2.0 },
-    { cat: 'objectives' as const, count: objectiveIssues.length * 2.0 + (autopsy.teamScores.objectives < 50 ? 3 : 0) },
+    { cat: 'objectives' as const, count: objectiveIssues.length * 2.0 + (autopsy.teamScores.objectives !== null && autopsy.teamScores.objectives < 50 ? 3 : 0) },
   ].sort((a, b) => b.count - a.count);
 
   const selectedRecs: ResourceRecommendation[] = [];

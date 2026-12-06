@@ -22,6 +22,7 @@ import {
   Activity,
 } from 'lucide-react';
 import Loading from '../components/common/Loading';
+import { getHeroStats, getPatchConstants } from '../api/opendota';
 
 // ==========================================
 // Types & Interfaces
@@ -892,12 +893,8 @@ export const MetaPage: React.FC = () => {
     setError(null);
 
     try {
-      // Fetch hero stats from OpenDota API
-      const heroStatsResponse = await fetch('https://api.opendota.com/api/heroStats');
-      if (!heroStatsResponse.ok) {
-        throw new Error(`Error de OpenDota API (${heroStatsResponse.status}): ${heroStatsResponse.statusText}`);
-      }
-      const heroStatsData: RawHeroStat[] = await heroStatsResponse.json();
+      // Fetch hero stats from OpenDota API via rate-limited client
+      const heroStatsData = await getHeroStats<RawHeroStat>(isManualRefresh);
 
       if (!Array.isArray(heroStatsData) || heroStatsData.length === 0) {
         throw new Error('No se recibieron datos válidos de héroes desde OpenDota.');
@@ -906,14 +903,11 @@ export const MetaPage: React.FC = () => {
       // Try fetching latest patch info if available, otherwise default
       let detectedPatch = DEFAULT_PATCH;
       try {
-        const patchRes = await fetch('https://api.opendota.com/api/constants/patch');
-        if (patchRes.ok) {
-          const patchList = await patchRes.json();
-          if (Array.isArray(patchList) && patchList.length > 0) {
-            const lastPatch = patchList[patchList.length - 1];
-            if (lastPatch?.name) {
-              detectedPatch = lastPatch.name;
-            }
+        const patchList = await getPatchConstants();
+        if (Array.isArray(patchList) && patchList.length > 0) {
+          const lastPatch = patchList[patchList.length - 1];
+          if (lastPatch?.name) {
+            detectedPatch = lastPatch.name;
           }
         }
       } catch {

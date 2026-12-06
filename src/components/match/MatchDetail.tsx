@@ -24,8 +24,11 @@ import {
   isRadiant,
 } from '../../utils/formatting';
 import { useConstants } from '../../hooks/useConstants';
-import { assignPositions, type DotaPosition } from '../../utils/matchAutopsy';
-import { getLaningRoles, OPENDOTA_ROLE_POSITIONS } from '../../utils/opendotaLaning';
+import {
+  detectTeamPositions,
+  type AssignedPositionInfo,
+  type DotaPosition,
+} from '../../utils/positionDetector';
 
 interface MatchDetailProps {
   match: MatchDetail;
@@ -51,63 +54,46 @@ export const MatchDetailComponent: React.FC<MatchDetailProps> = ({
 
   const radiantWon = match.radiant_win;
 
-  const radiantRoles = React.useMemo(() => assignPositions(radiantPlayers), [radiantPlayers]);
-  const direRoles = React.useMemo(() => assignPositions(direPlayers), [direPlayers]);
-
-  // OpenDota exact roles from replay telemetry
-  const openDotaRadRoles = React.useMemo(
-    () => getLaningRoles(match.players || [], true),
-    [match.players]
-  );
-  const openDotaDireRoles = React.useMemo(
-    () => getLaningRoles(match.players || [], false),
-    [match.players]
-  );
+  const radiantRoles = React.useMemo(() => detectTeamPositions(radiantPlayers), [radiantPlayers]);
+  const direRoles = React.useMemo(() => detectTeamPositions(direPlayers), [direPlayers]);
 
   const radRoleBySlot = React.useMemo(() => {
-    const map = new Map<number, DotaPosition>();
-    // First fill with assignPositions
-    for (const [pos, player] of radiantRoles.entries()) {
-      map.set(player.player_slot, pos);
-    }
-    // Then override with exact OpenDota laning roles if parsed
-    for (const [role, player] of Object.entries(openDotaRadRoles)) {
-      if (player) {
-        map.set(player.player_slot, OPENDOTA_ROLE_POSITIONS[role as keyof typeof OPENDOTA_ROLE_POSITIONS]);
-      }
+    const map = new Map<number, { pos: DotaPosition; info: AssignedPositionInfo }>();
+    for (const [pos, info] of radiantRoles.entries()) {
+      map.set(info.player.player_slot, { pos, info });
     }
     return map;
-  }, [radiantRoles, openDotaRadRoles]);
+  }, [radiantRoles]);
 
   const direRoleBySlot = React.useMemo(() => {
-    const map = new Map<number, DotaPosition>();
-    // First fill with assignPositions
-    for (const [pos, player] of direRoles.entries()) {
-      map.set(player.player_slot, pos);
-    }
-    // Then override with exact OpenDota laning roles if parsed
-    for (const [role, player] of Object.entries(openDotaDireRoles)) {
-      if (player) {
-        map.set(player.player_slot, OPENDOTA_ROLE_POSITIONS[role as keyof typeof OPENDOTA_ROLE_POSITIONS]);
-      }
+    const map = new Map<number, { pos: DotaPosition; info: AssignedPositionInfo }>();
+    for (const [pos, info] of direRoles.entries()) {
+      map.set(info.player.player_slot, { pos, info });
     }
     return map;
-  }, [direRoles, openDotaDireRoles]);
+  }, [direRoles]);
 
-  const getRoleTag = (pos?: DotaPosition) => {
-    switch (pos) {
+  const getRoleTag = (entry?: { pos: DotaPosition; info: AssignedPositionInfo }) => {
+    if (!entry) {
+      return {
+        label: 'Pos Indeterminada',
+        color: 'bg-slate-800/80 text-slate-400 border-slate-700',
+        title: 'Sin datos suficientes de línea o farm para determinar posición',
+      };
+    }
+    const prefix = entry.info.confidence === 'low' || entry.info.isEstimated ? '~' : '';
+    const title = `${entry.info.reason} (confianza: ${entry.info.confidence})`;
+    switch (entry.pos) {
       case 1:
-        return { label: 'Pos 1 · Carry', color: 'bg-amber-500/15 text-amber-300 border-amber-500/30' };
+        return { label: `${prefix}Pos 1 · Carry`, color: 'bg-amber-500/15 text-amber-300 border-amber-500/30', title };
       case 2:
-        return { label: 'Pos 2 · Mid', color: 'bg-sky-500/15 text-sky-300 border-sky-500/30' };
+        return { label: `${prefix}Pos 2 · Mid`, color: 'bg-sky-500/15 text-sky-300 border-sky-500/30', title };
       case 3:
-        return { label: 'Pos 3 · Offlane', color: 'bg-red-500/15 text-red-300 border-red-500/30' };
+        return { label: `${prefix}Pos 3 · Offlane`, color: 'bg-red-500/15 text-red-300 border-red-500/30', title };
       case 4:
-        return { label: 'Pos 4 · Soft', color: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30' };
+        return { label: `${prefix}Pos 4 · Soft`, color: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30', title };
       case 5:
-        return { label: 'Pos 5 · Hard', color: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' };
-      default:
-        return null;
+        return { label: `${prefix}Pos 5 · Hard`, color: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30', title };
     }
   };
 
@@ -192,6 +178,7 @@ export const MatchDetailComponent: React.FC<MatchDetailProps> = ({
                             <span className="text-[11px] text-gray-500">{heroName}</span>
                             {roleTag && (
                               <span
+                                title={roleTag.title}
                                 className={`text-[9px] font-mono font-bold px-1.5 py-0.2 rounded border ${roleTag.color}`}
                               >
                                 {roleTag.label}
