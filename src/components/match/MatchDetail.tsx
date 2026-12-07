@@ -28,6 +28,7 @@ import {
   detectTeamPositions,
   type AssignedPositionInfo,
   type DotaPosition,
+  type TeamRoleOverrides,
 } from '../../utils/positionDetector';
 
 interface MatchDetailProps {
@@ -37,6 +38,8 @@ interface MatchDetailProps {
   isParsing?: boolean;
   parseElapsedSeconds?: number;
   parseJobStatus?: string | null;
+  roleOverrides?: TeamRoleOverrides;
+  onChangePlayerRole?: (teamIsRadiant: boolean, playerSlot: number, newPos: DotaPosition) => void;
 }
 
 export const MatchDetailComponent: React.FC<MatchDetailProps> = ({
@@ -46,16 +49,30 @@ export const MatchDetailComponent: React.FC<MatchDetailProps> = ({
   isParsing = false,
   parseElapsedSeconds = 0,
   parseJobStatus = null,
+  roleOverrides,
+  onChangePlayerRole,
 }) => {
   const { getHeroName } = useConstants();
 
-  const radiantPlayers = match.players?.filter((p) => isRadiant(p.player_slot)) || [];
-  const direPlayers = match.players?.filter((p) => !isRadiant(p.player_slot)) || [];
+  const radiantPlayers = React.useMemo(
+    () => match.players?.filter((p) => isRadiant(p.player_slot)) || [],
+    [match.players]
+  );
+  const direPlayers = React.useMemo(
+    () => match.players?.filter((p) => !isRadiant(p.player_slot)) || [],
+    [match.players]
+  );
 
   const radiantWon = match.radiant_win;
 
-  const radiantRoles = React.useMemo(() => detectTeamPositions(radiantPlayers), [radiantPlayers]);
-  const direRoles = React.useMemo(() => detectTeamPositions(direPlayers), [direPlayers]);
+  const radiantRoles = React.useMemo(
+    () => detectTeamPositions(radiantPlayers, roleOverrides?.radiant),
+    [radiantPlayers, roleOverrides?.radiant]
+  );
+  const direRoles = React.useMemo(
+    () => detectTeamPositions(direPlayers, roleOverrides?.dire),
+    [direPlayers, roleOverrides?.dire]
+  );
 
   const radRoleBySlot = React.useMemo(() => {
     const map = new Map<number, { pos: DotaPosition; info: AssignedPositionInfo }>();
@@ -176,13 +193,35 @@ export const MatchDetailComponent: React.FC<MatchDetailProps> = ({
                           )}
                           <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
                             <span className="text-[11px] text-gray-500">{heroName}</span>
-                            {roleTag && (
-                              <span
+                            {onChangePlayerRole && rolePos ? (
+                              <select
+                                aria-label={`Cambiar posición de ${playerName}`}
                                 title={roleTag.title}
-                                className={`text-[9px] font-mono font-bold px-1.5 py-0.2 rounded border ${roleTag.color}`}
+                                value={rolePos.pos}
+                                onChange={(e) =>
+                                  onChangePlayerRole(
+                                    isRadiantTeam,
+                                    player.player_slot,
+                                    Number(e.target.value) as DotaPosition
+                                  )
+                                }
+                                className={`text-[9px] font-mono font-bold px-1 py-0.2 rounded border outline-none cursor-pointer ${roleTag.color}`}
                               >
-                                {roleTag.label}
-                              </span>
+                                <option value={1} className="bg-slate-900 text-white">Pos 1</option>
+                                <option value={2} className="bg-slate-900 text-white">Pos 2</option>
+                                <option value={3} className="bg-slate-900 text-white">Pos 3</option>
+                                <option value={4} className="bg-slate-900 text-white">Pos 4</option>
+                                <option value={5} className="bg-slate-900 text-white">Pos 5</option>
+                              </select>
+                            ) : (
+                              roleTag && (
+                                <span
+                                  title={roleTag.title}
+                                  className={`text-[9px] font-mono font-bold px-1.5 py-0.2 rounded border ${roleTag.color}`}
+                                >
+                                  {roleTag.label}
+                                </span>
+                              )
                             )}
                           </div>
                         </div>

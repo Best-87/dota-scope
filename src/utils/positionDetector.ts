@@ -703,3 +703,94 @@ export function detectSoloMatchPosition(match: RecentMatch): SoloMatchPositionIn
     isEstimated: true,
   };
 }
+
+export interface TeamRoleOverrides {
+  radiant?: Partial<Record<DotaPosition, number>>;
+  dire?: Partial<Record<DotaPosition, number>>;
+}
+
+const ROLE_OVERRIDE_STORAGE_PREFIX = 'dotascope_role_overrides_v1_';
+
+export function loadManualRoleOverrides(matchId: number | null | undefined): TeamRoleOverrides {
+  if (!matchId || typeof localStorage === 'undefined') return {};
+  try {
+    const raw = localStorage.getItem(`${ROLE_OVERRIDE_STORAGE_PREFIX}${matchId}`);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as TeamRoleOverrides;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveManualRoleOverrides(
+  matchId: number | null | undefined,
+  overrides: TeamRoleOverrides
+): void {
+  if (!matchId || typeof localStorage === 'undefined') return;
+  try {
+    const hasRadiant = Boolean(overrides.radiant && Object.keys(overrides.radiant).length > 0);
+    const hasDire = Boolean(overrides.dire && Object.keys(overrides.dire).length > 0);
+    if (!hasRadiant && !hasDire) {
+      localStorage.removeItem(`${ROLE_OVERRIDE_STORAGE_PREFIX}${matchId}`);
+      return;
+    }
+    localStorage.setItem(`${ROLE_OVERRIDE_STORAGE_PREFIX}${matchId}`, JSON.stringify(overrides));
+  } catch {
+    /* noop */
+  }
+}
+
+export function clearManualRoleOverrides(matchId: number | null | undefined): void {
+  if (!matchId || typeof localStorage === 'undefined') return;
+  try {
+    localStorage.removeItem(`${ROLE_OVERRIDE_STORAGE_PREFIX}${matchId}`);
+  } catch {
+    /* noop */
+  }
+}
+
+/**
+ * Cambia manualmente la posición de un jugador en su equipo intercambiando de forma
+ * limpia con el ocupante previo de la posición destino para evitar colisiones de slot.
+ */
+export function setPlayerManualPosition(
+  teamPlayers: readonly MatchPlayer[],
+  currentTeamOverrides: Partial<Record<DotaPosition, number>> | undefined,
+  playerSlot: number,
+  newPos: DotaPosition
+): Partial<Record<DotaPosition, number>> {
+  const currentMap = detectTeamPositions(teamPlayers, currentTeamOverrides);
+
+  let oldPos: DotaPosition | null = null;
+  let occupantAtTarget: number | undefined;
+
+  for (const [pos, info] of currentMap.entries()) {
+    if (info.player.player_slot === playerSlot) {
+      oldPos = pos;
+    }
+    if (pos === newPos) {
+      occupantAtTarget = info.player.player_slot;
+    }
+  }
+
+  const next: Partial<Record<DotaPosition, number>> = { ...(currentTeamOverrides || {}) };
+  // Limpiar si playerSlot estaba asignado en otra posición override previa
+  for (const pos of [1, 2, 3, 4, 5] as DotaPosition[]) {
+    if (next[pos] === playerSlot && pos !== newPos) {
+      delete next[pos];
+    }
+  }
+
+  next[newPos] = playerSlot;
+  if (
+    oldPos !== null &&
+    oldPos !== newPos &&
+    occupantAtTarget !== undefined &&
+    occupantAtTarget !== playerSlot
+  ) {
+    next[oldPos] = occupantAtTarget;
+  }
+
+  return next;
+}

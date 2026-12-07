@@ -25,12 +25,14 @@ import {
   type OpenDotaLaneRole,
   type LaneOutcome,
 } from '../../utils/opendotaLaning';
+import type { TeamRoleOverrides } from '../../utils/positionDetector';
 
 interface LaningSectionProps {
   match: MatchDetail;
   focusAccountId?: number | null;
   onRequestParse?: () => void;
   parseRequested?: boolean;
+  roleOverrides?: TeamRoleOverrides;
 }
 
 export const LaningSection: React.FC<LaningSectionProps> = ({
@@ -38,6 +40,7 @@ export const LaningSection: React.FC<LaningSectionProps> = ({
   focusAccountId,
   onRequestParse,
   parseRequested = false,
+  roleOverrides,
 }) => {
   const { getHeroName } = useConstants();
 
@@ -48,8 +51,8 @@ export const LaningSection: React.FC<LaningSectionProps> = ({
   );
 
   const laningSummary = useMemo(() => {
-    return calculateLaningSummary(match);
-  }, [match]);
+    return calculateLaningSummary(match, roleOverrides);
+  }, [match, roleOverrides]);
 
   const summaryMin = laningSummary.minute;
 

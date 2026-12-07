@@ -49,12 +49,18 @@ import HeroIcon from '../common/HeroIcon';
 import { useConstants } from '../../hooks/useConstants';
 import { useGeminiAnalysis } from '../../hooks/useGeminiAnalysis';
 import { clearGeminiKey, getStoredGeminiKey, saveGeminiKey } from '../../config/ai';
+import {
+  type TeamRoleOverrides,
+} from '../../utils/positionDetector';
 import { ResourceRecommender } from './ResourceRecommender';
 
 interface MatchAutopsyProps {
   match: MatchDetail;
   focusAccountId?: number | null;
   onSelectTab?: (tab: 'scoreboard' | 'autopsy' | 'laning' | 'learning' | 'gold_xp' | 'wards' | 'items') => void;
+  roleOverrides?: TeamRoleOverrides;
+  onChangePlayerRole?: (teamIsRadiant: boolean, playerSlot: number, newPos: DotaPosition) => void;
+  onResetRoles?: (teamIsRadiant: boolean) => void;
 }
 
 function buildRadarData(ts: {
@@ -80,7 +86,14 @@ function metricColor(status: 'good' | 'average' | 'poor' | 'bad' | 'unknown') {
   return '#f87171';
 }
 
-export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({ match, focusAccountId, onSelectTab }) => {
+export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
+  match,
+  focusAccountId,
+  onSelectTab,
+  roleOverrides,
+  onChangePlayerRole,
+  onResetRoles,
+}) => {
   const { getHeroName, heroes } = useConstants();
   const [teamFilter, setTeamFilter] = useState<'auto' | 'radiant' | 'dire'>('auto');
   const [showLegend, setShowLegend] = useState(false);
@@ -101,8 +114,17 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({ match, focusAccountI
 
   const autopsy = React.useMemo(() => {
     const forceTeam = teamFilter === 'radiant' ? true : teamFilter === 'dire' ? false : undefined;
-    return analyzeMatchLoss(match, focusAccountId, undefined, forceTeam);
-  }, [match, focusAccountId, teamFilter]);
+    const isRadTarget =
+      forceTeam !== undefined
+        ? forceTeam
+        : (() => {
+            const p = match.players?.find((x) => focusAccountId && x.account_id === focusAccountId);
+            if (p) return p.player_slot < 128;
+            return !match.radiant_win;
+          })();
+    const teamOverrides = isRadTarget ? roleOverrides?.radiant : roleOverrides?.dire;
+    return analyzeMatchLoss(match, focusAccountId, teamOverrides, forceTeam);
+  }, [match, focusAccountId, teamFilter, roleOverrides]);
 
   const { isVictory, tippingPoint, findings, recommendations, executiveSummary, roles, teamScores, targetTeamIsRadiant } = autopsy;
 
@@ -374,9 +396,26 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({ match, focusAccountI
 
       {/* ── Role Matrix ── */}
       <div className="bg-slate-900/80 border border-slate-800/90 rounded-2xl p-6 shadow-xl space-y-6">
-        <div className="flex items-center gap-2">
-          <Users className="w-5 h-5 text-red-500" />
-          <h3 className="text-lg font-bold text-white tracking-tight">Auditoría Individual (Roles 1–5)</h3>
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-2">
+            <Users className="w-5 h-5 text-red-500" />
+            <h3 className="text-lg font-bold text-white tracking-tight">Auditoría Individual (Roles 1–5)</h3>
+          </div>
+          {onResetRoles &&
+            Boolean(
+              (targetTeamIsRadiant ? roleOverrides?.radiant : roleOverrides?.dire) &&
+                Object.keys(
+                  (targetTeamIsRadiant ? roleOverrides?.radiant : roleOverrides?.dire) || {}
+                ).length > 0
+            ) && (
+              <button
+                type="button"
+                onClick={() => onResetRoles(targetTeamIsRadiant)}
+                className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-blue-950/50 hover:bg-blue-900/50 border border-blue-500/30 text-blue-300 transition"
+              >
+                Restaurar roles automáticos
+              </button>
+            )}
         </div>
 
         {availablePositions.length === 0 ? (
@@ -446,7 +485,7 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({ match, focusAccountI
                     )}
                     <h4 className="text-base font-bold text-white">{activeRoleEval.positionName} — {getHeroName(activeRoleEval.heroId)}</h4>
                   </div>
-                  <div className="text-xs text-gray-400 mt-1 flex items-center gap-1.5">
+                  <div className="text-xs text-gray-400 mt-1 flex items-center gap-1.5 flex-wrap">
                     <span>Jugador:</span>
                     {activeRoleEval.accountId ? (
                       <Link
@@ -457,6 +496,26 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({ match, focusAccountI
                       </Link>
                     ) : (
                       <strong className="text-gray-200">{activeRoleEval.playerName}</strong>
+                    )}
+                    {onChangePlayerRole && (
+                      <label className="inline-flex items-center gap-1.5 ml-2 text-[11px] text-gray-400">
+                        <span>Reasignar rol:</span>
+                        <select
+                          value={activeRoleEval.position}
+                          onChange={(e) => {
+                            const nextPos = Number(e.target.value) as DotaPosition;
+                            onChangePlayerRole(targetTeamIsRadiant, activeRoleEval.playerSlot, nextPos);
+                            setSelectedRole(nextPos);
+                          }}
+                          className="bg-slate-900 border border-slate-700 rounded-md px-1.5 py-0.5 text-[11px] font-mono text-white outline-none focus:border-blue-500"
+                        >
+                          <option value={1}>Pos 1 · Carry</option>
+                          <option value={2}>Pos 2 · Mid</option>
+                          <option value={3}>Pos 3 · Offlane</option>
+                          <option value={4}>Pos 4 · Soft Supp</option>
+                          <option value={5}>Pos 5 · Hard Supp</option>
+                        </select>
+                      </label>
                     )}
                   </div>
                   {activeRoleEval.positionReason && (

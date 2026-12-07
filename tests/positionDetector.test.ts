@@ -4,6 +4,7 @@ import type { MatchPlayer, RecentMatch } from '../src/api/types.ts';
 import {
   detectTeamPositions,
   detectSoloMatchPosition,
+  setPlayerManualPosition,
 } from '../src/utils/positionDetector.ts';
 import { getLaningRoles } from '../src/utils/opendotaLaning.ts';
 import { assignPositionsDetailed } from '../src/utils/matchAutopsy.ts';
@@ -218,4 +219,27 @@ test('Consistencia exacta entre detectTeamPositions, getLaningRoles y assignPosi
   assert.equal(laningRoles.offlane?.player_slot, direct.get(3)?.player.player_slot);
   assert.equal(laningRoles.softSupport?.player_slot, direct.get(4)?.player.player_slot);
   assert.equal(laningRoles.hardSupport?.player_slot, direct.get(5)?.player.player_slot);
+});
+
+test('setPlayerManualPosition intercambia roles sin colisiones y se sincroniza con getLaningRoles', () => {
+  const team = [
+    makePlayer({ player_slot: 0, hero_id: 1, lane: 1, lane_role: 1, last_hits: 290, gold_per_min: 640, net_worth: 23000 }),
+    makePlayer({ player_slot: 1, hero_id: 5, lane: 1, lane_role: 1, last_hits: 25, gold_per_min: 245, net_worth: 7200 }),
+    makePlayer({ player_slot: 2, hero_id: 74, lane: 2, lane_role: 2, last_hits: 210, gold_per_min: 545, net_worth: 19200 }),
+    makePlayer({ player_slot: 3, hero_id: 129, lane: 3, lane_role: 3, last_hits: 170, gold_per_min: 455, net_worth: 15800 }),
+    makePlayer({ player_slot: 4, hero_id: 100, lane: 3, lane_role: 3, is_roaming: true, last_hits: 35, gold_per_min: 300, net_worth: 9500 }),
+  ];
+
+  // Reasignar slot 0 (era Pos 1) a Pos 3 (era slot 3) -> deben intercambiarse limpiamente
+  const overrides = setPlayerManualPosition(team, undefined, 0, 3);
+  assert.equal(overrides[3], 0);
+  assert.equal(overrides[1], 3);
+
+  const detected = detectTeamPositions(team, overrides);
+  const laning = getLaningRoles(team, true, overrides);
+  assert.equal(detected.get(3)?.player.player_slot, 0);
+  assert.equal(detected.get(3)?.isManualOverride, true);
+  assert.equal(detected.get(1)?.player.player_slot, 3);
+  assert.equal(laning.offlane?.player_slot, 0);
+  assert.equal(laning.carry?.player_slot, 3);
 });

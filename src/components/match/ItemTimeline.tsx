@@ -15,11 +15,16 @@ import HeroIcon from '../common/HeroIcon';
 import { formatDuration, isRadiant } from '../../utils/formatting';
 import { useConstants } from '../../hooks/useConstants';
 import { analyzePlayerItems, STAGE_META, type PopularItemStatus } from '../../utils/itemComparison';
-import { detectTeamPositions, POSITION_LABELS } from '../../utils/positionDetector';
+import {
+  detectTeamPositions,
+  POSITION_LABELS,
+  type TeamRoleOverrides,
+} from '../../utils/positionDetector';
 
 interface ItemTimelineProps {
   match: MatchDetail;
   focusAccountId?: number | null;
+  roleOverrides?: TeamRoleOverrides;
 }
 
 const FATE_BADGE: Record<string, { text: string; className: string } | null> = {
@@ -66,7 +71,11 @@ function getPopularStatusBadge(status: PopularItemStatus) {
   }
 }
 
-export const ItemTimeline: React.FC<ItemTimelineProps> = ({ match, focusAccountId }) => {
+export const ItemTimeline: React.FC<ItemTimelineProps> = ({
+  match,
+  focusAccountId,
+  roleOverrides,
+}) => {
   const { getHeroName, getItemName, items } = useConstants();
 
   const defaultSlot = useMemo(() => {
@@ -90,14 +99,15 @@ export const ItemTimeline: React.FC<ItemTimelineProps> = ({ match, focusAccountI
     if (!selectedPlayer || !match.players) return null;
     const isRad = isRadiant(selectedPlayer.player_slot);
     const team = match.players.filter((p) => isRadiant(p.player_slot) === isRad);
-    const detected = detectTeamPositions(team);
+    const teamOverrides = isRad ? roleOverrides?.radiant : roleOverrides?.dire;
+    const detected = detectTeamPositions(team, teamOverrides);
     for (const [pos, info] of detected.entries()) {
       if (info.player.player_slot === selectedPlayer.player_slot) {
         return { pos, info };
       }
     }
     return null;
-  }, [selectedPlayer, match.players]);
+  }, [selectedPlayer, match.players, roleOverrides]);
 
   const [popularity, setPopularity] = useState<HeroItemPopularity | null>(null);
   const [popLoading, setPopLoading] = useState(false);

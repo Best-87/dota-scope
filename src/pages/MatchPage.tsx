@@ -30,7 +30,15 @@ import Loading from '../components/common/Loading';
 import { usePlayerContext } from '../context/PlayerContext';
 import { useConstants } from '../hooks/useConstants';
 import { analyzeMatchLoss } from '../utils/matchAutopsy';
-import { formatTimeAgo } from '../utils/formatting';
+import { formatTimeAgo, isRadiant } from '../utils/formatting';
+import {
+  clearManualRoleOverrides,
+  loadManualRoleOverrides,
+  saveManualRoleOverrides,
+  setPlayerManualPosition,
+  type DotaPosition,
+  type TeamRoleOverrides,
+} from '../utils/positionDetector';
 
 export const MatchPage: React.FC = () => {
   const { matchId: routeMatchId } = useParams<{ matchId: string }>();
@@ -54,6 +62,48 @@ export const MatchPage: React.FC = () => {
     cachedAt,
   } = useMatchDetail(matchId);
 
+  const [roleOverrides, setRoleOverrides] = useState<TeamRoleOverrides>(() =>
+    loadManualRoleOverrides(matchId)
+  );
+
+  React.useEffect(() => {
+    setRoleOverrides(loadManualRoleOverrides(matchId));
+  }, [matchId]);
+
+  const handleChangePlayerRole = React.useCallback(
+    (teamIsRadiant: boolean, playerSlot: number, newPos: DotaPosition) => {
+      if (!match?.players || !matchId) return;
+      const teamPlayers = match.players.filter((p) => isRadiant(p.player_slot) === teamIsRadiant);
+      setRoleOverrides((prev) => {
+        const teamKey = teamIsRadiant ? 'radiant' : 'dire';
+        const updatedTeam = setPlayerManualPosition(teamPlayers, prev[teamKey], playerSlot, newPos);
+        const next: TeamRoleOverrides = { ...prev, [teamKey]: updatedTeam };
+        saveManualRoleOverrides(matchId, next);
+        return next;
+      });
+    },
+    [match?.players, matchId]
+  );
+
+  const handleResetRoles = React.useCallback(
+    (teamIsRadiant?: boolean) => {
+      if (!matchId) return;
+      if (teamIsRadiant === undefined) {
+        clearManualRoleOverrides(matchId);
+        setRoleOverrides({});
+        return;
+      }
+      setRoleOverrides((prev) => {
+        const next: TeamRoleOverrides = { ...prev };
+        if (teamIsRadiant) delete next.radiant;
+        else delete next.dire;
+        saveManualRoleOverrides(matchId, next);
+        return next;
+      });
+    },
+    [matchId]
+  );
+
   const [activeTab, setActiveTab] = useState<
     'autopsy' | 'laning' | 'learning' | 'scoreboard' | 'gold_xp' | 'wards' | 'position' | 'items'
   >('autopsy');
@@ -70,8 +120,11 @@ export const MatchPage: React.FC = () => {
 
   const matchAutopsy = useMemo(() => {
     if (!match) return null;
-    return analyzeMatchLoss(match, accountId);
-  }, [match, accountId]);
+    const focusP = match.players?.find((p) => accountId && p.account_id === accountId);
+    const targetRad = focusP ? isRadiant(focusP.player_slot) : !match.radiant_win;
+    const teamOverrides = targetRad ? roleOverrides.radiant : roleOverrides.dire;
+    return analyzeMatchLoss(match, accountId, teamOverrides);
+  }, [match, accountId, roleOverrides]);
 
   const hasPositionData = useMemo(() => {
     if (!match) return false;
@@ -312,7 +365,14 @@ export const MatchPage: React.FC = () => {
 
       {/* Tab Contents */}
       {activeTab === 'autopsy' && (
-        <MatchAutopsy match={match} focusAccountId={accountId} onSelectTab={setActiveTab} />
+        <MatchAutopsy
+          match={match}
+          focusAccountId={accountId}
+          onSelectTab={setActiveTab}
+          roleOverrides={roleOverrides}
+          onChangePlayerRole={handleChangePlayerRole}
+          onResetRoles={handleResetRoles}
+        />
       )}
 
       {activeTab === 'laning' && (
@@ -321,6 +381,7 @@ export const MatchPage: React.FC = () => {
           focusAccountId={accountId}
           onRequestParse={requestParse}
           parseRequested={parseRequested}
+          roleOverrides={roleOverrides}
         />
       )}
 
@@ -340,6 +401,8 @@ export const MatchPage: React.FC = () => {
           isParsing={isParsing}
           parseElapsedSeconds={parseElapsedSeconds}
           parseJobStatus={parseJobStatus}
+          roleOverrides={roleOverrides}
+          onChangePlayerRole={handleChangePlayerRole}
         />
       )}
 
@@ -353,7 +416,13 @@ export const MatchPage: React.FC = () => {
         <PositionHeatmap match={match} focusAccountId={accountId} />
       )}
 
-      {activeTab === 'items' && <ItemTimeline match={match} focusAccountId={accountId} />}
+      {activeTab === 'items' && (
+        <ItemTimeline
+          match={match}
+          focusAccountId={accountId}
+          roleOverrides={roleOverrides}
+        />
+      )}
     </div>
   );
 };
