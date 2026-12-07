@@ -25,6 +25,11 @@ Plataforma interactiva de analítica y diagnóstico táctico de partidas de Dota
 - **Coach Táctico con IA Resiliente y BYOK Seguro** ([useGeminiAnalysis.ts](src/hooks/useGeminiAnalysis.ts), [ai.ts](src/config/ai.ts)):
   - Separación explícita de *hechos verificados*, *hipótesis* y *limitaciones de telemetría* (sin atribuir Roshan/peleas no registradas a caídas económicas).
   - Modo local determinístico siempre disponible; soporte opcional para **Pollinations AI** o **Google Gemini** mediante clave personal BYOK guardada únicamente en `localStorage` del navegador (sin claves incrustadas en variables `VITE_*` del bundle).
+- **Objetivos Persistentes, Progreso Histórico y Matchups Personales** ([trainingProgress.ts](src/utils/trainingProgress.ts), [personalMatchups.ts](src/utils/personalMatchups.ts)):
+  - Seguimiento persistente de metas por cuenta en `localStorage`, métricas por ventanas `7/14/30/60d` y evolución semanal (`GPM/XPM/WR%`).
+  - Matchups personales por posición con muestra mínima (`>= 5` encuentros) sobre historial cacheado.
+- **Caché Persistente en IndexedDB y Modo Offline** ([matchCacheDb.ts](src/utils/matchCacheDb.ts)):
+  - Persistencia de partidas detalladas y listados recientes con TTL de 7 días, respaldo offline automático e indicadores explícitos de origen (`IndexedDB`, `local`, `offline`).
 - **Herramientas Adicionales**:
   - Asistente de Draft, Estadísticas del Meta por bracket, Enciclopedia de Héroes, Base de Datos de Ítems, Mapas de Wards y Posición, Curvas de Oro/XP y Service Worker PWA (`public/sw.js`) compatible con GitHub Pages (`HashRouter`).
 

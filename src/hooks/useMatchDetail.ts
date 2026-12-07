@@ -2,6 +2,9 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { getMatch, getParseJobStatus, requestParse as apiRequestParse } from '../api/opendota';
 import type { MatchDetail } from '../api/types';
 import { useNotifications } from '../context/NotificationContext';
+import { getCachedMatchFromDb, saveCachedMatchToDb } from '../utils/matchCacheDb';
+
+export type MatchCacheSource = 'network' | 'indexeddb' | 'localstorage' | 'offline_fallback' | null;
 
 export interface UseMatchDetailResult {
   match: MatchDetail | null;
@@ -14,63 +17,8 @@ export interface UseMatchDetailResult {
   parseJobStatus: string | null;
   parseError: Error | null;
   refetch: () => Promise<void>;
-}
-
-const MATCH_CACHE_KEY = 'dotascope_match_cache_v1';
-const MATCH_CACHE_MAX = 8;
-const MATCH_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-
-interface MatchCacheStore {
-  order: number[];
-  items: Record<string, { data: MatchDetail; savedAt: number }>;
-}
-
-function readMatchCache(): MatchCacheStore {
-  try {
-    const raw = localStorage.getItem(MATCH_CACHE_KEY);
-    if (!raw) return { order: [], items: {} };
-    const parsed = JSON.parse(raw) as MatchCacheStore;
-    if (!Array.isArray(parsed?.order) || !parsed?.items) return { order: [], items: {} };
-    return parsed;
-  } catch {
-    return { order: [], items: {} };
-  }
-}
-
-function getCachedMatch(id: number): MatchDetail | null {
-  const store = readMatchCache();
-  const entry = store.items[String(id)];
-  if (!entry) return null;
-  if (Date.now() - entry.savedAt > MATCH_CACHE_TTL_MS) return null;
-  // Only serve from persistent cache if the match has parsed replay data
-  if (typeof entry.data.version === 'number' && entry.data.version > 0) {
-    return entry.data;
-  }
-  return null;
-}
-
-function saveCachedMatch(data: MatchDetail): void {
-  if (!data?.match_id) return;
-  if (typeof data.version !== 'number' || data.version <= 0) return;
-
-  try {
-    const store = readMatchCache();
-    const key = String(data.match_id);
-    store.order = store.order.filter((x) => x !== data.match_id);
-    store.order.push(data.match_id);
-    store.items[key] = { data, savedAt: Date.now() };
-
-    while (store.order.length > MATCH_CACHE_MAX) {
-      const oldest = store.order.shift();
-      if (oldest !== undefined) {
-        delete store.items[String(oldest)];
-      }
-    }
-
-    localStorage.setItem(MATCH_CACHE_KEY, JSON.stringify(store));
-  } catch {
-    // Ignore storage quota errors cleanly
-  }
+  cacheSource: MatchCacheSource;
+  cachedAt: number | null;
 }
 
 export const useMatchDetail = (
@@ -84,6 +32,8 @@ export const useMatchDetail = (
   const [parseElapsedSeconds, setParseElapsedSeconds] = useState<number>(0);
   const [parseJobStatus, setParseJobStatus] = useState<string | null>(null);
   const [parseError, setParseError] = useState<Error | null>(null);
+  const [cacheSource, setCacheSource] = useState<MatchCacheSource>(null);
+  const [cachedAt, setCachedAt] = useState<number | null>(null);
 
   const { sendNotification, requestPermission, permission } = useNotifications();
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -97,13 +47,27 @@ export const useMatchDetail = (
     setError(null);
     try {
       const data = await getMatch(id);
-      if (data) saveCachedMatch(data);
+      if (data) {
+        void saveCachedMatchToDb(data);
+        setCacheSource('network');
+        setCachedAt(null);
+      }
       setMatch(data ?? null);
     } catch (err: unknown) {
-      const formattedError =
-        err instanceof Error ? err : new Error(String(err) || 'Failed to fetch match details');
-      setError(formattedError);
-      setMatch(null);
+      const offlineCopy = await getCachedMatchFromDb(id, { requireParsed: false });
+      if (offlineCopy) {
+        setMatch(offlineCopy.data);
+        setCacheSource('offline_fallback');
+        setCachedAt(offlineCopy.savedAt);
+        setError(null);
+      } else {
+        const formattedError =
+          err instanceof Error ? err : new Error(String(err) || 'Failed to fetch match details');
+        setError(formattedError);
+        setMatch(null);
+        setCacheSource(null);
+        setCachedAt(null);
+      }
     } finally {
       setLoading(false);
     }
@@ -127,7 +91,7 @@ export const useMatchDetail = (
     };
   }, [matchId, clearPollers]);
 
-  // Initial fetch (uses persistent cache if parsed)
+  // Initial fetch (uses IndexedDB / localStorage 7-day cache if parsed; falls back offline)
   useEffect(() => {
     let active = true;
     clearPollers();
@@ -142,37 +106,57 @@ export const useMatchDetail = (
       setMatch(null);
       setLoading(false);
       setError(null);
-      return;
-    }
-
-    const cached = getCachedMatch(numericId);
-    if (cached) {
-      setMatch(cached);
-      setLoading(false);
-      setError(null);
+      setCacheSource(null);
+      setCachedAt(null);
       return;
     }
 
     setLoading(true);
     setError(null);
 
-    getMatch(numericId)
-      .then((data) => {
-        if (active) {
-          if (data) saveCachedMatch(data);
-          setMatch(data ?? null);
-          setLoading(false);
+    (async () => {
+      const cached = await getCachedMatchFromDb(numericId, { requireParsed: true });
+      if (!active) return;
+
+      if (cached) {
+        setMatch(cached.data);
+        setCacheSource(cached.source);
+        setCachedAt(cached.savedAt);
+        setLoading(false);
+        setError(null);
+        return;
+      }
+
+      try {
+        const data = await getMatch(numericId);
+        if (!active) return;
+        if (data) {
+          void saveCachedMatchToDb(data);
         }
-      })
-      .catch((err: unknown) => {
-        if (active) {
+        setMatch(data ?? null);
+        setCacheSource('network');
+        setCachedAt(null);
+        setLoading(false);
+      } catch (err: unknown) {
+        if (!active) return;
+        const offlineCopy = await getCachedMatchFromDb(numericId, { requireParsed: false });
+        if (!active) return;
+        if (offlineCopy) {
+          setMatch(offlineCopy.data);
+          setCacheSource('offline_fallback');
+          setCachedAt(offlineCopy.savedAt);
+          setError(null);
+        } else {
           const formattedError =
             err instanceof Error ? err : new Error(String(err) || 'Failed to fetch match details');
           setError(formattedError);
           setMatch(null);
-          setLoading(false);
+          setCacheSource(null);
+          setCachedAt(null);
         }
-      });
+        setLoading(false);
+      }
+    })();
 
     return () => {
       active = false;
@@ -184,7 +168,6 @@ export const useMatchDetail = (
       return;
     }
 
-    // Automatically request permission if still default
     if (permission === 'default') {
       requestPermission().catch(() => {});
     }
@@ -200,7 +183,6 @@ export const useMatchDetail = (
       setParseRequested(true);
       setParseJobStatus('En cola en OpenDota (1 a 4 minutos aprox.)...');
 
-      // Immediate notification to user that request was accepted
       sendNotification(
         '⏳ Análisis Solicitado',
         `OpenDota está analizando la repetición de la partida #${numericId}. Suele tardar entre 1 y 4 minutos en descargarse de Valve y procesarse.`,
@@ -209,14 +191,12 @@ export const useMatchDetail = (
 
       clearPollers();
 
-      // Tick elapsed seconds
       const startTime = Date.now();
       elapsedTimerRef.current = setInterval(() => {
         const elapsed = Math.floor((Date.now() - startTime) / 1000);
         setParseElapsedSeconds(elapsed);
       }, 1000);
 
-      // Start active poller every 6 seconds up to 8 minutes (80 attempts)
       let attempts = 0;
       const maxAttempts = 80;
 
@@ -229,7 +209,6 @@ export const useMatchDetail = (
         }
 
         try {
-          // If we have jobId, check job status
           if (jobId) {
             try {
               const jobData = await getParseJobStatus(jobId);
@@ -248,10 +227,11 @@ export const useMatchDetail = (
             typeof updated?.version === 'number' && updated.version > 0;
 
           if (hasParsedData && updated) {
-            // Successfully parsed!
             clearPollers();
-            saveCachedMatch(updated);
+            void saveCachedMatchToDb(updated);
             setMatch(updated);
+            setCacheSource('network');
+            setCachedAt(null);
             setParseRequested(false);
             setParseJobStatus('¡Completado con éxito!');
             sendNotification(
@@ -291,6 +271,8 @@ export const useMatchDetail = (
     parseJobStatus,
     parseError,
     refetch,
+    cacheSource,
+    cachedAt,
   };
 };
 

@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { AlertCircle, RefreshCw, Lock, ExternalLink, User, ArrowRight } from 'lucide-react';
+import { AlertCircle, RefreshCw, Lock, ExternalLink, User, ArrowRight, Database } from 'lucide-react';
 import { usePlayer } from '../hooks/usePlayer';
 import { useMatches } from '../hooks/useMatches';
 import { usePlayerContext } from '../context/PlayerContext';
@@ -8,6 +8,7 @@ import HeroGrid from '../components/dashboard/HeroGrid';
 import RecentMatches from '../components/dashboard/RecentMatches';
 import PlayerBreakdownStats from '../components/dashboard/PlayerBreakdownStats';
 import Loading from '../components/common/Loading';
+import { formatTimeAgo } from '../utils/formatting';
 
 export const DashboardPage: React.FC = () => {
   const { accountId: routeAccountId } = useParams<{ accountId: string }>();
@@ -40,6 +41,8 @@ export const DashboardPage: React.FC = () => {
     loadMore,
     error: matchesError,
     refetch: refetchMatches,
+    isOfflineCache,
+    cachedAt,
   } = useMatches(accountId);
 
   if (!accountId || isNaN(accountId)) {
@@ -72,6 +75,24 @@ export const DashboardPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {isOfflineCache && (
+        <div className="p-3.5 rounded-xl bg-amber-950/30 border border-amber-500/30 text-amber-200 text-xs flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-2">
+            <Database className="w-4 h-4 text-amber-400 flex-shrink-0" />
+            <span>
+              Mostrando partidas guardadas localmente ({cachedAt ? formatTimeAgo(cachedAt) : 'caché local'}). Sin conexión o respuesta actual de OpenDota.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => refetchMatches()}
+            className="px-3 py-1 bg-amber-500/20 hover:bg-amber-500/30 rounded-lg font-semibold inline-flex items-center gap-1 transition"
+          >
+            <RefreshCw className="w-3 h-3" /> Reintentar
+          </button>
+        </div>
+      )}
+
       {/* Partial data error banner */}
       {hasPartialError && (
         <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 text-sm flex items-center justify-between">

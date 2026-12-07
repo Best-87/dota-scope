@@ -19,6 +19,7 @@ import RankComparison from '../components/analysis/RankComparison';
 import MultiMatchPatterns from '../components/analysis/MultiMatchPatterns';
 import MatchupStats from '../components/analysis/MatchupStats';
 import Loading from '../components/common/Loading';
+import { formatTimeAgo } from '../utils/formatting';
 
 type GameModeFilter = 'all' | 'standard' | 'ranked' | 'turbo';
 
@@ -40,7 +41,7 @@ export const AnalysisPage: React.FC = () => {
   const [matchLimit, setMatchLimit] = useState<number>(100);
   const [modeFilter, setModeFilter] = useState<GameModeFilter>('all');
   const matchFilters = useMemo(() => ({ limit: matchLimit }), [matchLimit]);
-  const { matches, loading: matchesLoading, refetch } = useMatches(accountId, matchFilters);
+  const { matches, loading: matchesLoading, refetch, isOfflineCache, cachedAt } = useMatches(accountId, matchFilters);
   const { rankings } = usePlayer(accountId);
 
   const [activeTab, setActiveTab] = useState<'roles' | 'farm' | 'trends' | 'patterns' | 'matchups' | 'rankings'>('roles');
@@ -111,7 +112,7 @@ export const AnalysisPage: React.FC = () => {
             {modeFilter === 'all'
               ? `${matches.length} partidas analizadas`
               : `${filteredMatches.length} de ${matches.length} partidas analizadas`}
-            )
+            {isOfflineCache ? ` · caché offline ${cachedAt ? formatTimeAgo(cachedAt) : ''}` : ''})
           </p>
         </div>
 

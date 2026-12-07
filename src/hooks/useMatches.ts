@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { getRecentMatches, getMatches } from '../api/opendota';
 import type { RecentMatch } from '../api/types';
+import { getCachedPlayerMatches, saveCachedPlayerMatches } from '../utils/matchCacheDb';
 
 export interface MatchFilters {
   hero_id?: number;
@@ -21,6 +22,8 @@ export interface UseMatchesResult {
   hasMore: boolean;
   loadMore: () => Promise<void>;
   refetch: () => Promise<void>;
+  isOfflineCache: boolean;
+  cachedAt: number | null;
 }
 
 const DEFAULT_PAGE_SIZE = 20;
@@ -34,8 +37,9 @@ export const useMatches = (
   const [loadingMore, setLoadingMore] = useState<boolean>(false);
   const [error, setError] = useState<Error | null>(null);
   const [hasMore, setHasMore] = useState<boolean>(true);
+  const [isOfflineCache, setIsOfflineCache] = useState<boolean>(false);
+  const [cachedAt, setCachedAt] = useState<number | null>(null);
 
-  // Stable string comparison for filters object to avoid unnecessary re-triggers
   const filterKey = useMemo(() => JSON.stringify(filters || {}), [filters]);
 
   const hasSpecificFilters = useMemo(() => {
@@ -53,7 +57,6 @@ export const useMatches = (
 
   const limit = filters?.limit ?? DEFAULT_PAGE_SIZE;
 
-  // Initial fetch or filter change
   useEffect(() => {
     let active = true;
 
@@ -63,6 +66,8 @@ export const useMatches = (
       setLoadingMore(false);
       setError(null);
       setHasMore(false);
+      setIsOfflineCache(false);
+      setCachedAt(null);
       return;
     }
 
@@ -87,19 +92,35 @@ export const useMatches = (
         if (active) {
           const list = Array.isArray(result) ? result : [];
           setMatches(list);
+          setIsOfflineCache(false);
+          setCachedAt(null);
+          if (list.length > 0 && (!filters?.offset || filters.offset === 0)) {
+            void saveCachedPlayerMatches(accountId, list);
+          }
           if (list.length < limit) {
             setHasMore(false);
           }
           setLoading(false);
         }
       } catch (err: unknown) {
-        if (active) {
+        const offlineList = await getCachedPlayerMatches(accountId);
+        if (!active) return;
+
+        if (offlineList && offlineList.matches.length > 0) {
+          setMatches(offlineList.matches);
+          setIsOfflineCache(true);
+          setCachedAt(offlineList.savedAt);
+          setHasMore(false);
+          setError(null);
+        } else {
           const formattedError =
             err instanceof Error ? err : new Error(String(err) || 'Failed to fetch matches');
           setError(formattedError);
           setMatches([]);
-          setLoading(false);
+          setIsOfflineCache(false);
+          setCachedAt(null);
         }
+        setLoading(false);
       }
     };
 
@@ -110,7 +131,6 @@ export const useMatches = (
     };
   }, [accountId, filterKey, hasSpecificFilters, limit, filters]);
 
-  // Load more pagination function
   const loadMore = useCallback(async () => {
     if (!accountId || accountId <= 0 || loading || loadingMore || !hasMore) {
       return;
@@ -142,7 +162,6 @@ export const useMatches = (
     }
   }, [accountId, loading, loadingMore, hasMore, matches.length, limit, filters]);
 
-  // Refetch initial matches
   const refetch = useCallback(async () => {
     if (!accountId || accountId <= 0) {
       setMatches([]);
@@ -167,13 +186,27 @@ export const useMatches = (
 
       const list = Array.isArray(result) ? result : [];
       setMatches(list);
+      setIsOfflineCache(false);
+      setCachedAt(null);
+      if (list.length > 0 && (!filters?.offset || filters.offset === 0)) {
+        void saveCachedPlayerMatches(accountId, list);
+      }
       if (list.length < limit) {
         setHasMore(false);
       }
     } catch (err: unknown) {
-      const formattedError =
-        err instanceof Error ? err : new Error(String(err) || 'Failed to refetch matches');
-      setError(formattedError);
+      const offlineList = await getCachedPlayerMatches(accountId);
+      if (offlineList && offlineList.matches.length > 0) {
+        setMatches(offlineList.matches);
+        setIsOfflineCache(true);
+        setCachedAt(offlineList.savedAt);
+        setHasMore(false);
+        setError(null);
+      } else {
+        const formattedError =
+          err instanceof Error ? err : new Error(String(err) || 'Failed to refetch matches');
+        setError(formattedError);
+      }
     } finally {
       setLoading(false);
     }
@@ -187,6 +220,8 @@ export const useMatches = (
     hasMore,
     loadMore,
     refetch,
+    isOfflineCache,
+    cachedAt,
   };
 };
 

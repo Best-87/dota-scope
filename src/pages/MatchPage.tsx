@@ -14,6 +14,8 @@ import {
   Coins,
   Compass,
   MapPin,
+  Database,
+  RefreshCw,
 } from 'lucide-react';
 import { useMatchDetail } from '../hooks/useMatchDetail';
 import MatchDetailComponent from '../components/match/MatchDetail';
@@ -28,6 +30,7 @@ import Loading from '../components/common/Loading';
 import { usePlayerContext } from '../context/PlayerContext';
 import { useConstants } from '../hooks/useConstants';
 import { analyzeMatchLoss } from '../utils/matchAutopsy';
+import { formatTimeAgo } from '../utils/formatting';
 
 export const MatchPage: React.FC = () => {
   const { matchId: routeMatchId } = useParams<{ matchId: string }>();
@@ -46,6 +49,9 @@ export const MatchPage: React.FC = () => {
     parseElapsedSeconds,
     parseJobStatus,
     parseError,
+    refetch,
+    cacheSource,
+    cachedAt,
   } = useMatchDetail(matchId);
 
   const [activeTab, setActiveTab] = useState<
@@ -114,8 +120,8 @@ export const MatchPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Top back button */}
-      <div className="flex items-center justify-between">
+      {/* Top back button & cache origin status */}
+      <div className="flex items-center justify-between flex-wrap gap-2">
         <button
           onClick={() => navigate(-1)}
           className="inline-flex items-center gap-2 text-sm font-medium text-gray-400 hover:text-white transition group"
@@ -123,6 +129,32 @@ export const MatchPage: React.FC = () => {
           <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
           <span>Volver al Dashboard</span>
         </button>
+
+        {cacheSource && cacheSource !== 'network' && (
+          <div className="flex items-center gap-2">
+            <span
+              className={`inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded-lg border ${
+                cacheSource === 'offline_fallback'
+                  ? 'bg-amber-950/40 text-amber-300 border-amber-500/40'
+                  : 'bg-slate-900/90 text-slate-300 border-slate-700'
+              }`}
+            >
+              <Database className="w-3 h-3" />
+              {cacheSource === 'offline_fallback'
+                ? `Modo offline · copia guardada ${cachedAt ? formatTimeAgo(cachedAt) : ''}`
+                : `Caché ${cacheSource === 'indexeddb' ? 'IndexedDB' : 'local'} · ${cachedAt ? formatTimeAgo(cachedAt) : 'guardada'}`}
+            </span>
+            <button
+              type="button"
+              onClick={() => refetch()}
+              title="Consultar versión fresca en OpenDota"
+              className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-gray-300 hover:text-white transition"
+            >
+              <RefreshCw className="w-3 h-3" />
+              <span>Refrescar</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* ── Parse Banner (visible en todas las tabs si la partida no está parseada) ── */}
