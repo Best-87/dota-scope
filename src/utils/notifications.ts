@@ -1,0 +1,125 @@
+export type NotifPermission = 'default' | 'granted' | 'denied' | 'unsupported';
+
+export interface DotaNotification {
+  id: string;
+  accountId?: number | null;
+  title: string;
+  body: string;
+  icon?: string;
+  tag?: string;
+  data?: Record<string, unknown>;
+  timestamp: number;
+  read: boolean;
+}
+
+export interface NotificationPreferences {
+  newMatches: boolean;
+  parsedReplays: boolean;
+  systemUpdates: boolean;
+  vibration: boolean;
+}
+
+export const DEFAULT_NOTIFICATION_PREFS: NotificationPreferences = {
+  newMatches: true,
+  parsedReplays: true,
+  systemUpdates: true,
+  vibration: true,
+};
+
+const PREFS_STORAGE_KEY = 'dotascope_notif_prefs';
+
+export function loadNotificationPreferences(): NotificationPreferences {
+  if (typeof window === 'undefined') return { ...DEFAULT_NOTIFICATION_PREFS };
+  try {
+    const raw = window.localStorage.getItem(PREFS_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_NOTIFICATION_PREFS };
+    const parsed = JSON.parse(raw) as Partial<NotificationPreferences>;
+    return {
+      newMatches: typeof parsed.newMatches === 'boolean' ? parsed.newMatches : true,
+      parsedReplays: typeof parsed.parsedReplays === 'boolean' ? parsed.parsedReplays : true,
+      systemUpdates: typeof parsed.systemUpdates === 'boolean' ? parsed.systemUpdates : true,
+      vibration: typeof parsed.vibration === 'boolean' ? parsed.vibration : true,
+    };
+  } catch {
+    return { ...DEFAULT_NOTIFICATION_PREFS };
+  }
+}
+
+export function saveNotificationPreferences(prefs: NotificationPreferences): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(prefs));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+/**
+ * Determina si una notificación debe emitirse según las preferencias activas del usuario.
+ * Las notificaciones de prueba (`tag === 'test'`) siempre se permiten.
+ */
+export function shouldSendNotificationByPrefs(
+  tag: string | undefined,
+  prefs: NotificationPreferences
+): boolean {
+  const t = tag ?? '';
+  if (t === 'test') return true;
+  if (t.includes('new_match')) return prefs.newMatches;
+  if (t.includes('parsed') || t.includes('parse_requested')) return prefs.parsedReplays;
+  if (t.includes('update') || t.includes('goal') || t.includes('system')) {
+    return prefs.systemUpdates;
+  }
+  return true;
+}
+
+/**
+ * Fusiona una notificación en la bandeja deduplicando por `id` o por `tag` semántico
+ * (por ejemplo `new_match_123` o `parsed_123`), preservando hasta `maxStored` elementos.
+ */
+export function mergeNotificationWithDedup(
+  existing: DotaNotification[],
+  incoming: DotaNotification,
+  maxStored = 50
+): DotaNotification[] {
+  const incomingTag = incoming.tag?.trim();
+  const dedupByTag = Boolean(incomingTag && incomingTag !== 'test');
+
+  const filtered = existing.filter((item) => {
+    if (item.id === incoming.id) return false;
+    if (dedupByTag && item.tag === incomingTag) return false;
+    return true;
+  });
+
+  return [incoming, ...filtered].slice(0, maxStored);
+}
+
+/**
+ * Única fuente de verdad para resolver la ruta interna al hacer click en un toast o alerta.
+ */
+export function resolveNotificationRoute(notif: DotaNotification): string | null {
+  const customRoute = notif.data?.route;
+  if (typeof customRoute === 'string' && customRoute.startsWith('/')) {
+    return customRoute;
+  }
+
+  const matchId = notif.data?.matchId;
+  if (typeof matchId === 'number' || typeof matchId === 'string') {
+    const numId = Number(matchId);
+    if (Number.isFinite(numId) && numId > 0) {
+      return `/match/${numId}`;
+    }
+  }
+
+  const t = notif.tag ?? '';
+  const accountId = notif.data?.accountId ?? notif.accountId;
+  if (typeof accountId === 'number' && Number.isFinite(accountId) && accountId > 0) {
+    if (t.includes('profile') || t.includes('goal')) {
+      return `/profile/${accountId}`;
+    }
+    if (t.includes('dashboard') || t.includes('test')) {
+      return `/dashboard/${accountId}`;
+    }
+  }
+
+  return null;
+}

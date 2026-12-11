@@ -2,7 +2,7 @@
  * Formatting and game calculation utilities for DotaScope.
  */
 
-import { GAME_MODES, LANE_ROLES, LOBBY_TYPES, RANK_NAMES } from './constants';
+import { GAME_MODES, LANE_ROLES, LOBBY_TYPES, RANK_NAMES, getHeroImageUrl } from './constants';
 import { estimateMmrFromRankTier } from './mmrEstimator';
 
 /**
@@ -228,4 +228,16 @@ export function isRadiant(playerSlot: number): boolean {
  */
 export function didWin(playerSlot: number, radiantWin: boolean): boolean {
   return isRadiant(playerSlot) === Boolean(radiantWin);
+}
+
+/**
+ * Resolves full Steam CDN portrait URL for a hero given OpenDota hero constants map.
+ */
+export function resolveHeroPortraitUrl(
+  heroes: Record<number, { img?: string; icon?: string } | undefined> | null | undefined,
+  heroId: number
+): string {
+  const hero = heroes?.[heroId];
+  if (!hero) return '';
+  return getHeroImageUrl(hero.img || hero.icon || '');
 }

@@ -186,7 +186,7 @@ export const useMatchDetail = (
       sendNotification(
         '⏳ Análisis Solicitado',
         `OpenDota está analizando la repetición de la partida #${numericId}. Suele tardar entre 1 y 4 minutos en descargarse de Valve y procesarse.`,
-        { tag: 'parse_requested', data: { matchId: numericId } }
+        { tag: `parse_requested_${numericId}`, data: { matchId: numericId } }
       );
 
       clearPollers();
@@ -237,7 +237,7 @@ export const useMatchDetail = (
             sendNotification(
               '🎉 ¡Partida Analizada con Éxito!',
               `La partida #${numericId} ya cuenta con mapa de wards, items y autopsia táctica completa.`,
-              { tag: 'parsed', data: { matchId: numericId } }
+              { tag: `parsed_${numericId}`, data: { matchId: numericId } }
             );
           }
         } catch {

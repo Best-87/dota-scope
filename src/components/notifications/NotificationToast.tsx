@@ -1,7 +1,11 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { X, ExternalLink } from 'lucide-react';
-import { useNotifications, type DotaNotification } from '../../context/NotificationContext';
+import {
+  resolveNotificationRoute,
+  useNotifications,
+  type DotaNotification,
+} from '../../context/NotificationContext';
 
 function notifIcon(n: DotaNotification): string {
   const t = n.tag ?? '';
@@ -28,17 +32,20 @@ export const NotificationToast: React.FC = () => {
 
   if (!activeToast) return null;
 
+  const targetRoute = resolveNotificationRoute(activeToast);
+
   const handleClick = () => {
     markRead(activeToast.id);
-    const matchId = activeToast.data?.matchId;
-    if (matchId) {
-      navigate(`/match/${matchId}`);
+    if (targetRoute) {
+      navigate(targetRoute);
     }
     dismissToast();
   };
 
   return (
     <aside
+      role="status"
+      aria-live="polite"
       aria-label="Aviso del sistema"
       className="fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-50 animate-in fade-in slide-in-from-top-4 duration-300"
     >
@@ -54,8 +61,8 @@ export const NotificationToast: React.FC = () => {
 
         <div className="flex-1 min-w-0 pr-1">
           <div className="flex items-center gap-1.5 font-bold text-xs sm:text-sm text-white">
-            <span>{activeToast.title}</span>
-            {Boolean(activeToast.data?.matchId) && (
+            <span className="truncate">{activeToast.title}</span>
+            {targetRoute && (
               <ExternalLink className="w-3 h-3 text-gray-400 flex-shrink-0" />
             )}
           </div>
@@ -65,12 +72,14 @@ export const NotificationToast: React.FC = () => {
         </div>
 
         <button
+          type="button"
           onClick={(e) => {
             e.stopPropagation();
             dismissToast();
           }}
           className="p-1 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 transition flex-shrink-0"
           title="Cerrar aviso"
+          aria-label="Cerrar aviso"
         >
           <X className="w-4 h-4" />
         </button>

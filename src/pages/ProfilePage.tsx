@@ -18,7 +18,7 @@ import { usePlayerContext } from '../context/PlayerContext';
 import { useMatches } from '../hooks/useMatches';
 import { getHeroes } from '../api/opendota';
 import type { HeroStats } from '../api/types';
-import { didWin, getRankName, formatDuration } from '../utils/formatting';
+import { didWin, getRankName, formatDuration, resolveHeroPortraitUrl } from '../utils/formatting';
 import HeroIcon from '../components/common/HeroIcon';
 import Loading from '../components/common/Loading';
 import MmrBadge from '../components/common/MmrBadge';
@@ -317,15 +317,7 @@ export const ProfilePage: React.FC = () => {
     };
   }, [recentHeroes]);
 
-  function getHeroImg(heroId: number): string {
-    const hero = heroes?.[heroId] as { img?: string; icon?: string } | undefined;
-    if (!hero) return '';
-    const path = hero.img || hero.icon || '';
-    if (!path) return '';
-    if (path.startsWith('http')) return path;
-    const clean = path.startsWith('/') ? path : `/${path}`;
-    return `https://cdn.cloudflare.steamstatic.com${clean}`;
-  }
+  const getHeroImg = (heroId: number): string => resolveHeroPortraitUrl(heroes, heroId);
 
   if (!accountId || isNaN(accountId)) {
     return (
@@ -521,57 +513,133 @@ export const ProfilePage: React.FC = () => {
             <Flame className="w-5 h-5 text-amber-400" />
           </div>
 
-          {/* Today's Picks */}
-          {todaysPicks.length > 0 && (
-            <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-5 shadow-xl space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-sky-400" />
-                  <h2 className="text-base font-black text-white tracking-tight">Picks recomendados para hoy</h2>
+          {/* Unified Today's Picks & Personal Hero Pool (30 days) */}
+          {(todaysPicks.length > 0 || heroPool.keep.length > 0 || heroPool.practice.length > 0 || heroPool.avoid.length > 0) && (() => {
+            const featuredIds = new Set(todaysPicks.map((p) => p.hero.hero_id));
+            const extraKeep = heroPool.keep.filter((h) => !featuredIds.has(h.hero_id));
+            return (
+              <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-5 shadow-xl space-y-5">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-sky-400" />
+                    <h2 className="text-base font-black text-white tracking-tight">
+                      Picks de Hoy &amp; Pool Personal (30 días)
+                    </h2>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/heroes/${accountId}`)}
+                    className="text-[11px] font-bold text-amber-400 hover:text-amber-300 transition"
+                  >
+                    Ver todos mis héroes →
+                  </button>
                 </div>
-              </div>
 
-              <div className="divide-y divide-white/[0.05]">
-                {todaysPicks.map(({ hero, tag, tagColor, desc }) => {
-                  const wr = Math.round((hero.win / hero.games) * 100);
-                  return (
-                    <div
-                      key={hero.hero_id}
-                      onClick={() => navigate('/draft')}
-                      className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3 cursor-pointer hover:bg-white/[0.02] rounded-xl px-2 -mx-2 transition"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <HeroIcon heroId={hero.hero_id} size="md" />
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-sm font-black text-white">{getHeroName(hero.hero_id)}</span>
-                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${tagColor}`}>
-                              {tag}
-                            </span>
+                {todaysPicks.length > 0 && (
+                  <div className="divide-y divide-white/[0.05]">
+                    {todaysPicks.map(({ hero, tag, tagColor, desc }) => {
+                      const wr = Math.round((hero.win / hero.games) * 100);
+                      return (
+                        <div
+                          key={hero.hero_id}
+                          onClick={() => navigate('/draft')}
+                          className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3 cursor-pointer hover:bg-white/[0.02] rounded-xl px-2 -mx-2 transition"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <HeroIcon heroId={hero.hero_id} size="md" />
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="text-sm font-black text-white">{getHeroName(hero.hero_id)}</span>
+                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${tagColor}`}>
+                                  {tag}
+                                </span>
+                              </div>
+                              <p className="text-xs text-slate-400 mt-0.5 truncate">{desc}</p>
+                            </div>
                           </div>
-                          <p className="text-xs text-slate-400 mt-0.5 truncate">{desc}</p>
+                          <div className="text-right flex-shrink-0">
+                            <div className="text-sm font-black font-mono text-emerald-400">{wr}%</div>
+                            <div className="text-[10px] text-slate-500 font-mono">{hero.games}g</div>
+                          </div>
                         </div>
-                      </div>
-                      <div className="text-right flex-shrink-0">
-                        <div className="text-sm font-black font-mono text-emerald-400">{wr}%</div>
-                        <div className="text-[10px] text-slate-500 font-mono">{hero.games}g</div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+                      );
+                    })}
+                  </div>
+                )}
 
-              <button
-                type="button"
-                onClick={() => navigate('/draft')}
-                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-sm transition"
-              >
-                <Swords className="w-4 h-4" />
-                <span>Iniciar Draft ahora</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
-          )}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+                  <div className="bg-[#090c12]/80 border border-emerald-500/20 rounded-xl p-3.5 space-y-2.5">
+                    <div className="text-[11px] font-black text-emerald-400 uppercase tracking-wider">
+                      {todaysPicks.length > 0 ? 'Otros Fuertes (≥55% WR)' : 'Seguir Jugando (≥55% WR)'}
+                    </div>
+                    {extraKeep.length === 0 ? (
+                      <p className="text-[11px] text-slate-500">
+                        {heroPool.keep.length > 0
+                          ? 'Tus mejores héroes ya están destacados arriba.'
+                          : 'Sin héroes en este rango (mín. 3 partidas).'}
+                      </p>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        {extraKeep.map((h) => (
+                          <div key={h.hero_id} className="flex items-center gap-2 bg-[#0e121a] border border-white/[0.06] rounded-lg px-2 py-1" title={getHeroName(h.hero_id)}>
+                            <HeroIcon heroId={h.hero_id} size="sm" />
+                            <span className="text-xs font-mono font-bold text-emerald-300">{h.wr}%</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="bg-[#090c12]/80 border border-amber-500/20 rounded-xl p-3.5 space-y-2.5">
+                    <div className="text-[11px] font-black text-amber-400 uppercase tracking-wider">
+                      Practicar Más (45–54% WR)
+                    </div>
+                    {heroPool.practice.length === 0 ? (
+                      <p className="text-[11px] text-slate-500">Sin héroes en este rango (mín. 3 partidas).</p>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        {heroPool.practice.map((h) => (
+                          <div key={h.hero_id} className="flex items-center gap-2 bg-[#0e121a] border border-white/[0.06] rounded-lg px-2 py-1" title={getHeroName(h.hero_id)}>
+                            <HeroIcon heroId={h.hero_id} size="sm" />
+                            <span className="text-xs font-mono font-bold text-amber-300">{h.wr}%</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="bg-[#090c12]/80 border border-rose-500/20 rounded-xl p-3.5 space-y-2.5">
+                    <div className="flex items-center gap-1.5 text-[11px] font-black text-rose-400 uppercase tracking-wider">
+                      <ShieldAlert className="w-3.5 h-3.5" />
+                      <span>Evitar por Ahora (&lt;45% WR)</span>
+                    </div>
+                    {heroPool.avoid.length === 0 ? (
+                      <p className="text-[11px] text-slate-500">Sin héroes en este rango (mín. 3 partidas).</p>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        {heroPool.avoid.map((h) => (
+                          <div key={h.hero_id} className="flex items-center gap-2 bg-[#0e121a] border border-white/[0.06] rounded-lg px-2 py-1" title={getHeroName(h.hero_id)}>
+                            <HeroIcon heroId={h.hero_id} size="sm" />
+                            <span className="text-xs font-mono font-bold text-rose-300">{h.wr}%</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => navigate('/draft')}
+                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-sm transition"
+                >
+                  <Swords className="w-4 h-4" />
+                  <span>Iniciar Draft ahora</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            );
+          })()}
 
           {/* Activity Chart — Dota Plus style */}
           <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-5 shadow-xl">
@@ -765,80 +833,22 @@ export const ProfilePage: React.FC = () => {
             </div>
           </div>
 
-          {/* Personal Hero Pool (30 days) */}
-          <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-6 shadow-xl space-y-5">
-            <div className="flex items-center gap-2">
-              <Flame className="w-5 h-5 text-amber-400" />
-              <h2 className="text-lg font-black text-white tracking-tight">
-                Pool de Héroes Personal (Últimos 30 días)
-              </h2>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="bg-[#090c12]/80 border border-emerald-500/20 rounded-xl p-4 space-y-3">
-                <div className="text-xs font-black text-emerald-400 uppercase tracking-wider">
-                  Seguir Jugando (≥55% WR)
-                </div>
-                {heroPool.keep.length === 0 ? (
-                  <p className="text-xs text-slate-500">Sin héroes en este rango (mín. 3 partidas).</p>
-                ) : (
-                  <div className="flex flex-wrap gap-2">
-                    {heroPool.keep.map((h) => (
-                      <div key={h.hero_id} className="flex items-center gap-2 bg-[#0e121a] border border-white/[0.06] rounded-lg px-2.5 py-1.5" title={getHeroName(h.hero_id)}>
-                        <HeroIcon heroId={h.hero_id} size="sm" />
-                        <span className="text-xs font-mono font-bold text-emerald-300">{h.wr}%</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div className="bg-[#090c12]/80 border border-amber-500/20 rounded-xl p-4 space-y-3">
-                <div className="text-xs font-black text-amber-400 uppercase tracking-wider">
-                  Practicar Más (45–54% WR)
-                </div>
-                {heroPool.practice.length === 0 ? (
-                  <p className="text-xs text-slate-500">Sin héroes en este rango (mín. 3 partidas).</p>
-                ) : (
-                  <div className="flex flex-wrap gap-2">
-                    {heroPool.practice.map((h) => (
-                      <div key={h.hero_id} className="flex items-center gap-2 bg-[#0e121a] border border-white/[0.06] rounded-lg px-2.5 py-1.5" title={getHeroName(h.hero_id)}>
-                        <HeroIcon heroId={h.hero_id} size="sm" />
-                        <span className="text-xs font-mono font-bold text-amber-300">{h.wr}%</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div className="bg-[#090c12]/80 border border-rose-500/20 rounded-xl p-4 space-y-3">
-                <div className="flex items-center gap-2 text-xs font-black text-rose-400 uppercase tracking-wider">
-                  <ShieldAlert className="w-3.5 h-3.5" />
-                  <span>Evitar por Ahora (&lt;45% WR)</span>
-                </div>
-                {heroPool.avoid.length === 0 ? (
-                  <p className="text-xs text-slate-500">Sin héroes en este rango (mín. 3 partidas).</p>
-                ) : (
-                  <div className="flex flex-wrap gap-2">
-                    {heroPool.avoid.map((h) => (
-                      <div key={h.hero_id} className="flex items-center gap-2 bg-[#0e121a] border border-white/[0.06] rounded-lg px-2.5 py-1.5" title={getHeroName(h.hero_id)}>
-                        <HeroIcon heroId={h.hero_id} size="sm" />
-                        <span className="text-xs font-mono font-bold text-rose-300">{h.wr}%</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-
           {/* Rendimiento por Rol */}
           {rolePerf.length > 0 && (
             <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-5 shadow-xl space-y-4">
-              <div className="flex items-center gap-2">
-                <TrendingUp className="w-4 h-4 text-red-400" />
-                <h2 className="text-base font-black text-white tracking-tight">Rendimiento por Rol</h2>
-                <span className="text-xs text-slate-500 font-mono">(mín. 3 partidas)</span>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <TrendingUp className="w-4 h-4 text-red-400" />
+                  <h2 className="text-base font-black text-white tracking-tight">Rendimiento por Rol</h2>
+                  <span className="text-xs text-slate-500 font-mono">(mín. 3 partidas)</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMainTab('analysis')}
+                  className="text-[11px] font-bold text-red-400 hover:text-red-300 transition"
+                >
+                  Detalle en Análisis Pro →
+                </button>
               </div>
               <div className="space-y-2">
                 {rolePerf.map((r) => {
@@ -855,8 +865,8 @@ export const ProfilePage: React.FC = () => {
                           {r.wr}%
                         </span>
                       </div>
-                      <div className="text-xs font-mono text-slate-400 w-20 text-right flex-shrink-0">
-                        {r.wins}V-{r.games - r.wins}D · KDA {r.avgKda}
+                      <div className="text-xs font-mono text-slate-400 w-24 text-right flex-shrink-0">
+                        {r.wins}V-{r.games - r.wins}D · {r.avgKda}
                       </div>
                     </div>
                   );
@@ -909,15 +919,24 @@ export const ProfilePage: React.FC = () => {
             </div>
           )}
 
-          {/* Post-Match Quick Review */}
-          {matches.length > 0 && (
+          {/* Previous Recent Matches (excludes lastMatch already highlighted at the top) */}
+          {matches.length > 1 && (
             <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-5 shadow-xl space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-base font-black text-white tracking-tight">Revisión rápida post-partida</h2>
-                <Clock className="w-4 h-4 text-slate-500" />
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-slate-400" />
+                  <h2 className="text-base font-black text-white tracking-tight">Partidas anteriores recientes</h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate(`/dashboard/${accountId}`)}
+                  className="text-[11px] font-bold text-amber-400 hover:text-amber-300 transition"
+                >
+                  Historial completo →
+                </button>
               </div>
               <div className="divide-y divide-white/[0.05]">
-                {matches.slice(0, 3).map((m) => {
+                {matches.slice(1, 4).map((m) => {
                   const won = didWin(m.player_slot, m.radiant_win);
                   return (
                     <button

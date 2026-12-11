@@ -5,32 +5,35 @@ import React, {
   useEffect,
   useCallback,
   useMemo,
+  useRef,
   type ReactNode,
 } from 'react';
+import {
+  loadNotificationPreferences,
+  mergeNotificationWithDedup,
+  resolveNotificationRoute,
+  saveNotificationPreferences,
+  shouldSendNotificationByPrefs,
+  type DotaNotification,
+  type NotifPermission,
+  type NotificationPreferences,
+} from '../utils/notifications';
 
-// ─── Types ────────────────────────────────────────────────────────────────────
-
-export type NotifPermission = 'default' | 'granted' | 'denied' | 'unsupported';
-
-export interface DotaNotification {
-  id: string;
-  accountId?: number | null;
-  title: string;
-  body: string;
-  icon?: string;
-  tag?: string;
-  data?: Record<string, unknown>;
-  timestamp: number;
-  read: boolean;
-}
+export type { NotifPermission, DotaNotification, NotificationPreferences };
+export { resolveNotificationRoute };
 
 export interface NotificationContextValue {
   permission: NotifPermission;
+  preferences: NotificationPreferences;
   notifications: DotaNotification[];
   unreadCount: number;
   activeToast: DotaNotification | null;
   currentAccountId: number | null;
   setCurrentAccountId: (id: number | null) => void;
+  updatePreference: <K extends keyof NotificationPreferences>(
+    key: K,
+    value: NotificationPreferences[K]
+  ) => void;
   requestPermission: () => Promise<NotifPermission>;
   sendNotification: (
     title: string,
@@ -46,6 +49,7 @@ export interface NotificationContextValue {
   dismissToast: () => void;
   markRead: (id: string) => void;
   markAllRead: () => void;
+  removeNotification: (id: string) => void;
   clearAll: () => void;
   testNotification: () => void;
 }
@@ -62,7 +66,7 @@ function loadStored(accountId: number | null): DotaNotification[] {
     const raw = localStorage.getItem(getStorageKey(accountId));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed) ? (parsed as DotaNotification[]) : [];
   } catch {
     return [];
   }
@@ -77,8 +81,6 @@ function saveStored(accountId: number | null, notifs: DotaNotification[]) {
 }
 
 export const NotificationContext = createContext<NotificationContextValue | undefined>(undefined);
-
-// ─── Provider Component ───────────────────────────────────────────────────────
 
 export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [currentAccountId, setCurrentAccountId] = useState<number | null>(() => {
@@ -95,20 +97,123 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
     return Notification.permission as NotifPermission;
   });
 
+  const [preferences, setPreferences] = useState<NotificationPreferences>(() =>
+    loadNotificationPreferences()
+  );
+
   const [notifications, setNotifications] = useState<DotaNotification[]>(() =>
     loadStored(currentAccountId)
   );
   const [activeToast, setActiveToast] = useState<DotaNotification | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // When currentAccountId changes, load that user's notifications and notify Service Worker
+  const scheduleToastDismiss = useCallback((id: string) => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = setTimeout(() => {
+      setActiveToast((current) => (current?.id === id ? null : current));
+      toastTimerRef.current = null;
+    }, 6500);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Sincronizar permiso nativo en vivo si el usuario lo cambia desde ajustes del navegador
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('permissions' in navigator)) return;
+    let statusObj: PermissionStatus | null = null;
+    let cancelled = false;
+
+    const handleChange = () => {
+      if (!cancelled && typeof window !== 'undefined' && 'Notification' in window) {
+        setPermission(Notification.permission as NotifPermission);
+      }
+    };
+
+    navigator.permissions
+      .query({ name: 'notifications' as PermissionName })
+      .then((status) => {
+        if (cancelled) return;
+        statusObj = status;
+        status.addEventListener('change', handleChange);
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+      if (statusObj) {
+        statusObj.removeEventListener('change', handleChange);
+      }
+    };
+  }, []);
+
+  // Cargar notificaciones del jugador activo y avisar al Service Worker
   useEffect(() => {
     setNotifications(loadStored(currentAccountId));
-    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && navigator.serviceWorker.controller) {
-      navigator.serviceWorker.controller.postMessage({
-        type: 'SET_ACTIVE_ACCOUNT',
-        accountId: currentAccountId,
-      });
+
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      const msg = { type: 'SET_ACTIVE_ACCOUNT', accountId: currentAccountId };
+      if (navigator.serviceWorker.controller) {
+        navigator.serviceWorker.controller.postMessage(msg);
+      } else {
+        navigator.serviceWorker.ready
+          .then((reg) => reg.active?.postMessage(msg))
+          .catch(() => {});
+      }
     }
+  }, [currentAccountId]);
+
+  // Escuchar alertas generadas por el Service Worker en segundo plano para registrarlas en bandeja
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+
+    const handleSwMessage = (event: MessageEvent) => {
+      const data = event.data as {
+        type?: string;
+        payload?: {
+          accountId?: number | null;
+          title?: string;
+          body?: string;
+          tag?: string;
+          data?: Record<string, unknown>;
+          timestamp?: number;
+        };
+      } | null;
+
+      if (!data || data.type !== 'SW_NOTIFICATION_EMITTED' || !data.payload) return;
+
+      const p = data.payload;
+      const targetUser = p.accountId !== undefined ? p.accountId : currentAccountId;
+      const incoming: DotaNotification = {
+        id: `sw-${p.timestamp || Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        accountId: targetUser,
+        title: p.title || 'DotaScope',
+        body: p.body || '',
+        icon: './icons/icon-192.png',
+        tag: p.tag,
+        data: p.data,
+        timestamp: p.timestamp || Date.now(),
+        read: false,
+      };
+
+      const existing = loadStored(targetUser ?? null);
+      const updated = mergeNotificationWithDedup(existing, incoming, MAX_STORED);
+      saveStored(targetUser ?? null, updated);
+
+      if (targetUser === currentAccountId || (!targetUser && !currentAccountId)) {
+        setNotifications(updated);
+      }
+    };
+
+    navigator.serviceWorker.addEventListener('message', handleSwMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', handleSwMessage);
   }, [currentAccountId]);
 
   const unreadCount = useMemo(
@@ -116,7 +221,17 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
     [notifications]
   );
 
-  // Request browser/system notification permission
+  const updatePreference = useCallback(
+    <K extends keyof NotificationPreferences>(key: K, value: NotificationPreferences[K]) => {
+      setPreferences((prev) => {
+        const next = { ...prev, [key]: value };
+        saveNotificationPreferences(next);
+        return next;
+      });
+    },
+    []
+  );
+
   const requestPermission = useCallback(async (): Promise<NotifPermission> => {
     if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
     if (Notification.permission === 'granted') {
@@ -132,12 +247,14 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
     }
   }, []);
 
-  // Dismiss toast banner
   const dismissToast = useCallback(() => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
     setActiveToast(null);
   }, []);
 
-  // Send notification (updates UI state, shows in-app toast, and triggers native mobile notification)
   const sendNotification = useCallback(
     (
       title: string,
@@ -150,6 +267,10 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
         silent?: boolean;
       }
     ) => {
+      if (!shouldSendNotificationByPrefs(options?.tag, preferences)) {
+        return;
+      }
+
       const targetUser = options?.accountId !== undefined ? options.accountId : currentAccountId;
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       const notif: DotaNotification = {
@@ -164,22 +285,19 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
         read: false,
       };
 
-      // 1. Update storage for the target user
+      // 1. Guardar en bandeja deduplicando por tag semántico
       const existing = loadStored(targetUser);
-      const updated = [notif, ...existing.filter((item) => item.id !== notif.id)].slice(0, MAX_STORED);
+      const updated = mergeNotificationWithDedup(existing, notif, MAX_STORED);
       saveStored(targetUser, updated);
 
-      // If notification belongs to active viewing user, update component state & show in-app toast
       if (targetUser === currentAccountId || (!targetUser && !currentAccountId)) {
         setNotifications(updated);
         setActiveToast(notif);
-        setTimeout(() => {
-          setActiveToast((current) => (current?.id === notif.id ? null : current));
-        }, 6500);
+        scheduleToastDismiss(notif.id);
       }
 
-      // 2. Trigger native mobile vibration (WhatsApp-like double buzz)
-      if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      // 2. Vibración en móvil sólo si la preferencia está activa
+      if (preferences.vibration && !options?.silent && typeof navigator !== 'undefined' && 'vibrate' in navigator) {
         try {
           navigator.vibrate([180, 80, 180]);
         } catch {
@@ -187,15 +305,13 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
         }
       }
 
-      // 3. Native Service Worker notification with system heads-up and actions (WhatsApp style)
-      const appBase = typeof window !== 'undefined'
-        ? `${window.location.origin}${window.location.pathname}`
-        : './';
-      const targetHash = options?.data?.matchId
-        ? `#/match/${options.data.matchId}`
-        : targetUser
-        ? `#/dashboard/${targetUser}`
-        : '#/';
+      // 3. Notificación nativa del sistema (Service Worker o Web Notification fallback)
+      const resolvedRoute = resolveNotificationRoute(notif);
+      const appBase =
+        typeof window !== 'undefined'
+          ? `${window.location.origin}${window.location.pathname}`
+          : './';
+      const targetHash = resolvedRoute ? `#${resolvedRoute}` : targetUser ? `#/dashboard/${targetUser}` : '#/';
       const targetUrl = `${appBase}${targetHash}`;
 
       const swData = {
@@ -208,7 +324,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
       if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
         navigator.serviceWorker.ready
           .then((reg) => {
-            if (reg.showNotification && Notification.permission === 'granted') {
+            if (reg.showNotification && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
               reg.showNotification(title, {
                 body,
                 icon: notif.icon,
@@ -216,9 +332,8 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
                 tag: options?.tag || `dota_${targetUser || 'general'}_${Date.now()}`,
                 renotify: true,
                 requireInteraction: false,
-                silent: options?.silent ?? false,
+                silent: options?.silent ?? !preferences.vibration,
                 data: swData,
-                // WhatsApp-like pattern: vibrate on mobile, timestamp
                 timestamp: Date.now(),
               } as NotificationOptions);
             }
@@ -239,8 +354,8 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
           });
           n.onclick = () => {
             window.focus();
-            if (options?.data?.matchId) {
-              window.location.hash = `#/match/${options.data.matchId}`;
+            if (resolvedRoute) {
+              window.location.hash = `#${resolvedRoute}`;
             }
           };
           setTimeout(() => n.close(), 10000);
@@ -249,7 +364,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
         }
       }
     },
-    [currentAccountId]
+    [currentAccountId, preferences, scheduleToastDismiss]
   );
 
   const markRead = useCallback(
@@ -271,17 +386,28 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
     });
   }, [currentAccountId]);
 
+  const removeNotification = useCallback(
+    (id: string) => {
+      setNotifications((prev) => {
+        const updated = prev.filter((n) => n.id !== id);
+        saveStored(currentAccountId, updated);
+        return updated;
+      });
+      setActiveToast((curr) => (curr?.id === id ? null : curr));
+    },
+    [currentAccountId]
+  );
+
   const clearAll = useCallback(() => {
     setNotifications([]);
     saveStored(currentAccountId, []);
-    setActiveToast(null);
-  }, [currentAccountId]);
+    dismissToast();
+  }, [currentAccountId, dismissToast]);
 
-  // Quick test method for user verification
   const testNotification = useCallback(() => {
     sendNotification(
-      '🧪 Prueba de Notificación Nativa',
-      '¡Funciona! Recibirás avisos nativos tipo WhatsApp cuando termine una partida o se complete el parseo.',
+      '🧪 Alerta de Prueba Activa',
+      'Notificaciones operativas: recibirás avisos cuando termine una partida o se complete el parseo en OpenDota.',
       { tag: 'test', accountId: currentAccountId }
     );
   }, [sendNotification, currentAccountId]);
@@ -289,30 +415,36 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
   const value = useMemo(
     () => ({
       permission,
+      preferences,
       notifications,
       unreadCount,
       activeToast,
       currentAccountId,
       setCurrentAccountId,
+      updatePreference,
       requestPermission,
       sendNotification,
       dismissToast,
       markRead,
       markAllRead,
+      removeNotification,
       clearAll,
       testNotification,
     }),
     [
       permission,
+      preferences,
       notifications,
       unreadCount,
       activeToast,
       currentAccountId,
+      updatePreference,
       requestPermission,
       sendNotification,
       dismissToast,
       markRead,
       markAllRead,
+      removeNotification,
       clearAll,
       testNotification,
     ]

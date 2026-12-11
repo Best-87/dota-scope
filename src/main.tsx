@@ -45,8 +45,9 @@ if ('serviceWorker' in navigator) {
 
       // Sync active player to Service Worker for background notifications
       const storedId = localStorage.getItem('dotascope_account_id');
-      if (storedId && reg.active) {
-        reg.active.postMessage({
+      if (storedId) {
+        const readyReg = await navigator.serviceWorker.ready;
+        readyReg.active?.postMessage({
           type: 'SET_ACTIVE_ACCOUNT',
           accountId: Number(storedId),
         });

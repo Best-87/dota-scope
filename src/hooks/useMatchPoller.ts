@@ -34,11 +34,27 @@ function loadState(accountId: number | null): PollerState {
 function saveState(accountId: number | null, s: PollerState) {
   try {
     const key = accountId ? `${POLL_PREFIX}${accountId}` : `${POLL_PREFIX}guest`;
-    // Keep knownParsed limited to last 50
     s.knownParsed = s.knownParsed.slice(-50);
     localStorage.setItem(key, JSON.stringify(s));
   } catch {
     // Ignore
+  }
+}
+
+function syncPollerStateToSw(accountId: number | null, s: PollerState): void {
+  if (!accountId || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+  const msg = {
+    type: 'SYNC_POLLER_STATE',
+    accountId,
+    lastMatchId: s.lastMatchId,
+    knownParsed: s.knownParsed.slice(-50),
+  };
+  if (navigator.serviceWorker.controller) {
+    navigator.serviceWorker.controller.postMessage(msg);
+  } else {
+    navigator.serviceWorker.ready
+      .then((reg) => reg.active?.postMessage(msg))
+      .catch(() => {});
   }
 }
 
@@ -53,17 +69,23 @@ export function useMatchPoller({
 }: MatchPollerOptions) {
   const stateRef = useRef<PollerState>(loadState(accountId));
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const catchupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onNewMatchRef = useRef(onNewMatch);
   const onMatchParsedRef = useRef(onMatchParsed);
+  const initialized = useRef(false);
 
   // Reload state whenever accountId changes
   useEffect(() => {
     stateRef.current = loadState(accountId);
   }, [accountId]);
 
-  // Always keep callbacks fresh
-  useEffect(() => { onNewMatchRef.current = onNewMatch; }, [onNewMatch]);
-  useEffect(() => { onMatchParsedRef.current = onMatchParsed; }, [onMatchParsed]);
+  useEffect(() => {
+    onNewMatchRef.current = onNewMatch;
+  }, [onNewMatch]);
+
+  useEffect(() => {
+    onMatchParsedRef.current = onMatchParsed;
+  }, [onMatchParsed]);
 
   const poll = useCallback(async () => {
     if (!accountId) return;
@@ -77,9 +99,8 @@ export function useMatchPoller({
       const state = stateRef.current;
       const newest = matches[0];
 
-      // Detect new match
-      if (state.lastMatchId !== null && newest.match_id !== state.lastMatchId) {
-        // New match detected — find all new ones
+      // Detect new matches since last check
+      if (state.lastMatchId !== null && newest.match_id > state.lastMatchId) {
         const newMatches = matches.filter((m) => m.match_id > (state.lastMatchId ?? 0));
         newMatches.forEach((m) => onNewMatchRef.current(m));
       }
@@ -93,41 +114,14 @@ export function useMatchPoller({
         }
       });
 
-      // Update state
       state.lastMatchId = newest.match_id;
       state.lastChecked = Date.now();
       saveState(accountId, state);
+      syncPollerStateToSw(accountId, state);
     } catch {
       // Network error, silently ignore
     }
   }, [accountId]);
-
-  // Initialize knownParsed from first fetch (don't notify for already-known data)
-  const initialized = useRef(false);
-  const initRef = useRef<(() => Promise<void>) | null>(null);
-  initRef.current = async () => {
-    if (!accountId || initialized.current) return;
-    initialized.current = true;
-    try {
-      const matches = await getRecentMatches(accountId);
-      if (!Array.isArray(matches)) return;
-      const state = stateRef.current;
-      if (state.lastMatchId === null) {
-        // First time: seed state without firing callbacks
-        state.lastMatchId = matches[0]?.match_id ?? null;
-        matches.slice(0, 10).forEach((m) => {
-          const isParsed = typeof m.version === 'number' && m.version > 0;
-          if (isParsed && !state.knownParsed.includes(m.match_id)) {
-            state.knownParsed.push(m.match_id);
-          }
-        });
-        state.lastChecked = Date.now();
-        saveState(accountId, state);
-      }
-    } catch {
-      // Ignore
-    }
-  };
 
   useEffect(() => {
     if (!enabled || !accountId) {
@@ -135,20 +129,62 @@ export function useMatchPoller({
         clearInterval(timerRef.current);
         timerRef.current = null;
       }
+      if (catchupTimerRef.current) {
+        clearTimeout(catchupTimerRef.current);
+        catchupTimerRef.current = null;
+      }
       initialized.current = false;
       return;
     }
 
-    // Init first, then start polling
-    initRef.current?.().then(() => {
-      timerRef.current = setInterval(poll, intervalMs);
-    });
+    let cancelled = false;
+    initialized.current = false;
+
+    const bootstrapAndStart = async () => {
+      if (initialized.current || cancelled) return;
+      initialized.current = true;
+      const state = stateRef.current;
+
+      if (state.lastMatchId === null) {
+        // Primera vez para esta cuenta: sembrar estado sin disparar alertas retroactivas
+        try {
+          const matches = await getRecentMatches(accountId);
+          if (cancelled || !Array.isArray(matches)) return;
+          state.lastMatchId = matches[0]?.match_id ?? null;
+          matches.slice(0, 10).forEach((m) => {
+            const isParsed = typeof m.version === 'number' && m.version > 0;
+            if (isParsed && !state.knownParsed.includes(m.match_id)) {
+              state.knownParsed.push(m.match_id);
+            }
+          });
+          state.lastChecked = Date.now();
+          saveState(accountId, state);
+          syncPollerStateToSw(accountId, state);
+        } catch {
+          // Ignore bootstrap network failure
+        }
+      } else {
+        // Usuario recurrente: sincronizar SW de inmediato y hacer catch-up suave tras 2s
+        syncPollerStateToSw(accountId, state);
+        catchupTimerRef.current = setTimeout(() => {
+          if (!cancelled) void poll();
+        }, 2000);
+      }
+
+      if (!cancelled) {
+        timerRef.current = setInterval(() => {
+          void poll();
+        }, intervalMs);
+      }
+    };
+
+    void bootstrapAndStart();
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
         const elapsed = Date.now() - stateRef.current.lastChecked;
-        if (elapsed >= intervalMs) {
-          poll();
+        if (elapsed >= Math.min(intervalMs, 20_000)) {
+          void poll();
         }
       }
     };
@@ -158,9 +194,15 @@ export function useMatchPoller({
     }
 
     return () => {
+      cancelled = true;
+      initialized.current = false;
       if (timerRef.current) {
         clearInterval(timerRef.current);
         timerRef.current = null;
+      }
+      if (catchupTimerRef.current) {
+        clearTimeout(catchupTimerRef.current);
+        catchupTimerRef.current = null;
       }
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', handleVisibilityChange);

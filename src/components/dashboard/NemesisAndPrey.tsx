@@ -5,6 +5,7 @@ import { getHeroes } from '../../api/opendota';
 import type { HeroStats } from '../../api/types';
 import HeroIcon from '../common/HeroIcon';
 import { useConstants } from '../../hooks/useConstants';
+import { resolveHeroPortraitUrl } from '../../utils/formatting';
 
 interface NemesisAndPreyProps {
   accountId: number;
@@ -110,16 +111,7 @@ export const NemesisAndPrey: React.FC<NemesisAndPreyProps> = ({ accountId }) => 
     return { nemesis: nemesisList, prey: preyList };
   }, [stats, minGames]);
 
-  /** Get full image (portrait) URL for a hero */
-  function getHeroImg(heroId: number): string {
-    const hero = heroes?.[heroId] as { img?: string; icon?: string } | undefined;
-    if (!hero) return '';
-    const path = hero.img || hero.icon || '';
-    if (!path) return '';
-    if (path.startsWith('http')) return path;
-    const clean = path.startsWith('/') ? path : `/${path}`;
-    return `https://cdn.cloudflare.steamstatic.com${clean}`;
-  }
+  const getHeroImg = (heroId: number): string => resolveHeroPortraitUrl(heroes, heroId);
 
   const list = activeTab === 'nemesis' ? nemesis : prey;
   const isNemesis = activeTab === 'nemesis';

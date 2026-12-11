@@ -108,8 +108,29 @@ function parseSwRetryAfterMs(headerVal) {
   return null;
 }
 
+async function notifyClientsOfEmission(payload) {
+  try {
+    const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    clients.forEach((client) => {
+      client.postMessage({ type: 'SW_NOTIFICATION_EMITTED', payload });
+    });
+  } catch {
+    // Ignore client messaging failures
+  }
+}
+
 async function checkMatchesInBackground() {
   if (!monitoredAccountId) return;
+
+  // Si hay una pestaña visible en primer plano, useMatchPoller ya consulta y notifica sin duplicar
+  try {
+    const windowClients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const hasVisibleClient = windowClients.some((c) => c.visibilityState === 'visible');
+    if (hasVisibleClient) return;
+  } catch {
+    // Continue if clients check fails
+  }
+
   const now = Date.now();
   if (now < swNextAllowedCheckAt) return;
   if (swInFlightCheck) return swInFlightCheck;
@@ -135,28 +156,43 @@ async function checkMatchesInBackground() {
       if (!lastKnownMatchId) {
         lastKnownMatchId = newest.match_id;
         matches.slice(0, 10).forEach((m) => {
-          if (m.version && m.version > 0) knownParsedMatches.push(m.match_id);
+          if (m.version && m.version > 0 && !knownParsedMatches.includes(m.match_id)) {
+            knownParsedMatches.push(m.match_id);
+          }
         });
+        knownParsedMatches = knownParsedMatches.slice(-50);
         return;
       }
 
-      if (newest.match_id !== lastKnownMatchId) {
+      if (newest.match_id > lastKnownMatchId) {
         const newMatches = matches.filter((m) => m.match_id > lastKnownMatchId);
         for (const m of newMatches) {
           const hero = getHeroName(m.hero_id);
           const won = (m.player_slot < 128) === Boolean(m.radiant_win);
           const resultText = won ? '✅ Victoria' : '❌ Derrota';
+          const title = `⚔️ Nueva Partida: ${hero}`;
+          const body = `Match #${m.match_id} con ${hero} finalizada — ${resultText}. Toca para ver la autopsia.`;
+          const tag = `new_match_${m.match_id}`;
 
           const appUrl = new URL(`#/match/${m.match_id}`, self.registration.scope).href;
-          await self.registration.showNotification(`⚔️ Nueva Partida: ${hero}`, {
-            body: `Match #${m.match_id} con ${hero} finalizada — ${resultText}. Toca para ver la autopsia.`,
+          await self.registration.showNotification(title, {
+            body,
             icon: './icons/icon-192.png',
             badge: './icons/badge-96.png',
-            tag: `bg_new_match_${m.match_id}`,
+            tag,
             renotify: true,
             data: { url: appUrl, matchId: m.match_id, accountId: monitoredAccountId },
             vibrate: [200, 100, 200],
             actions: [{ action: 'open', title: 'Ver Análisis' }],
+          });
+
+          await notifyClientsOfEmission({
+            accountId: monitoredAccountId,
+            title,
+            body,
+            tag,
+            data: { matchId: m.match_id },
+            timestamp: Date.now(),
           });
         }
         lastKnownMatchId = newest.match_id;
@@ -166,19 +202,33 @@ async function checkMatchesInBackground() {
         if (m.version && m.version > 0 && !knownParsedMatches.includes(m.match_id)) {
           knownParsedMatches.push(m.match_id);
           const hero = getHeroName(m.hero_id);
+          const title = `🔬 Análisis Listo: ${hero}`;
+          const body = `El análisis de wards, laning y economía de la partida #${m.match_id} ya está disponible.`;
+          const tag = `parsed_${m.match_id}`;
           const appUrl = new URL(`#/match/${m.match_id}`, self.registration.scope).href;
-          await self.registration.showNotification(`🔬 Análisis Listo: ${hero}`, {
-            body: `El análisis de wards, laning y economía de la partida #${m.match_id} ya está disponible.`,
+
+          await self.registration.showNotification(title, {
+            body,
             icon: './icons/icon-192.png',
             badge: './icons/badge-96.png',
-            tag: `bg_parsed_${m.match_id}`,
+            tag,
             renotify: true,
             data: { url: appUrl, matchId: m.match_id, accountId: monitoredAccountId },
             vibrate: [200, 100, 200],
             actions: [{ action: 'open', title: 'Abrir Partida' }],
           });
+
+          await notifyClientsOfEmission({
+            accountId: monitoredAccountId,
+            title,
+            body,
+            tag,
+            data: { matchId: m.match_id },
+            timestamp: Date.now(),
+          });
         }
       }
+      knownParsedMatches = knownParsedMatches.slice(-50);
     } catch (e) {
       // Silent fail in background network glitches
     } finally {
@@ -206,11 +256,33 @@ self.addEventListener('message', (event) => {
   if (event.data.type === 'SET_ACTIVE_ACCOUNT') {
     const accountChanged = monitoredAccountId !== event.data.accountId;
     monitoredAccountId = event.data.accountId;
-    if (event.data.lastMatchId) lastKnownMatchId = event.data.lastMatchId;
+    if (accountChanged) {
+      lastKnownMatchId = event.data.lastMatchId || null;
+      knownParsedMatches = [];
+      swNextAllowedCheckAt = 0;
+    } else if (event.data.lastMatchId) {
+      lastKnownMatchId = event.data.lastMatchId;
+    }
     if (monitoredAccountId) {
-      if (accountChanged) swNextAllowedCheckAt = 0;
       startSwPolling();
       checkMatchesInBackground();
+    } else if (backgroundTimer) {
+      clearInterval(backgroundTimer);
+      backgroundTimer = null;
+    }
+  }
+
+  if (event.data.type === 'SYNC_POLLER_STATE') {
+    const { accountId, lastMatchId, knownParsed } = event.data;
+    if (accountId && (monitoredAccountId === null || monitoredAccountId === accountId)) {
+      monitoredAccountId = accountId;
+      if (typeof lastMatchId === 'number') {
+        lastKnownMatchId = Math.max(lastKnownMatchId || 0, lastMatchId);
+      }
+      if (Array.isArray(knownParsed)) {
+        const merged = new Set([...knownParsedMatches, ...knownParsed]);
+        knownParsedMatches = Array.from(merged).slice(-50);
+      }
     }
   }
 });
