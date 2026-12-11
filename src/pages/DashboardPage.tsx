@@ -8,7 +8,9 @@ import HeroGrid from '../components/dashboard/HeroGrid';
 import RecentMatches from '../components/dashboard/RecentMatches';
 import PlayerBreakdownStats from '../components/dashboard/PlayerBreakdownStats';
 import Loading from '../components/common/Loading';
-import { formatTimeAgo } from '../utils/formatting';
+import MmrBadge from '../components/common/MmrBadge';
+import { usePlayerMmr } from '../hooks/usePlayerMmr';
+import { formatTimeAgo, getRankName } from '../utils/formatting';
 
 export const DashboardPage: React.FC = () => {
   const { accountId: routeAccountId } = useParams<{ accountId: string }>();
@@ -44,6 +46,8 @@ export const DashboardPage: React.FC = () => {
     isOfflineCache,
     cachedAt,
   } = useMatches(accountId);
+
+  const { resolution: mmrResolution } = usePlayerMmr(accountId, player, matches);
 
   if (!accountId || isNaN(accountId)) {
     return (
@@ -160,10 +164,18 @@ export const DashboardPage: React.FC = () => {
 
       {/* Compact Dashboard Header (avoids duplicating ProfilePage's Win Rate / W-L summary) */}
       <div className="flex items-center justify-between gap-3 flex-wrap bg-[#0d1018]/80 border border-white/[0.06] rounded-2xl px-5 py-3.5">
-        <div>
-          <h1 className="text-lg font-black text-white tracking-tight">
-            Resumen e Historial — {player?.profile?.personaname || `Jugador #${accountId}`}
-          </h1>
+        <div className="space-y-1">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h1 className="text-lg font-black text-white tracking-tight">
+              Resumen e Historial — {player?.profile?.personaname || `Jugador #${accountId}`}
+            </h1>
+            {player?.rank_tier && (
+              <span className="text-[11px] font-mono font-bold text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-md">
+                {getRankName(player.rank_tier)}
+              </span>
+            )}
+            <MmrBadge accountId={accountId} resolution={mmrResolution} compact />
+          </div>
           <p className="text-xs text-slate-400">
             Desglose por modos, héroes históricos y registro completo de partidas
           </p>
@@ -174,7 +186,7 @@ export const DashboardPage: React.FC = () => {
           className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-400 hover:text-amber-300 bg-amber-500/10 hover:bg-amber-500/15 border border-amber-500/20 px-3.5 py-2 rounded-xl transition"
         >
           <User className="w-3.5 h-3.5" />
-          <span>Ir al Perfil</span>
+          <span>Ir al Perfil / Calibrar MMR</span>
           <ArrowRight className="w-3.5 h-3.5" />
         </button>
       </div>

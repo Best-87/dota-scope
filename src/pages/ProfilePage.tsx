@@ -21,9 +21,11 @@ import type { HeroStats } from '../api/types';
 import { didWin, getRankName, formatDuration } from '../utils/formatting';
 import HeroIcon from '../components/common/HeroIcon';
 import Loading from '../components/common/Loading';
+import MmrBadge from '../components/common/MmrBadge';
 import NemesisAndPrey from '../components/dashboard/NemesisAndPrey';
 import AnalysisPage from './AnalysisPage';
 import { useConstants } from '../hooks/useConstants';
+import { usePlayerMmr } from '../hooks/usePlayerMmr';
 import { detectSoloMatchPosition, POSITION_LABELS } from '../utils/positionDetector';
 
 const CHECKLIST_ITEMS = [
@@ -38,12 +40,17 @@ export const ProfilePage: React.FC = () => {
   const accountId = routeAccountId ? Number(routeAccountId) : null;
 
   const [mainTab, setMainTab] = useState<'profile' | 'analysis'>('profile');
-  const { player } = usePlayerContext();
+  const { player, refetchPlayer } = usePlayerContext();
   const { winLoss, loading: playerLoading } = usePlayer(accountId);
   const matchFilters = useMemo(() => ({ limit: 50 }), []);
   const { matches } = useMatches(accountId, matchFilters);
   const { heroes, getHeroName } = useConstants();
   const [recentHeroes, setRecentHeroes] = useState<HeroStats[]>([]);
+  const { resolution: mmrResolution, saveExactMmr, resetExactMmr } = usePlayerMmr(
+    accountId,
+    player,
+    matches
+  );
 
   const [checklist, setChecklist] = useState<Record<string, boolean>>(() => {
     try {
@@ -379,7 +386,7 @@ export const ProfilePage: React.FC = () => {
       ) : (
         <div className="space-y-6">
           {/* Player Summary Card */}
-          <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-5 shadow-xl">
+          <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-5 shadow-xl space-y-4">
             <div className="flex items-center justify-between gap-4 flex-wrap">
               <div className="flex items-center gap-4">
                 {player?.profile?.avatarfull && (
@@ -395,6 +402,7 @@ export const ProfilePage: React.FC = () => {
                   </h1>
                   <p className="text-xs font-mono text-amber-400 font-bold">
                     {getRankName(player?.rank_tier ?? null)}
+                    {player?.leaderboard_rank ? ` · Top #${player.leaderboard_rank}` : ''}
                   </p>
                 </div>
               </div>
@@ -418,6 +426,14 @@ export const ProfilePage: React.FC = () => {
                 </div>
               </div>
             </div>
+
+            <MmrBadge
+              accountId={accountId}
+              resolution={mmrResolution}
+              onSaveExactMmr={saveExactMmr}
+              onResetExactMmr={resetExactMmr}
+              onSynced={refetchPlayer}
+            />
           </div>
 
           {/* Last Match Highlight Card */}

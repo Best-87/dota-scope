@@ -336,6 +336,10 @@ export function invalidateMatchCache(matchId: number): void {
   shortResponseCache.delete(`${BASE_URL}/matches/${matchId}`);
 }
 
+export function invalidatePlayerCache(accountId: number): void {
+  shortResponseCache.delete(`${BASE_URL}/players/${accountId}`);
+}
+
 function buildFriendlyHttpMessage(status: number, statusText: string, apiErrorDetail?: string): string {
   if (status === 429) {
     return 'Límite de peticiones de OpenDota alcanzado (429). Reintenta en unos segundos.';
@@ -509,9 +513,10 @@ export async function searchPlayers(query: string): Promise<SearchResult[]> {
 /**
  * Fetches player profile information.
  */
-export async function getPlayer(accountId: number): Promise<Player> {
+export async function getPlayer(accountId: number, forceRefresh = false): Promise<Player> {
   const data = await fetchWithRetry<Player>(`${BASE_URL}/players/${accountId}`, undefined, {
     ttlMs: 30_000,
+    skipCache: forceRefresh,
   });
   return {
     ...data,
@@ -519,6 +524,17 @@ export async function getPlayer(accountId: number): Promise<Player> {
     personaname: data.profile?.personaname ?? data.personaname ?? '',
     avatarfull: data.profile?.avatarfull ?? data.avatarfull ?? '',
   };
+}
+
+/**
+ * Triggers OpenDota to refresh a player's Steam profile, medal (rank_tier), and recent matches
+ * via POST /players/{account_id}/refresh, then invalidates the local GET cache.
+ */
+export async function refreshOpenDotaPlayer(accountId: number): Promise<void> {
+  invalidatePlayerCache(accountId);
+  await fetchWithRetry<unknown>(`${BASE_URL}/players/${accountId}/refresh`, {
+    method: 'POST',
+  });
 }
 
 /**

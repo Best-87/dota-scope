@@ -127,7 +127,7 @@ export const PlayerProvider: React.FC<PlayerProviderProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const data = await getPlayer(accountId);
+      const data = await getPlayer(accountId, true);
       setPlayer(data);
       // Update history once we have the profile data
       const personaname =
