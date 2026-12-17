@@ -10,19 +10,28 @@ import {
   Clock,
   Sparkles,
   AlertTriangle,
+  Share2,
+  ChevronRight,
+  Check,
 } from 'lucide-react';
 import { usePlayer } from '../hooks/usePlayer';
 import { usePlayerContext } from '../context/PlayerContext';
 import { useMatches } from '../hooks/useMatches';
-import { getHeroes } from '../api/opendota';
-import type { HeroStats } from '../api/types';
+import { getHeroes, getMatch } from '../api/opendota';
+import type { HeroStats, MatchDetail } from '../api/types';
 import {
   didWin,
+  isRadiant,
   getRankName,
+  getRankMedalIcons,
+  getGameModeName,
   formatDuration,
+  formatRelativeDayTime,
+  countStandingTowers,
   resolveHeroPortraitUrl,
   resolveHeroFullBodyUrl,
 } from '../utils/formatting';
+import { getCachedMatchFromDb, saveCachedMatchToDb } from '../utils/matchCacheDb';
 import HeroIcon from '../components/common/HeroIcon';
 import Loading from '../components/common/Loading';
 import NemesisAndPrey from '../components/dashboard/NemesisAndPrey';
@@ -43,6 +52,37 @@ export const ProfilePage: React.FC = () => {
   const { heroes, getHeroName } = useConstants();
   const [recentHeroes, setRecentHeroes] = useState<HeroStats[]>([]);
   const [failedRenderHeroId, setFailedRenderHeroId] = useState<number | null>(null);
+  const [lastMatchDetail, setLastMatchDetail] = useState<MatchDetail | null>(null);
+  const [shareCopied, setShareCopied] = useState(false);
+
+  const latestMatchId = matches[0]?.match_id ?? null;
+
+  useEffect(() => {
+    if (!latestMatchId) {
+      setLastMatchDetail(null);
+      return;
+    }
+    let active = true;
+    (async () => {
+      try {
+        const cached = await getCachedMatchFromDb(latestMatchId);
+        if (cached && active) {
+          setLastMatchDetail(cached.data);
+          return;
+        }
+        const detail = await getMatch(latestMatchId);
+        if (active && detail) {
+          setLastMatchDetail(detail);
+          void saveCachedMatchToDb(detail);
+        }
+      } catch {
+        // Non-blocking: card gracefully uses RecentMatch telemetry
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [latestMatchId]);
 
   useEffect(() => {
     if (!accountId) return;
@@ -365,54 +405,75 @@ export const ProfilePage: React.FC = () => {
         <AnalysisPage />
       ) : (
         <div className="space-y-6">
-          {/* Player Summary Card (Rank only) */}
-          <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-5 shadow-xl">
-            <div className="flex items-center justify-between gap-4 flex-wrap">
-              <div className="flex items-center gap-4">
-                {player?.profile?.avatarfull && (
-                  <img
-                    src={player.profile.avatarfull}
-                    alt={player.profile.personaname}
-                    className="w-14 h-14 rounded-2xl border border-amber-500/30 object-cover"
-                  />
-                )}
-                <div>
-                  <h1 className="text-xl font-black text-white tracking-tight">
-                    {player?.profile?.personaname || `Jugador #${accountId}`}
-                  </h1>
-                  <div className="mt-1 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-amber-500/10 border border-amber-500/25 text-xs font-mono text-amber-300 font-bold">
-                    <span>{getRankName(player?.rank_tier ?? null)}</span>
-                    {player?.leaderboard_rank && (
-                      <span className="text-rose-300 border-l border-amber-500/25 pl-1.5">
-                        Top #{player.leaderboard_rank}
-                      </span>
+          {/* Player Summary Card with Official Rank Medal */}
+          {(() => {
+            const medal = getRankMedalIcons(player?.rank_tier ?? null);
+            return (
+              <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-5 shadow-xl">
+                <div className="flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    {player?.profile?.avatarfull && (
+                      <img
+                        src={player.profile.avatarfull}
+                        alt={player.profile.personaname}
+                        className="w-14 h-14 rounded-full border border-white/15 object-cover flex-shrink-0"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <h1 className="text-lg sm:text-xl font-black text-white tracking-tight truncate">
+                        {player?.profile?.personaname || `Jugador #${accountId}`}
+                      </h1>
+                      <p className="text-xs sm:text-sm font-bold text-amber-400 truncate">
+                        {getRankName(player?.rank_tier ?? null)}
+                        {player?.leaderboard_rank ? ` · Top #${player.leaderboard_rank}` : ''}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Official Valve Rank Medal Emblem */}
+                  <div
+                    className="relative w-14 h-14 flex-shrink-0 flex items-center justify-center"
+                    title={getRankName(player?.rank_tier ?? null)}
+                  >
+                    <img
+                      src={medal.iconUrl}
+                      alt={getRankName(player?.rank_tier ?? null)}
+                      className="w-12 h-12 object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.6)]"
+                    />
+                    {medal.starUrl && (
+                      <img
+                        src={medal.starUrl}
+                        alt=""
+                        aria-hidden="true"
+                        className="absolute inset-0 m-auto w-12 h-12 object-contain pointer-events-none"
+                      />
                     )}
                   </div>
                 </div>
-              </div>
 
-              <div className="flex items-center gap-6 text-center">
-                <div>
-                  <div className={`text-lg font-black font-mono ${Number(overallWr) >= 50 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                    {overallWr}%
+                <div className="grid grid-cols-3 gap-4 pt-4 mt-4 border-t border-white/[0.06]">
+                  <div>
+                    <div className={`text-lg font-black font-mono ${Number(overallWr) >= 50 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                      {overallWr}%
+                    </div>
+                    <div className="text-[11px] text-slate-400">Victorias %</div>
                   </div>
-                  <div className="text-[11px] text-slate-400">Victorias %</div>
-                </div>
-                <div>
-                  <div className="text-lg font-black font-mono text-white">{totalMatches}</div>
-                  <div className="text-[11px] text-slate-400">Partidas</div>
-                </div>
-                <div>
-                  <div className="text-lg font-black font-mono text-slate-200">
-                    {winLoss?.win || 0}-{winLoss?.lose || 0}
+                  <div>
+                    <div className="text-lg font-black font-mono text-white">{totalMatches}</div>
+                    <div className="text-[11px] text-slate-400">Partidas</div>
                   </div>
-                  <div className="text-[11px] text-slate-400">W-L</div>
+                  <div>
+                    <div className="text-lg font-black font-mono text-slate-100">
+                      {winLoss?.win || 0}-{winLoss?.lose || 0}
+                    </div>
+                    <div className="text-[11px] text-slate-400">W-L</div>
+                  </div>
                 </div>
               </div>
-            </div>
-          </div>
+            );
+          })()}
 
-          {/* Last Match Highlight Card with Full-Body Hero Showcase */}
+          {/* Last Match Highlight Card — Screenshot Style with Floating Full-Body Render */}
           {lastMatch && (() => {
             const portraitImg = getHeroImg(lastMatch.hero_id);
             const fullBodyUrl = resolveHeroFullBodyUrl(heroes, lastMatch.hero_id);
@@ -420,46 +481,142 @@ export const ProfilePage: React.FC = () => {
               Boolean(fullBodyUrl) && failedRenderHeroId !== lastMatch.hero_id;
             const showcaseUrl = usingFullBody ? fullBodyUrl : portraitImg;
             const heroName = getHeroName(lastMatch.hero_id);
-            const heroMeta = heroes?.[lastMatch.hero_id] as
-              | { primary_attr?: string; attack_type?: string }
-              | undefined;
-            const attrLabel =
-              heroMeta?.primary_attr === 'str'
-                ? 'Fuerza'
-                : heroMeta?.primary_attr === 'agi'
-                  ? 'Agilidad'
-                  : heroMeta?.primary_attr === 'int'
-                    ? 'Inteligencia'
-                    : heroMeta?.primary_attr === 'all'
-                      ? 'Universal'
-                      : '';
+            const modeLabel = getGameModeName(lastMatch.game_mode)
+              .replace('All Pick', 'All Pick')
+              .replace('Ranked All Pick', 'Ranked');
+            const isRecentMatch =
+              Date.now() / 1000 - lastMatch.start_time < 86400;
+
+            // Real team context from MatchDetail when available
+            const detailMatched =
+              lastMatchDetail && lastMatchDetail.match_id === lastMatch.match_id
+                ? lastMatchDetail
+                : null;
+            const playerIsRadiant = isRadiant(lastMatch.player_slot);
+
+            let headline = lastMatchWon
+              ? lastMatch.kills >= 10
+                ? 'Dominio total'
+                : 'Victoria sólida'
+              : lastMatch.deaths >= 8
+                ? 'Demasiadas muertes'
+                : 'Derrota ajustada';
+
+            let summaryText = '';
+            let enemyHeroes: number[] = [];
+
+            if (detailMatched && Array.isArray(detailMatched.players)) {
+              const allies = detailMatched.players.filter(
+                (p) => isRadiant(p.player_slot) === playerIsRadiant
+              );
+              const enemies = detailMatched.players.filter(
+                (p) => isRadiant(p.player_slot) !== playerIsRadiant
+              );
+              enemyHeroes = enemies.map((e) => e.hero_id).filter((id) => id > 0);
+
+              const myScore = playerIsRadiant
+                ? detailMatched.radiant_score
+                : detailMatched.dire_score;
+              const enemyScore = playerIsRadiant
+                ? detailMatched.dire_score
+                : detailMatched.radiant_score;
+
+              const allyNw = allies.reduce((s, p) => s + (p.net_worth || 0), 0);
+              const enemyNw = enemies.reduce((s, p) => s + (p.net_worth || 0), 0);
+              const nwDiff = allyNw - enemyNw;
+
+              const myTowersStanding = countStandingTowers(
+                playerIsRadiant
+                  ? detailMatched.tower_status_radiant
+                  : detailMatched.tower_status_dire
+              );
+              const enemyTowersStanding = countStandingTowers(
+                playerIsRadiant
+                  ? detailMatched.tower_status_dire
+                  : detailMatched.tower_status_radiant
+              );
+
+              if (!lastMatchWon && nwDiff <= -15000) {
+                headline = 'Superados';
+              } else if (lastMatchWon && nwDiff >= 15000) {
+                headline = 'Dominio absoluto';
+              }
+
+              const nwStr = `${(Math.abs(nwDiff) / 1000).toFixed(1)}k`;
+              if (lastMatchWon) {
+                const towerPart =
+                  enemyTowersStanding !== null
+                    ? `; derribaron ${11 - enemyTowersStanding} de 11 torres rivales.`
+                    : '.';
+                summaryText = `${myScore}–${enemyScore} en bajas y ${nwStr} de ventaja económica al final${towerPart}`;
+              } else {
+                const towerPart =
+                  myTowersStanding !== null
+                    ? `; tu equipo perdió ${11 - myTowersStanding} de 11 torres.`
+                    : '.';
+                summaryText = `${myScore}–${enemyScore} en bajas y ${nwStr} por debajo en valor neto al final${towerPart}`;
+              }
+            } else {
+              const gpmText =
+                typeof lastMatch.gold_per_min === 'number' && lastMatch.gold_per_min > 0
+                  ? `${lastMatch.gold_per_min} GPM`
+                  : null;
+              const xpmText =
+                typeof lastMatch.xp_per_min === 'number' && lastMatch.xp_per_min > 0
+                  ? `${lastMatch.xp_per_min} XPM`
+                  : null;
+              const parts = [gpmText, xpmText, `${lastMatch.last_hits} LH`].filter(Boolean);
+              summaryText = parts.join(' · ');
+            }
+
+            const handleShareMatch = async () => {
+              const matchUrl = `${window.location.origin}${window.location.pathname}#/match/${lastMatch.match_id}`;
+              const text = `DotaScope — ${heroName} (${lastMatchWon ? 'Victoria' : 'Derrota'} ${lastMatch.kills}/${lastMatch.deaths}/${lastMatch.assists}) en #${lastMatch.match_id}`;
+              try {
+                if (typeof navigator !== 'undefined' && navigator.share) {
+                  await navigator.share({ title: `Partida #${lastMatch.match_id}`, text, url: matchUrl });
+                  return;
+                }
+                if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                  await navigator.clipboard.writeText(`${text} ${matchUrl}`);
+                  setShareCopied(true);
+                  setTimeout(() => setShareCopied(false), 2000);
+                }
+              } catch {
+                // Ignore cancelled native share dialog
+              }
+            };
+
             return (
               <div
-                className={`relative overflow-hidden bg-gradient-to-br from-[#141a29] via-[#0e121b] to-[#0a0d14] border rounded-2xl p-5 shadow-xl ${
-                  lastMatchWon ? 'border-emerald-500/25' : 'border-rose-500/25'
+                className={`relative overflow-hidden rounded-2xl p-5 shadow-xl border ${
+                  lastMatchWon
+                    ? 'bg-gradient-to-br from-[#11211d] via-[#0d151b] to-[#0a0d14] border-emerald-500/25'
+                    : 'bg-gradient-to-br from-[#23131e] via-[#13121c] to-[#0b0d14] border-rose-500/25'
                 }`}
               >
-                {/* Ambient Hero Splash Backdrop */}
-                {portraitImg && (
-                  <div className="pointer-events-none absolute inset-y-0 right-0 w-2/3 sm:w-1/2 opacity-15">
-                    <img
-                      src={portraitImg}
-                      alt=""
-                      aria-hidden="true"
-                      className="w-full h-full object-cover object-center scale-105"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-r from-[#121725] via-[#101420]/70 to-transparent" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#0a0d14] via-transparent to-[#131826]/60" />
-                  </div>
-                )}
-
-                <div className="relative z-10 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-5">
-                  <div className="space-y-2.5 flex-1 min-w-0">
-                    <div className="flex items-center gap-2 text-[11px] font-mono text-slate-400 uppercase tracking-wider flex-wrap">
-                      <span>Última partida</span>
+                {/* Header: ÚLTIMA PARTIDA · AYER HH:mm · NUEVA */}
+                <div className="flex items-center gap-2 text-[11px] font-mono text-slate-400 uppercase tracking-wider mb-3 flex-wrap">
+                  <span>Última partida</span>
+                  {lastMatch.start_time > 0 && (
+                    <>
                       <span>·</span>
+                      <span>{formatRelativeDayTime(lastMatch.start_time)}</span>
+                    </>
+                  )}
+                  {isRecentMatch && (
+                    <span className="px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/35 text-sky-300 font-bold text-[10px]">
+                      NUEVA
+                    </span>
+                  )}
+                </div>
+
+                {/* Main side-by-side row: Left Match Info + Right Floating Full-Body Hero */}
+                <div className="flex items-center justify-between gap-2 sm:gap-4">
+                  <div className="space-y-2 flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span
-                        className={`px-2 py-0.5 rounded font-black text-[10px] ${
+                        className={`px-2 py-0.5 rounded-full font-black text-[10px] tracking-wider ${
                           lastMatchWon
                             ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/35'
                             : 'bg-rose-500/20 text-rose-300 border border-rose-500/35'
@@ -467,107 +624,118 @@ export const ProfilePage: React.FC = () => {
                       >
                         {lastMatchWon ? 'VICTORIA' : 'DERROTA'}
                       </span>
-                      <span className="text-amber-300 font-bold truncate">{heroName}</span>
+                      <span className="text-sm font-black text-white truncate">{heroName}</span>
+                      <span className="px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/10 text-[10px] font-semibold text-slate-300">
+                        {modeLabel}
+                      </span>
                     </div>
 
-                    <h2 className="text-xl font-black text-white tracking-tight">
-                      {lastMatchWon
-                        ? lastMatch.kills >= 10
-                          ? 'Dominio total en la partida'
-                          : 'Victoria sólida'
-                        : lastMatch.deaths >= 8
-                          ? 'Demasiadas muertes clave'
-                          : 'Derrota ajustada'}
+                    <h2 className="text-2xl font-black text-white tracking-tight leading-tight">
+                      {headline}
                     </h2>
 
-                    <div className="grid grid-cols-4 gap-3 pt-1 max-w-sm">
-                      <div>
-                        <div className="text-[10px] text-slate-500 uppercase font-bold">Bajas</div>
-                        <div className="text-base font-black font-mono text-white">{lastMatch.kills}</div>
-                      </div>
-                      <div>
-                        <div className="text-[10px] text-slate-500 uppercase font-bold">Muertes</div>
-                        <div className="text-base font-black font-mono text-rose-400">{lastMatch.deaths}</div>
-                      </div>
-                      <div>
-                        <div className="text-[10px] text-slate-500 uppercase font-bold">Asistencias</div>
-                        <div className="text-base font-black font-mono text-white">{lastMatch.assists}</div>
-                      </div>
-                      <div>
-                        <div className="text-[10px] text-slate-500 uppercase font-bold">Duración</div>
-                        <div className="text-base font-black font-mono text-slate-200">
-                          {formatDuration(lastMatch.duration)}
-                        </div>
-                      </div>
-                    </div>
+                    {summaryText && (
+                      <p className="text-xs sm:text-sm text-slate-300/90 leading-relaxed max-w-md">
+                        {summaryText}
+                      </p>
+                    )}
                   </div>
 
-                  {/* Full-Body Hero Artwork Showcase (unobstructed face & full figure) */}
-                  <div
-                    className={`relative rounded-xl overflow-hidden border shadow-lg flex-shrink-0 w-full sm:w-56 flex flex-col bg-gradient-to-b from-[#111727]/90 via-[#0b0f18] to-[#080b11] ${
-                      lastMatchWon
-                        ? 'border-emerald-400/35 shadow-emerald-950/40'
-                        : 'border-rose-400/35 shadow-rose-950/40'
-                    }`}
-                  >
-                    <div className="relative h-44 sm:h-48 w-full flex items-center justify-center p-2 overflow-hidden">
-                      <div
-                        className={`pointer-events-none absolute inset-x-4 bottom-2 h-16 rounded-full blur-2xl opacity-45 ${
-                          lastMatchWon ? 'bg-emerald-500/30' : 'bg-rose-500/30'
-                        }`}
-                      />
-                      {showcaseUrl ? (
-                        <img
-                          src={showcaseUrl}
-                          alt={heroName}
-                          onError={() => {
-                            if (usingFullBody) {
-                              setFailedRenderHeroId(lastMatch.hero_id);
-                            }
-                          }}
-                          className={
-                            usingFullBody
-                              ? 'relative z-10 max-h-full max-w-full w-auto h-full object-contain object-center drop-shadow-[0_10px_22px_rgba(0,0,0,0.85)]'
-                              : 'relative z-10 w-full h-full object-cover object-top rounded-lg'
+                  {/* Floating Unobstructed Full-Body Hero Render */}
+                  <div className="relative flex-shrink-0 w-32 h-36 sm:w-48 sm:h-48 flex items-center justify-center">
+                    <div
+                      className={`pointer-events-none absolute inset-4 rounded-full blur-2xl opacity-35 ${
+                        lastMatchWon ? 'bg-emerald-500/30' : 'bg-rose-500/30'
+                      }`}
+                    />
+                    {showcaseUrl ? (
+                      <img
+                        src={showcaseUrl}
+                        alt={heroName}
+                        onError={() => {
+                          if (usingFullBody) {
+                            setFailedRenderHeroId(lastMatch.hero_id);
                           }
-                        />
-                      ) : (
-                        <HeroIcon heroId={lastMatch.hero_id} size="xl" />
-                      )}
-                    </div>
+                        }}
+                        className={
+                          usingFullBody
+                            ? 'relative z-10 max-h-full max-w-full w-auto h-full object-contain object-center drop-shadow-[0_12px_22px_rgba(0,0,0,0.85)]'
+                            : 'relative z-10 w-full h-24 sm:h-28 object-cover object-top rounded-xl border border-white/10'
+                        }
+                      />
+                    ) : (
+                      <HeroIcon heroId={lastMatch.hero_id} size="xl" />
+                    )}
+                  </div>
+                </div>
 
-                    <div className="px-3 py-2 bg-[#070a10]/95 border-t border-white/[0.06] flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="text-xs font-black text-white truncate">
-                          {heroName}
-                        </div>
-                        {attrLabel && (
-                          <div className="text-[10px] font-mono text-amber-300/90">
-                            {attrLabel}
-                          </div>
-                        )}
-                      </div>
-                      <span
-                        className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-white/[0.04] border flex-shrink-0 ${
-                          lastMatchWon
-                            ? 'text-emerald-300 border-emerald-500/40'
-                            : 'text-rose-300 border-rose-500/40'
-                        }`}
-                      >
-                        {lastMatch.kills}/{lastMatch.deaths}/{lastMatch.assists}
-                      </span>
+                {/* 4-Column Match Stats */}
+                <div className="grid grid-cols-4 gap-3 pt-4 mt-2 border-t border-white/[0.06]">
+                  <div>
+                    <div className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Bajas</div>
+                    <div className="text-lg font-black font-mono text-white">{lastMatch.kills}</div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Muertes</div>
+                    <div className="text-lg font-black font-mono text-rose-400">{lastMatch.deaths}</div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Asistencias</div>
+                    <div className="text-lg font-black font-mono text-white">{lastMatch.assists}</div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Duración</div>
+                    <div className="text-lg font-black font-mono text-slate-100">
+                      {formatDuration(lastMatch.duration)}
                     </div>
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => navigate(`/match/${lastMatch.match_id}`)}
-                  className="relative z-10 mt-4 w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-sm transition shadow-md"
-                >
-                  <span>{lastMatchWon ? 'Ver análisis de la victoria' : 'Ver por qué perdiste'}</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
+                {/* Primary CTA + Share */}
+                <div className="mt-4 flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/match/${lastMatch.match_id}`)}
+                    className="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-black text-sm transition shadow-md"
+                  >
+                    <span>{lastMatchWon ? 'Ver análisis de la victoria' : 'Ver por qué perdiste'}</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleShareMatch}
+                    title="Compartir partida"
+                    aria-label="Compartir partida"
+                    className="w-11 h-10 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-slate-200 flex items-center justify-center transition flex-shrink-0"
+                  >
+                    {shareCopied ? <Check className="w-4 h-4 text-emerald-400" /> : <Share2 className="w-4 h-4" />}
+                  </button>
+                </div>
+
+                {/* Opposing Lineup Bar (when real match players are loaded) */}
+                {enemyHeroes.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/match/${lastMatch.match_id}`)}
+                    className="mt-3 w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-black/35 hover:bg-black/50 border border-amber-500/35 transition text-left"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="flex items-center -space-x-1 flex-shrink-0">
+                        {enemyHeroes.slice(0, 5).map((eid, idx) => (
+                          <div key={`${eid}-${idx}`} className="ring-1 ring-slate-950 rounded">
+                            <HeroIcon heroId={eid} size="sm" />
+                          </div>
+                        ))}
+                      </div>
+                      <span className="text-xs font-bold text-slate-100 leading-snug">
+                        {lastMatchWon
+                          ? 'Ver análisis táctico contra el equipo rival'
+                          : 'Cómo lidiar contra el equipo que te ganó'}
+                      </span>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-amber-400 flex-shrink-0" />
+                  </button>
+                )}
               </div>
             );
           })()}

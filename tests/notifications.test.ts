@@ -7,7 +7,12 @@ import {
   shouldSendNotificationByPrefs,
   type DotaNotification,
 } from '../src/utils/notifications.ts';
-import { resolveHeroPortraitUrl, resolveHeroFullBodyUrl } from '../src/utils/formatting.ts';
+import {
+  resolveHeroPortraitUrl,
+  resolveHeroFullBodyUrl,
+  getRankMedalIcons,
+  countStandingTowers,
+} from '../src/utils/formatting.ts';
 
 function makeNotif(overrides: Partial<DotaNotification> = {}): DotaNotification {
   return {
@@ -123,4 +128,26 @@ test('resolveHeroFullBodyUrl resuelve render 3D completo de Valve desde name o i
     'https://cdn.cloudflare.steamstatic.com/apps/dota2/videos/dota_react/heroes/renders/skeleton_king.png'
   );
   assert.equal(resolveHeroFullBodyUrl(heroes, 999), '');
+});
+
+test('getRankMedalIcons resuelve medalla y estrellas oficiales sin errores', () => {
+  assert.deepEqual(getRankMedalIcons(22), {
+    iconUrl: 'https://www.opendota.com/assets/images/dota2/rank_icons/rank_icon_2.png',
+    starUrl: 'https://www.opendota.com/assets/images/dota2/rank_icons/rank_star_2.png',
+  });
+  assert.deepEqual(getRankMedalIcons(80), {
+    iconUrl: 'https://www.opendota.com/assets/images/dota2/rank_icons/rank_icon_8.png',
+    starUrl: null,
+  });
+  assert.deepEqual(getRankMedalIcons(null), {
+    iconUrl: 'https://www.opendota.com/assets/images/dota2/rank_icons/rank_icon_0.png',
+    starUrl: null,
+  });
+});
+
+test('countStandingTowers cuenta las torres en pie sobre 11 bits', () => {
+  assert.equal(countStandingTowers(0x7ff), 11);
+  assert.equal(countStandingTowers(0), 0);
+  assert.equal(countStandingTowers(0b00000000111), 3);
+  assert.equal(countStandingTowers(null), null);
 });

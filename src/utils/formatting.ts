@@ -254,3 +254,69 @@ export function resolveHeroFullBodyUrl(
   if (!heroKey) return '';
   return `${OPENDOTA_CDN}/apps/dota2/videos/dota_react/heroes/renders/${heroKey}.png`;
 }
+
+/**
+ * Formats a match timestamp as "HOY HH:mm", "AYER HH:mm", or "15 DIC HH:mm" in Spanish.
+ */
+export function formatRelativeDayTime(timestamp: number): string {
+  if (!timestamp || Number.isNaN(timestamp)) return '';
+  const ms = timestamp < 1e11 ? timestamp * 1000 : timestamp;
+  const target = new Date(ms);
+  const timeStr = target.toLocaleTimeString('es-ES', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startOfTarget = new Date(target.getFullYear(), target.getMonth(), target.getDate()).getTime();
+  const dayDiff = Math.round((startOfToday - startOfTarget) / 86400000);
+
+  if (dayDiff === 0) return `HOY ${timeStr}`;
+  if (dayDiff === 1) return `AYER ${timeStr}`;
+
+  const datePart = target
+    .toLocaleDateString('es-ES', { day: '2-digit', month: 'short' })
+    .replace('.', '')
+    .toUpperCase();
+  return `${datePart} ${timeStr}`;
+}
+
+/**
+ * Resolves OpenDota rank medal and star overlay icon URLs for a Valve rank_tier.
+ */
+export function getRankMedalIcons(rankTier?: number | null): {
+  iconUrl: string;
+  starUrl: string | null;
+} {
+  if (!rankTier || !Number.isFinite(rankTier) || rankTier <= 0) {
+    return {
+      iconUrl: 'https://www.opendota.com/assets/images/dota2/rank_icons/rank_icon_0.png',
+      starUrl: null,
+    };
+  }
+  const tier = Math.min(8, Math.max(1, Math.floor(rankTier / 10)));
+  const stars = rankTier % 10;
+  return {
+    iconUrl: `https://www.opendota.com/assets/images/dota2/rank_icons/rank_icon_${tier}.png`,
+    starUrl:
+      tier <= 7 && stars >= 1 && stars <= 5
+        ? `https://www.opendota.com/assets/images/dota2/rank_icons/rank_star_${stars}.png`
+        : null,
+  };
+}
+
+/**
+ * Counts how many of the 11 team towers remain standing from a Dota 2 tower_status bitmask.
+ */
+export function countStandingTowers(bitmask?: number | null): number | null {
+  if (typeof bitmask !== 'number' || !Number.isFinite(bitmask) || bitmask < 0) return null;
+  let bits = Math.floor(bitmask) & 0x7ff;
+  let standing = 0;
+  while (bits > 0) {
+    standing += bits & 1;
+    bits >>= 1;
+  }
+  return standing;
+}
