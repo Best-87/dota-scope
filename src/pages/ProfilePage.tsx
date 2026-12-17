@@ -16,7 +16,13 @@ import { usePlayerContext } from '../context/PlayerContext';
 import { useMatches } from '../hooks/useMatches';
 import { getHeroes } from '../api/opendota';
 import type { HeroStats } from '../api/types';
-import { didWin, getRankName, formatDuration, resolveHeroPortraitUrl } from '../utils/formatting';
+import {
+  didWin,
+  getRankName,
+  formatDuration,
+  resolveHeroPortraitUrl,
+  resolveHeroFullBodyUrl,
+} from '../utils/formatting';
 import HeroIcon from '../components/common/HeroIcon';
 import Loading from '../components/common/Loading';
 import NemesisAndPrey from '../components/dashboard/NemesisAndPrey';
@@ -36,6 +42,7 @@ export const ProfilePage: React.FC = () => {
   const { matches } = useMatches(accountId, matchFilters);
   const { heroes, getHeroName } = useConstants();
   const [recentHeroes, setRecentHeroes] = useState<HeroStats[]>([]);
+  const [failedRenderHeroId, setFailedRenderHeroId] = useState<number | null>(null);
 
   useEffect(() => {
     if (!accountId) return;
@@ -405,9 +412,13 @@ export const ProfilePage: React.FC = () => {
             </div>
           </div>
 
-          {/* Last Match Highlight Card with Hero Showcase */}
+          {/* Last Match Highlight Card with Full-Body Hero Showcase */}
           {lastMatch && (() => {
-            const heroImg = getHeroImg(lastMatch.hero_id);
+            const portraitImg = getHeroImg(lastMatch.hero_id);
+            const fullBodyUrl = resolveHeroFullBodyUrl(heroes, lastMatch.hero_id);
+            const usingFullBody =
+              Boolean(fullBodyUrl) && failedRenderHeroId !== lastMatch.hero_id;
+            const showcaseUrl = usingFullBody ? fullBodyUrl : portraitImg;
             const heroName = getHeroName(lastMatch.hero_id);
             const heroMeta = heroes?.[lastMatch.hero_id] as
               | { primary_attr?: string; attack_type?: string }
@@ -429,10 +440,10 @@ export const ProfilePage: React.FC = () => {
                 }`}
               >
                 {/* Ambient Hero Splash Backdrop */}
-                {heroImg && (
-                  <div className="pointer-events-none absolute inset-y-0 right-0 w-2/3 sm:w-1/2 opacity-20">
+                {portraitImg && (
+                  <div className="pointer-events-none absolute inset-y-0 right-0 w-2/3 sm:w-1/2 opacity-15">
                     <img
-                      src={heroImg}
+                      src={portraitImg}
                       alt=""
                       aria-hidden="true"
                       className="w-full h-full object-cover object-center scale-105"
@@ -442,7 +453,7 @@ export const ProfilePage: React.FC = () => {
                   </div>
                 )}
 
-                <div className="relative z-10 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+                <div className="relative z-10 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-5">
                   <div className="space-y-2.5 flex-1 min-w-0">
                     <div className="flex items-center gap-2 text-[11px] font-mono text-slate-400 uppercase tracking-wider flex-wrap">
                       <span>Última partida</span>
@@ -491,29 +502,43 @@ export const ProfilePage: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Framed Hero Artwork Showcase (visible on mobile and desktop) */}
+                  {/* Full-Body Hero Artwork Showcase (unobstructed face & full figure) */}
                   <div
-                    className={`relative rounded-xl overflow-hidden border shadow-lg flex-shrink-0 w-full sm:w-44 h-28 bg-[#0b0e15] ${
+                    className={`relative rounded-xl overflow-hidden border shadow-lg flex-shrink-0 w-full sm:w-56 flex flex-col bg-gradient-to-b from-[#111727]/90 via-[#0b0f18] to-[#080b11] ${
                       lastMatchWon
                         ? 'border-emerald-400/35 shadow-emerald-950/40'
                         : 'border-rose-400/35 shadow-rose-950/40'
                     }`}
                   >
-                    {heroImg ? (
-                      <img
-                        src={heroImg}
-                        alt={heroName}
-                        className="w-full h-full object-cover object-top"
+                    <div className="relative h-44 sm:h-48 w-full flex items-center justify-center p-2 overflow-hidden">
+                      <div
+                        className={`pointer-events-none absolute inset-x-4 bottom-2 h-16 rounded-full blur-2xl opacity-45 ${
+                          lastMatchWon ? 'bg-emerald-500/30' : 'bg-rose-500/30'
+                        }`}
                       />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center">
+                      {showcaseUrl ? (
+                        <img
+                          src={showcaseUrl}
+                          alt={heroName}
+                          onError={() => {
+                            if (usingFullBody) {
+                              setFailedRenderHeroId(lastMatch.hero_id);
+                            }
+                          }}
+                          className={
+                            usingFullBody
+                              ? 'relative z-10 max-h-full max-w-full w-auto h-full object-contain object-center drop-shadow-[0_10px_22px_rgba(0,0,0,0.85)]'
+                              : 'relative z-10 w-full h-full object-cover object-top rounded-lg'
+                          }
+                        />
+                      ) : (
                         <HeroIcon heroId={lastMatch.hero_id} size="xl" />
-                      </div>
-                    )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
-                    <div className="absolute bottom-2 left-2.5 right-2.5 flex items-end justify-between gap-2">
+                      )}
+                    </div>
+
+                    <div className="px-3 py-2 bg-[#070a10]/95 border-t border-white/[0.06] flex items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="text-xs font-black text-white truncate drop-shadow">
+                        <div className="text-xs font-black text-white truncate">
                           {heroName}
                         </div>
                         {attrLabel && (
@@ -523,7 +548,7 @@ export const ProfilePage: React.FC = () => {
                         )}
                       </div>
                       <span
-                        className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-black/60 border ${
+                        className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-white/[0.04] border flex-shrink-0 ${
                           lastMatchWon
                             ? 'text-emerald-300 border-emerald-500/40'
                             : 'text-rose-300 border-rose-500/40'

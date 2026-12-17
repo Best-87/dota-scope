@@ -7,7 +7,7 @@ import {
   shouldSendNotificationByPrefs,
   type DotaNotification,
 } from '../src/utils/notifications.ts';
-import { resolveHeroPortraitUrl } from '../src/utils/formatting.ts';
+import { resolveHeroPortraitUrl, resolveHeroFullBodyUrl } from '../src/utils/formatting.ts';
 
 function makeNotif(overrides: Partial<DotaNotification> = {}): DotaNotification {
   return {
@@ -107,4 +107,20 @@ test('resolveHeroPortraitUrl resuelve rutas relativas, absolutas y ausentes', ()
   );
   assert.equal(resolveHeroPortraitUrl(heroes, 2), 'https://cdn.example.com/axe.png');
   assert.equal(resolveHeroPortraitUrl(heroes, 999), '');
+});
+
+test('resolveHeroFullBodyUrl resuelve render 3D completo de Valve desde name o img', () => {
+  const heroes = {
+    1: { name: 'npc_dota_hero_antimage', img: '/apps/dota2/images/dota_react/heroes/antimage.png?' },
+    42: { img: '/apps/dota2/images/dota_react/heroes/skeleton_king.png?' },
+  };
+  assert.equal(
+    resolveHeroFullBodyUrl(heroes, 1),
+    'https://cdn.cloudflare.steamstatic.com/apps/dota2/videos/dota_react/heroes/renders/antimage.png'
+  );
+  assert.equal(
+    resolveHeroFullBodyUrl(heroes, 42),
+    'https://cdn.cloudflare.steamstatic.com/apps/dota2/videos/dota_react/heroes/renders/skeleton_king.png'
+  );
+  assert.equal(resolveHeroFullBodyUrl(heroes, 999), '');
 });

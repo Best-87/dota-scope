@@ -46,6 +46,13 @@ export const MobileNav: React.FC = () => {
 
   const primaryItems = [
     {
+      to: activeId ? `/profile/${activeId}` : '/search',
+      label: 'Perfil',
+      icon: User,
+      disabled: !activeId,
+      highlight: true,
+    },
+    {
       to: activeId ? `/dashboard/${activeId}` : '/search',
       label: 'Dashboard',
       icon: LayoutDashboard,
@@ -56,13 +63,6 @@ export const MobileNav: React.FC = () => {
       label: 'Mis Héroes',
       icon: Shield,
       disabled: !activeId,
-    },
-    {
-      to: activeId ? `/profile/${activeId}` : '/search',
-      label: 'Perfil',
-      icon: User,
-      disabled: !activeId,
-      highlight: true,
     },
     {
       to: '/draft',

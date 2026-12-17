@@ -2,7 +2,7 @@ import React, { lazy, Suspense, useCallback } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import Layout from './components/layout/Layout';
 import SearchPage from './pages/SearchPage';
-import DashboardPage from './pages/DashboardPage';
+import ProfilePage from './pages/ProfilePage';
 import { usePlayerContext } from './context/PlayerContext';
 import Loading from './components/common/Loading';
 import { usePushNotifications } from './hooks/usePushNotifications';
@@ -11,9 +11,9 @@ import type { RecentMatch } from './api/types';
 import { getHeroNameById } from './utils/constants';
 
 // Lazy-load heavier routes to make initial bundle tiny & startup instant
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const HeroesPage = lazy(() => import('./pages/HeroesPage'));
 const AnalysisPage = lazy(() => import('./pages/AnalysisPage'));
-const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 const MatchPage = lazy(() => import('./pages/MatchPage'));
 const LegendPage = lazy(() => import('./pages/LegendPage'));
 const GuidesPage = lazy(() => import('./pages/GuidesPage'));
@@ -25,7 +25,7 @@ const MetaPage = lazy(() => import('./pages/MetaPage'));
 const RootRedirect: React.FC = () => {
   const { accountId } = usePlayerContext();
   if (accountId) {
-    return <Navigate to={`/dashboard/${accountId}`} replace />;
+    return <Navigate to={`/profile/${accountId}`} replace />;
   }
   return <Navigate to="/search" replace />;
 };
@@ -88,8 +88,12 @@ export const App: React.FC = () => {
         {/* Search Page */}
         <Route path="search" element={<SearchPage />} />
 
-        {/* Player Dashboard */}
-        <Route path="dashboard/:accountId" element={<DashboardPage />} />
+        {/* Player Dashboard (lazy-loaded) */}
+        <Route path="dashboard/:accountId" element={
+          <Suspense fallback={<Loading message="Cargando resumen e historial..." size="lg" />}>
+            <DashboardPage />
+          </Suspense>
+        } />
 
         {/* Heroes Performance Page */}
         <Route path="heroes/:accountId" element={
@@ -98,12 +102,8 @@ export const App: React.FC = () => {
           </Suspense>
         } />
 
-        {/* Profile Page (includes Análisis Pro) */}
-        <Route path="profile/:accountId" element={
-          <Suspense fallback={<Loading message="Cargando perfil del jugador..." size="lg" />}>
-            <ProfilePage />
-          </Suspense>
-        } />
+        {/* Profile Page (default home view + Análisis Pro) */}
+        <Route path="profile/:accountId" element={<ProfilePage />} />
 
         {/* Advanced Analysis Page */}
         <Route path="analysis/:accountId" element={

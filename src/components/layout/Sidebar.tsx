@@ -26,10 +26,10 @@ export const Sidebar: React.FC = () => {
     {
       label: 'Jugador',
       items: [
-        { to: '/search', label: 'Cambiar Jugador', icon: Search, disabled: false },
+        { to: activeId ? `/profile/${activeId}` : '/search', label: 'Perfil', icon: User, disabled: !activeId },
         { to: activeId ? `/dashboard/${activeId}` : '/search', label: 'Dashboard', icon: LayoutDashboard, disabled: !activeId },
         { to: activeId ? `/heroes/${activeId}` : '/search', label: 'Mis Héroes', icon: Shield, disabled: !activeId },
-        { to: activeId ? `/profile/${activeId}` : '/search', label: 'Perfil', icon: User, disabled: !activeId },
+        { to: '/search', label: 'Cambiar Jugador', icon: Search, disabled: false },
       ],
     },
     {

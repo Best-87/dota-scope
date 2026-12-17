@@ -97,7 +97,7 @@ export const SearchPage: React.FC = () => {
       if (steamAccountId && !isNaN(steamAccountId) && steamAccountId > 0) {
         setAccountId(steamAccountId);
         window.history.replaceState({}, '', window.location.pathname);
-        navigate(`/dashboard/${steamAccountId}`);
+        navigate(`/profile/${steamAccountId}`);
       }
     }
   }, []);
@@ -110,7 +110,7 @@ export const SearchPage: React.FC = () => {
     if (parsedId && !isNaN(Number(parsedId)) && parsedId.length <= 10) {
       const numId = Number(parsedId);
       setAccountId(numId);
-      navigate(`/dashboard/${numId}`);
+      navigate(`/profile/${numId}`);
       return;
     }
 
@@ -143,7 +143,7 @@ export const SearchPage: React.FC = () => {
 
   const handleSelectPlayer = (id: number) => {
     setAccountId(id);
-    navigate(`/dashboard/${id}`);
+    navigate(`/profile/${id}`);
   };
 
   const handleSteamLogin = () => {

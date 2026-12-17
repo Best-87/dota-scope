@@ -37,7 +37,7 @@ export const Header: React.FC = () => {
     if (parsedId && !isNaN(Number(parsedId))) {
       const numId = Number(parsedId);
       setAccountId(numId);
-      navigate(`/dashboard/${numId}`);
+      navigate(`/profile/${numId}`);
     } else {
       navigate(`/search?q=${encodeURIComponent(query)}`);
     }
@@ -47,7 +47,7 @@ export const Header: React.FC = () => {
   const handleSelectHistory = (id: number) => {
     setAccountId(id);
     setHistoryOpen(false);
-    navigate(`/dashboard/${id}`);
+    navigate(`/profile/${id}`);
   };
 
   const rankName = player?.rank_tier ? getRankName(player.rank_tier) : null;
@@ -62,7 +62,7 @@ export const Header: React.FC = () => {
       <div className="max-w-[1680px] mx-auto flex items-center justify-between gap-4">
         {/* Brand / Logo - High Polish Gaming Logo */}
         <Link
-          to={accountId ? `/dashboard/${accountId}` : '/search'}
+          to={accountId ? `/profile/${accountId}` : '/search'}
           className="flex items-center gap-3 group flex-shrink-0"
         >
           <div className="relative">

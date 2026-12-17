@@ -2,7 +2,7 @@
  * Formatting and game calculation utilities for DotaScope.
  */
 
-import { GAME_MODES, LANE_ROLES, LOBBY_TYPES, RANK_NAMES, getHeroImageUrl } from './constants';
+import { GAME_MODES, LANE_ROLES, LOBBY_TYPES, OPENDOTA_CDN, RANK_NAMES, getHeroImageUrl } from './constants';
 
 /**
  * Formats match duration in seconds to "MM:SS" or "H:MM:SS".
@@ -231,4 +231,26 @@ export function resolveHeroPortraitUrl(
   const hero = heroes?.[heroId];
   if (!hero) return '';
   return getHeroImageUrl(hero.img || hero.icon || '');
+}
+
+/**
+ * Resolves Valve's official full-body hero render (1440x1440 transparent PNG) from OpenDota constants.
+ */
+export function resolveHeroFullBodyUrl(
+  heroes: Record<number, { name?: string; img?: string; icon?: string } | undefined> | null | undefined,
+  heroId: number
+): string {
+  const hero = heroes?.[heroId];
+  if (!hero) return '';
+
+  let heroKey = '';
+  if (typeof hero.name === 'string' && hero.name.startsWith('npc_dota_hero_')) {
+    heroKey = hero.name.replace(/^npc_dota_hero_/, '');
+  } else if (typeof hero.img === 'string') {
+    const match = hero.img.match(/\/heroes\/([^/?]+)\./);
+    if (match) heroKey = match[1];
+  }
+
+  if (!heroKey) return '';
+  return `${OPENDOTA_CDN}/apps/dota2/videos/dota_react/heroes/renders/${heroKey}.png`;
 }
