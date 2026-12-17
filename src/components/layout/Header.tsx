@@ -6,13 +6,11 @@ import { parsePlayerId } from '../../utils/steamId';
 import { getRankName } from '../../utils/formatting';
 import { usePwaInstall } from '../../hooks/usePwaInstall';
 import { usePwaUpdate } from '../../hooks/usePwaUpdate';
-import { usePlayerMmr } from '../../hooks/usePlayerMmr';
 import { NotificationPanel } from '../notifications/NotificationPanel';
 
 export const Header: React.FC = () => {
   const navigate = useNavigate();
   const { player, accountId, loading, setAccountId, refetchPlayer, playerHistory } = usePlayerContext();
-  const { resolution: mmrResolution } = usePlayerMmr(accountId, player);
   const { isInstallable, installApp } = usePwaInstall();
   const { isUpdateAvailable, updateApp, isUpdating } = usePwaUpdate();
   const [searchInput, setSearchInput] = useState('');
@@ -165,18 +163,10 @@ export const Header: React.FC = () => {
                     <span className="text-xs font-bold text-slate-100 max-w-[110px] truncate leading-tight group-hover:text-amber-300 transition-colors">
                       {personaname || `ID ${accountId}`}
                     </span>
-                    {(rankName || mmrResolution.mmr !== null) && (
-                      <span className="text-[10px] font-semibold leading-tight flex items-center gap-1">
-                        {rankName && <span className="text-amber-400/90">{rankName}</span>}
-                        {mmrResolution.mmr !== null && (
-                          <span
-                            className={`font-mono ${
-                              mmrResolution.isExact ? 'text-emerald-400' : 'text-slate-300/90'
-                            }`}
-                          >
-                            {rankName ? `· ${mmrResolution.displayValue}` : `MMR ${mmrResolution.displayValue}`}
-                          </span>
-                        )}
+                    {rankName && (
+                      <span className="text-[10px] font-semibold text-amber-400/90 leading-tight">
+                        {rankName}
+                        {player?.leaderboard_rank ? ` · #${player.leaderboard_rank}` : ''}
                       </span>
                     )}
                   </div>

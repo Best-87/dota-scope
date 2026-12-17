@@ -6,8 +6,6 @@ import {
   Flame,
   ShieldAlert,
   ArrowRight,
-  CheckCircle2,
-  Circle,
   Swords,
   Clock,
   Sparkles,
@@ -21,18 +19,10 @@ import type { HeroStats } from '../api/types';
 import { didWin, getRankName, formatDuration, resolveHeroPortraitUrl } from '../utils/formatting';
 import HeroIcon from '../components/common/HeroIcon';
 import Loading from '../components/common/Loading';
-import MmrBadge from '../components/common/MmrBadge';
 import NemesisAndPrey from '../components/dashboard/NemesisAndPrey';
 import AnalysisPage from './AnalysisPage';
 import { useConstants } from '../hooks/useConstants';
-import { usePlayerMmr } from '../hooks/usePlayerMmr';
 import { detectSoloMatchPosition, POSITION_LABELS } from '../utils/positionDetector';
-
-const CHECKLIST_ITEMS = [
-  { id: 'picks', label: 'Revisar tus picks recomendados de hoy' },
-  { id: 'draft', label: 'Preparar foco de draft para la siguiente partida', route: '/draft' },
-  { id: 'lastMatch', label: 'Revisar el resultado de tu última partida' },
-] as const;
 
 export const ProfilePage: React.FC = () => {
   const { accountId: routeAccountId } = useParams<{ accountId: string }>();
@@ -40,38 +30,12 @@ export const ProfilePage: React.FC = () => {
   const accountId = routeAccountId ? Number(routeAccountId) : null;
 
   const [mainTab, setMainTab] = useState<'profile' | 'analysis'>('profile');
-  const { player, refetchPlayer } = usePlayerContext();
+  const { player } = usePlayerContext();
   const { winLoss, loading: playerLoading } = usePlayer(accountId);
   const matchFilters = useMemo(() => ({ limit: 50 }), []);
   const { matches } = useMatches(accountId, matchFilters);
   const { heroes, getHeroName } = useConstants();
   const [recentHeroes, setRecentHeroes] = useState<HeroStats[]>([]);
-  const { resolution: mmrResolution, saveExactMmr, resetExactMmr } = usePlayerMmr(
-    accountId,
-    player,
-    matches
-  );
-
-  const [checklist, setChecklist] = useState<Record<string, boolean>>(() => {
-    try {
-      const saved = localStorage.getItem('dotascope_queue_checklist');
-      return saved ? JSON.parse(saved) : {};
-    } catch {
-      return {};
-    }
-  });
-
-  const toggleChecklist = (id: string) => {
-    setChecklist((prev) => {
-      const next = { ...prev, [id]: !prev[id] };
-      try {
-        localStorage.setItem('dotascope_queue_checklist', JSON.stringify(next));
-      } catch {
-        // ignore storage errors
-      }
-      return next;
-    });
-  };
 
   useEffect(() => {
     if (!accountId) return;
@@ -289,17 +253,35 @@ export const ProfilePage: React.FC = () => {
   }, [matches]);
 
 
-  // Racha de resultados: últimas 20 partidas W/L + detector de tilt (≥5 derrotas consecutivas)
+  // Racha de resultados: últimas 20 partidas W/L + balance total + detector de tilt
   const resultStreak = useMemo(() => {
     const last20 = matches.slice(0, 20);
     const pills = last20.map((m) => didWin(m.player_slot, m.radiant_win));
-    // Contar derrotas consecutivas desde la última partida
+    const wins = pills.filter(Boolean).length;
+    const losses = pills.length - wins;
+    const wr = pills.length > 0 ? Math.round((wins / pills.length) * 100) : 0;
+
     let consecutiveLosses = 0;
     for (const won of pills) {
       if (!won) consecutiveLosses++;
       else break;
     }
-    return { pills, consecutiveLosses, tilt: consecutiveLosses >= 5 };
+
+    let winRun = 0;
+    for (const won of pills) {
+      if (won) winRun++;
+      else break;
+    }
+
+    return {
+      pills,
+      wins,
+      losses,
+      wr,
+      winRun,
+      consecutiveLosses,
+      tilt: consecutiveLosses >= 5,
+    };
   }, [matches]);
 
   const heroPool = useMemo(() => {
@@ -341,7 +323,6 @@ export const ProfilePage: React.FC = () => {
   const overallWr = totalMatches > 0 ? (((winLoss?.win || 0) / totalMatches) * 100).toFixed(1) : '0.0';
   const lastMatch = matches[0];
   const lastMatchWon = lastMatch ? didWin(lastMatch.player_slot, lastMatch.radiant_win) : false;
-  const completedCount = CHECKLIST_ITEMS.filter((item) => checklist[item.id]).length;
 
   return (
     <div className="space-y-6">
@@ -377,8 +358,8 @@ export const ProfilePage: React.FC = () => {
         <AnalysisPage />
       ) : (
         <div className="space-y-6">
-          {/* Player Summary Card */}
-          <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-5 shadow-xl space-y-4">
+          {/* Player Summary Card (Rank only) */}
+          <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-5 shadow-xl">
             <div className="flex items-center justify-between gap-4 flex-wrap">
               <div className="flex items-center gap-4">
                 {player?.profile?.avatarfull && (
@@ -392,10 +373,14 @@ export const ProfilePage: React.FC = () => {
                   <h1 className="text-xl font-black text-white tracking-tight">
                     {player?.profile?.personaname || `Jugador #${accountId}`}
                   </h1>
-                  <p className="text-xs font-mono text-amber-400 font-bold">
-                    {getRankName(player?.rank_tier ?? null)}
-                    {player?.leaderboard_rank ? ` · Top #${player.leaderboard_rank}` : ''}
-                  </p>
+                  <div className="mt-1 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-amber-500/10 border border-amber-500/25 text-xs font-mono text-amber-300 font-bold">
+                    <span>{getRankName(player?.rank_tier ?? null)}</span>
+                    {player?.leaderboard_rank && (
+                      <span className="text-rose-300 border-l border-amber-500/25 pl-1.5">
+                        Top #{player.leaderboard_rank}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -418,89 +403,149 @@ export const ProfilePage: React.FC = () => {
                 </div>
               </div>
             </div>
-
-            <MmrBadge
-              accountId={accountId}
-              resolution={mmrResolution}
-              onSaveExactMmr={saveExactMmr}
-              onResetExactMmr={resetExactMmr}
-              onSynced={refetchPlayer}
-            />
           </div>
 
-          {/* Last Match Highlight Card */}
-          {lastMatch && (
-            <div className="bg-gradient-to-br from-[#131826] via-[#0e121b] to-[#0a0d14] border border-white/[0.08] rounded-2xl p-5 shadow-xl">
-              <div className="flex items-start justify-between gap-4">
-                <div className="space-y-2 flex-1 min-w-0">
-                  <div className="flex items-center gap-2 text-[11px] font-mono text-slate-400 uppercase tracking-wider">
-                    <span>Última partida</span>
-                    <span>·</span>
-                    <span
-                      className={`px-2 py-0.5 rounded font-black text-[10px] ${
-                        lastMatchWon
-                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                          : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
-                      }`}
-                    >
-                      {lastMatchWon ? 'VICTORIA' : 'DERROTA'}
-                    </span>
-                    <span className="text-slate-300 font-bold truncate">
-                      {getHeroName(lastMatch.hero_id)}
-                    </span>
+          {/* Last Match Highlight Card with Hero Showcase */}
+          {lastMatch && (() => {
+            const heroImg = getHeroImg(lastMatch.hero_id);
+            const heroName = getHeroName(lastMatch.hero_id);
+            const heroMeta = heroes?.[lastMatch.hero_id] as
+              | { primary_attr?: string; attack_type?: string }
+              | undefined;
+            const attrLabel =
+              heroMeta?.primary_attr === 'str'
+                ? 'Fuerza'
+                : heroMeta?.primary_attr === 'agi'
+                  ? 'Agilidad'
+                  : heroMeta?.primary_attr === 'int'
+                    ? 'Inteligencia'
+                    : heroMeta?.primary_attr === 'all'
+                      ? 'Universal'
+                      : '';
+            return (
+              <div
+                className={`relative overflow-hidden bg-gradient-to-br from-[#141a29] via-[#0e121b] to-[#0a0d14] border rounded-2xl p-5 shadow-xl ${
+                  lastMatchWon ? 'border-emerald-500/25' : 'border-rose-500/25'
+                }`}
+              >
+                {/* Ambient Hero Splash Backdrop */}
+                {heroImg && (
+                  <div className="pointer-events-none absolute inset-y-0 right-0 w-2/3 sm:w-1/2 opacity-20">
+                    <img
+                      src={heroImg}
+                      alt=""
+                      aria-hidden="true"
+                      className="w-full h-full object-cover object-center scale-105"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-r from-[#121725] via-[#101420]/70 to-transparent" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#0a0d14] via-transparent to-[#131826]/60" />
+                  </div>
+                )}
+
+                <div className="relative z-10 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+                  <div className="space-y-2.5 flex-1 min-w-0">
+                    <div className="flex items-center gap-2 text-[11px] font-mono text-slate-400 uppercase tracking-wider flex-wrap">
+                      <span>Última partida</span>
+                      <span>·</span>
+                      <span
+                        className={`px-2 py-0.5 rounded font-black text-[10px] ${
+                          lastMatchWon
+                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/35'
+                            : 'bg-rose-500/20 text-rose-300 border border-rose-500/35'
+                        }`}
+                      >
+                        {lastMatchWon ? 'VICTORIA' : 'DERROTA'}
+                      </span>
+                      <span className="text-amber-300 font-bold truncate">{heroName}</span>
+                    </div>
+
+                    <h2 className="text-xl font-black text-white tracking-tight">
+                      {lastMatchWon
+                        ? lastMatch.kills >= 10
+                          ? 'Dominio total en la partida'
+                          : 'Victoria sólida'
+                        : lastMatch.deaths >= 8
+                          ? 'Demasiadas muertes clave'
+                          : 'Derrota ajustada'}
+                    </h2>
+
+                    <div className="grid grid-cols-4 gap-3 pt-1 max-w-sm">
+                      <div>
+                        <div className="text-[10px] text-slate-500 uppercase font-bold">Bajas</div>
+                        <div className="text-base font-black font-mono text-white">{lastMatch.kills}</div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-slate-500 uppercase font-bold">Muertes</div>
+                        <div className="text-base font-black font-mono text-rose-400">{lastMatch.deaths}</div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-slate-500 uppercase font-bold">Asistencias</div>
+                        <div className="text-base font-black font-mono text-white">{lastMatch.assists}</div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-slate-500 uppercase font-bold">Duración</div>
+                        <div className="text-base font-black font-mono text-slate-200">
+                          {formatDuration(lastMatch.duration)}
+                        </div>
+                      </div>
+                    </div>
                   </div>
 
-                  <h2 className="text-xl font-black text-white tracking-tight">
-                    {lastMatchWon
-                      ? lastMatch.kills >= 10
-                        ? 'Dominio total en la partida'
-                        : 'Victoria sólida'
-                      : lastMatch.deaths >= 8
-                        ? 'Demasiadas muertes clave'
-                        : 'Derrota ajustada'}
-                  </h2>
-
-                  <div className="grid grid-cols-4 gap-3 pt-1 max-w-sm">
-                    <div>
-                      <div className="text-[10px] text-slate-500 uppercase font-bold">Bajas</div>
-                      <div className="text-base font-black font-mono text-white">{lastMatch.kills}</div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] text-slate-500 uppercase font-bold">Muertes</div>
-                      <div className="text-base font-black font-mono text-rose-400">{lastMatch.deaths}</div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] text-slate-500 uppercase font-bold">Asistencias</div>
-                      <div className="text-base font-black font-mono text-white">{lastMatch.assists}</div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] text-slate-500 uppercase font-bold">Duración</div>
-                      <div className="text-base font-black font-mono text-slate-200">
-                        {formatDuration(lastMatch.duration)}
+                  {/* Framed Hero Artwork Showcase (visible on mobile and desktop) */}
+                  <div
+                    className={`relative rounded-xl overflow-hidden border shadow-lg flex-shrink-0 w-full sm:w-44 h-28 bg-[#0b0e15] ${
+                      lastMatchWon
+                        ? 'border-emerald-400/35 shadow-emerald-950/40'
+                        : 'border-rose-400/35 shadow-rose-950/40'
+                    }`}
+                  >
+                    {heroImg ? (
+                      <img
+                        src={heroImg}
+                        alt={heroName}
+                        className="w-full h-full object-cover object-top"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center">
+                        <HeroIcon heroId={lastMatch.hero_id} size="xl" />
                       </div>
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
+                    <div className="absolute bottom-2 left-2.5 right-2.5 flex items-end justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-xs font-black text-white truncate drop-shadow">
+                          {heroName}
+                        </div>
+                        {attrLabel && (
+                          <div className="text-[10px] font-mono text-amber-300/90">
+                            {attrLabel}
+                          </div>
+                        )}
+                      </div>
+                      <span
+                        className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-black/60 border ${
+                          lastMatchWon
+                            ? 'text-emerald-300 border-emerald-500/40'
+                            : 'text-rose-300 border-rose-500/40'
+                        }`}
+                      >
+                        {lastMatch.kills}/{lastMatch.deaths}/{lastMatch.assists}
+                      </span>
                     </div>
                   </div>
                 </div>
 
-                {getHeroImg(lastMatch.hero_id) && (
-                  <img
-                    src={getHeroImg(lastMatch.hero_id)}
-                    alt={getHeroName(lastMatch.hero_id)}
-                    className="w-20 h-20 rounded-xl object-cover border border-white/[0.1] shadow-lg hidden sm:block"
-                  />
-                )}
+                <button
+                  type="button"
+                  onClick={() => navigate(`/match/${lastMatch.match_id}`)}
+                  className="relative z-10 mt-4 w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-sm transition shadow-md"
+                >
+                  <span>{lastMatchWon ? 'Ver análisis de la victoria' : 'Ver por qué perdiste'}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
               </div>
-
-              <button
-                type="button"
-                onClick={() => navigate(`/match/${lastMatch.match_id}`)}
-                className="mt-4 w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-sm transition shadow-md"
-              >
-                <span>{lastMatchWon ? 'Ver análisis de la victoria' : 'Ver por qué perdiste'}</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
-          )}
+            );
+          })()}
 
           {/* Daily Streak Banner */}
           <div className="bg-gradient-to-r from-amber-500/10 via-[#111520] to-[#0c0f16] border border-amber-500/25 rounded-2xl px-5 py-3.5 flex items-center justify-between">
@@ -722,12 +767,27 @@ export const ProfilePage: React.FC = () => {
               </span>
             </div>
           </div>
-          {/* Racha de Resultados (últimas 20 partidas) + Tilt Detector */}
+          {/* Racha de Resultados (últimas 20 partidas) + Balance V/D + Tilt Detector */}
           {resultStreak.pills.length > 0 && (
             <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-5 shadow-xl space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
                 <h2 className="text-base font-black text-white tracking-tight">Racha de Resultados</h2>
-                <span className="text-xs font-mono text-slate-500">últimas {resultStreak.pills.length} partidas</span>
+                <div className="flex items-center gap-2 text-xs font-mono">
+                  <span className="text-slate-500">últimas {resultStreak.pills.length} partidas:</span>
+                  <span className="px-2 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-bold">
+                    {resultStreak.wins}V
+                  </span>
+                  <span className="px-2 py-0.5 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-300 font-bold">
+                    {resultStreak.losses}D
+                  </span>
+                  <span
+                    className={`font-bold ${
+                      resultStreak.wr >= 50 ? 'text-emerald-400' : 'text-rose-400'
+                    }`}
+                  >
+                    ({resultStreak.wr}%)
+                  </span>
+                </div>
               </div>
 
               {/* Pills V/D */}
@@ -747,21 +807,22 @@ export const ProfilePage: React.FC = () => {
                 ))}
               </div>
 
-              {/* Contador de racha actual */}
-              <div className="flex items-center gap-2 text-xs font-mono text-slate-500">
-                {resultStreak.consecutiveLosses > 0 ? (
-                  <span className="text-rose-400 font-bold">{resultStreak.consecutiveLosses} derrota{resultStreak.consecutiveLosses > 1 ? 's' : ''} consecutiva{resultStreak.consecutiveLosses > 1 ? 's' : ''}</span>
-                ) : (
-                  (() => {
-                    let winRun = 0;
-                    for (const won of resultStreak.pills) {
-                      if (won) winRun++; else break;
-                    }
-                    return winRun > 0 ? (
-                      <span className="text-emerald-400 font-bold">{winRun} victoria{winRun > 1 ? 's' : ''} consecutiva{winRun > 1 ? 's' : ''}</span>
-                    ) : null;
-                  })()
-                )}
+              {/* Contador de racha actual + resumen V/D */}
+              <div className="flex items-center justify-between gap-2 flex-wrap text-xs font-mono">
+                <div>
+                  {resultStreak.consecutiveLosses > 0 ? (
+                    <span className="text-rose-400 font-bold">
+                      Racha actual: {resultStreak.consecutiveLosses} derrota{resultStreak.consecutiveLosses > 1 ? 's' : ''} consecutiva{resultStreak.consecutiveLosses > 1 ? 's' : ''}
+                    </span>
+                  ) : resultStreak.winRun > 0 ? (
+                    <span className="text-emerald-400 font-bold">
+                      Racha actual: {resultStreak.winRun} victoria{resultStreak.winRun > 1 ? 's' : ''} consecutiva{resultStreak.winRun > 1 ? 's' : ''}
+                    </span>
+                  ) : null}
+                </div>
+                <span className="text-slate-400">
+                  Balance: <strong className="text-emerald-400">{resultStreak.wins} victorias</strong> · <strong className="text-rose-400">{resultStreak.losses} derrotas</strong>
+                </span>
               </div>
 
               {/* Banner de tilt si ≥5 derrotas consecutivas */}
@@ -783,55 +844,6 @@ export const ProfilePage: React.FC = () => {
 
           {/* Matchups: Nemesis & Prey */}
           <NemesisAndPrey accountId={accountId} />
-
-          {/* Before You Queue Checklist */}
-          <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-5 shadow-xl space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-black text-white tracking-tight">Antes de buscar partida</h2>
-              <span className="text-xs font-mono text-slate-400">{completedCount}/{CHECKLIST_ITEMS.length}</span>
-            </div>
-            <div className="space-y-2">
-              {CHECKLIST_ITEMS.map((item) => {
-                const checked = Boolean(checklist[item.id]);
-                const targetRoute =
-                  item.id === 'lastMatch' && lastMatch
-                    ? `/match/${lastMatch.match_id}`
-                    : 'route' in item
-                      ? item.route
-                      : undefined;
-                return (
-                  <div
-                    key={item.id}
-                    className="flex items-center justify-between gap-3 bg-[#090c12]/80 border border-white/[0.06] rounded-xl px-3.5 py-2.5"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => toggleChecklist(item.id)}
-                      className="flex items-center gap-3 text-left flex-1 min-w-0"
-                    >
-                      {checked ? (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-                      ) : (
-                        <Circle className="w-4 h-4 text-slate-500 flex-shrink-0" />
-                      )}
-                      <span className={`text-xs font-semibold truncate ${checked ? 'line-through text-slate-500' : 'text-slate-200'}`}>
-                        {item.label}
-                      </span>
-                    </button>
-                    {targetRoute && (
-                      <button
-                        type="button"
-                        onClick={() => navigate(targetRoute)}
-                        className="text-[11px] font-bold text-sky-400 hover:text-sky-300 flex-shrink-0"
-                      >
-                        Ir →
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
 
           {/* Rendimiento por Rol */}
           {rolePerf.length > 0 && (

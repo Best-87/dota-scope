@@ -3,7 +3,6 @@
  */
 
 import { GAME_MODES, LANE_ROLES, LOBBY_TYPES, RANK_NAMES, getHeroImageUrl } from './constants';
-import { estimateMmrFromRankTier } from './mmrEstimator';
 
 /**
  * Formats match duration in seconds to "MM:SS" or "H:MM:SS".
@@ -179,14 +178,6 @@ export function getRankName(rankTier?: number | null): string {
   }
 
   return stars > 0 ? `${medalName} ${stars}` : medalName;
-}
-
-/**
- * Estimates MMR midpoint from Dota 2 rank tier using corrected Glicko-2 medal brackets
- * (154 MMR/star for Herald–Ancient, 200 MMR/star for Divine, 5,620+ floor for Immortal).
- */
-export function estimateMmrFromRank(rankTier?: number | null): number | null {
-  return estimateMmrFromRankTier(rankTier);
 }
 
 /**

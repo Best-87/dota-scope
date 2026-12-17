@@ -25,21 +25,11 @@ export interface Player {
   avatarfull?: string;
   rank_tier: number | null;
   leaderboard_rank: number | null;
-  computed_mmr?: number | null;
-  computed_mmr_turbo?: number | null;
   aliases?: Array<{
     personaname: string;
     name_since: string;
   }>;
   tracked_until?: string | null;
-  /** @deprecated Valve/OpenDota ya no expone este campo en perfiles modernos */
-  solo_competitive_rank?: number | null;
-  /** @deprecated Valve/OpenDota ya no expone este campo en perfiles modernos */
-  competitive_rank?: number | null;
-  /** @deprecated Reemplazado por computed_mmr en OpenDota */
-  mmr_estimate?: {
-    estimate?: number | null;
-  };
   profile?: PlayerProfile;
 }
 
