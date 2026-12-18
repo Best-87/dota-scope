@@ -591,6 +591,7 @@ export async function getMatches(
   params?: MatchQueryParams
 ): Promise<RecentMatch[]> {
   const effectiveParams: Record<string, unknown> = {
+    significant: 0,
     ...(params as Record<string, unknown>),
     project: params?.project ?? DEFAULT_MATCH_PROJECTION,
   };
