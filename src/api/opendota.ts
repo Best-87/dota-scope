@@ -656,6 +656,19 @@ export async function getRankings(accountId: number): Promise<HeroRanking[]> {
 }
 
 /**
+ * Fetches historical rank tier/medal changes for a player.
+ */
+export async function getPlayerRatings(
+  accountId: number
+): Promise<Array<{ account_id: number; match_id: number; rank_tier: number; time: number }>> {
+  return fetchWithRetry<Array<{ account_id: number; match_id: number; rank_tier: number; time: number }>>(
+    `${BASE_URL}/players/${accountId}/ratings`,
+    undefined,
+    { ttlMs: 60_000 }
+  );
+}
+
+/**
  * Fetches player ward placement heatmap coordinates.
  */
 export async function getWardMap(accountId: number): Promise<WardMap> {

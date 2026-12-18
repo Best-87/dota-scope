@@ -7,7 +7,7 @@ import {
   ShieldAlert,
   ArrowRight,
   Swords,
-  Clock,
+  History,
   Sparkles,
   AlertTriangle,
   Share2,
@@ -35,6 +35,7 @@ import { getCachedMatchFromDb, saveCachedMatchToDb } from '../utils/matchCacheDb
 import HeroIcon from '../components/common/HeroIcon';
 import Loading from '../components/common/Loading';
 import NemesisAndPrey from '../components/dashboard/NemesisAndPrey';
+import ProfileHistoryTab from '../components/profile/ProfileHistoryTab';
 import AnalysisPage from './AnalysisPage';
 import { useConstants } from '../hooks/useConstants';
 import { detectSoloMatchPosition, POSITION_LABELS } from '../utils/positionDetector';
@@ -44,11 +45,17 @@ export const ProfilePage: React.FC = () => {
   const navigate = useNavigate();
   const accountId = routeAccountId ? Number(routeAccountId) : null;
 
-  const [mainTab, setMainTab] = useState<'profile' | 'analysis'>('profile');
+  const [mainTab, setMainTab] = useState<'profile' | 'history' | 'analysis'>('profile');
   const { player } = usePlayerContext();
-  const { winLoss, loading: playerLoading } = usePlayer(accountId);
+  const { winLoss, heroes: playerHeroes, rankings, loading: playerLoading } = usePlayer(accountId);
   const matchFilters = useMemo(() => ({ limit: 50 }), []);
-  const { matches } = useMatches(accountId, matchFilters);
+  const {
+    matches,
+    loading: matchesLoading,
+    loadingMore,
+    hasMore,
+    loadMore,
+  } = useMatches(accountId, matchFilters);
   const { heroes, getHeroName } = useConstants();
   const [recentHeroes, setRecentHeroes] = useState<HeroStats[]>([]);
   const [failedRenderHeroId, setFailedRenderHeroId] = useState<number | null>(null);
@@ -373,8 +380,8 @@ export const ProfilePage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Top-level Perfil / Análisis Pro Switcher */}
-      <div className="flex items-center gap-2 bg-[#0b0e16] p-1.5 rounded-2xl border border-white/[0.08] w-fit">
+      {/* Top-level Hoy / Historial / Análisis Pro Switcher */}
+      <div className="flex items-center gap-1.5 bg-[#0b0e16] p-1.5 rounded-2xl border border-white/[0.08] w-fit flex-wrap">
         <button
           type="button"
           onClick={() => setMainTab('profile')}
@@ -385,7 +392,19 @@ export const ProfilePage: React.FC = () => {
           }`}
         >
           <User className="w-4 h-4" />
-          <span>Perfil</span>
+          <span>Hoy</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setMainTab('history')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition ${
+            mainTab === 'history'
+              ? 'bg-sky-500 text-slate-950 shadow-sm'
+              : 'text-slate-400 hover:text-white'
+          }`}
+        >
+          <History className="w-4 h-4" />
+          <span>Historial</span>
         </button>
         <button
           type="button"
@@ -403,6 +422,18 @@ export const ProfilePage: React.FC = () => {
 
       {mainTab === 'analysis' ? (
         <AnalysisPage />
+      ) : mainTab === 'history' ? (
+        <ProfileHistoryTab
+          accountId={accountId}
+          player={player}
+          rankings={rankings}
+          heroes={playerHeroes}
+          matches={matches}
+          matchesLoading={matchesLoading}
+          loadingMore={loadingMore}
+          hasMore={hasMore}
+          onLoadMore={loadMore}
+        />
       ) : (
         <div className="space-y-6">
           {/* Player Summary Card with Official Rank Medal */}
@@ -1129,7 +1160,7 @@ export const ProfilePage: React.FC = () => {
             <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-5 shadow-xl space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-slate-400" />
+                  <History className="w-4 h-4 text-slate-400" />
                   <h2 className="text-base font-black text-white tracking-tight">Partidas anteriores recientes</h2>
                 </div>
                 <button
