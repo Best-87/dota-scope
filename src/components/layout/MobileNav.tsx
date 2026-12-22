@@ -53,12 +53,6 @@ export const MobileNav: React.FC = () => {
       highlight: true,
     },
     {
-      to: activeId ? `/dashboard/${activeId}` : '/search',
-      label: 'Dashboard',
-      icon: LayoutDashboard,
-      disabled: !activeId,
-    },
-    {
       to: activeId ? `/heroes/${activeId}` : '/search',
       label: 'Mis Héroes',
       icon: Shield,
