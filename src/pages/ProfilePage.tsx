@@ -107,11 +107,17 @@ export const ProfilePage: React.FC = () => {
   }, [accountId]);
 
   const [chartDays, setChartDays] = useState<7 | 14 | 21 | 30>(7);
+  const [chartMode, setChartMode] = useState<'all' | 'ranked' | 'turbo'>('all');
 
   const chartData = useMemo(() => {
     const now = Math.floor(Date.now() / 1000);
     const cutoff = now - chartDays * 86400;
-    const recent = matches.filter((m) => m.start_time >= cutoff);
+    const recent = matches.filter((m) => {
+      if (m.start_time < cutoff) return false;
+      if (chartMode === 'turbo') return m.game_mode === 23;
+      if (chartMode === 'ranked') return m.lobby_type === 7 && m.game_mode !== 23;
+      return true;
+    });
     let wins = 0;
     let losses = 0;
 
@@ -142,7 +148,7 @@ export const ProfilePage: React.FC = () => {
     const wr = total > 0 ? Math.round((wins / total) * 100) : 0;
     const maxDay = Math.max(1, ...daysMap.map((d) => d.wins + d.losses));
     return { wins, losses, total, wr, daysMap, maxDay };
-  }, [matches, chartDays]);
+  }, [matches, chartDays, chartMode]);
 
   // Daily streak: consecutive days with at least 1 match ending today/yesterday
   const dailyStreak = useMemo(() => {
@@ -923,25 +929,52 @@ export const ProfilePage: React.FC = () => {
                   <span className={chartData.wr >= 50 ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold'}>
                     {chartData.wr}% de victorias
                   </span>
-                  <span className="ml-2 text-slate-500">· últimos {chartDays} días</span>
+                  <span className="ml-2 text-slate-500">
+                    {chartMode === 'ranked' ? '· Ranked ' : chartMode === 'turbo' ? '· Turbo ' : ''}· últimos {chartDays} días
+                  </span>
                 </div>
               </div>
 
-              <div className="flex items-center gap-0.5 bg-[#090b10] p-1 rounded-xl border border-white/[0.08]">
-                {([7, 14, 21, 30] as const).map((d) => (
-                  <button
-                    key={d}
-                    type="button"
-                    onClick={() => setChartDays(d)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
-                      chartDays === d
-                        ? 'bg-amber-500 text-slate-950 font-black shadow-sm'
-                        : 'text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    {d}d
-                  </button>
-                ))}
+              <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex items-center gap-0.5 bg-[#090b10] p-1 rounded-xl border border-white/[0.08]">
+                  {(
+                    [
+                      { id: 'all', label: 'Todos' },
+                      { id: 'ranked', label: 'Ranked' },
+                      { id: 'turbo', label: 'Turbo' },
+                    ] as const
+                  ).map((mode) => (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      onClick={() => setChartMode(mode.id)}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+                        chartMode === mode.id
+                          ? 'bg-sky-500 text-slate-950 font-black shadow-sm'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {mode.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-0.5 bg-[#090b10] p-1 rounded-xl border border-white/[0.08]">
+                  {([7, 14, 21, 30] as const).map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => setChartDays(d)}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+                        chartDays === d
+                          ? 'bg-amber-500 text-slate-950 font-black shadow-sm'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {d}d
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
