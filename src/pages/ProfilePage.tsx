@@ -50,7 +50,7 @@ export const ProfilePage: React.FC = () => {
 
   const [mainTab, setMainTab] = useState<'profile' | 'history' | 'battlereport' | 'analysis'>('profile');
   const { player } = usePlayerContext();
-  const { winLoss, heroes: playerHeroes, rankings, loading: playerLoading } = usePlayer(accountId);
+  const { winLoss, heroes: playerHeroes, rankings, counts, loading: playerLoading } = usePlayer(accountId);
   const matchFilters = useMemo(() => ({ limit: 200 }), []);
   const {
     matches,
@@ -431,6 +431,8 @@ export const ProfilePage: React.FC = () => {
           player={player}
           rankings={rankings}
           heroes={playerHeroes}
+          counts={counts}
+          countsLoading={playerLoading}
           matches={matches}
           matchesLoading={matchesLoading}
           loadingMore={loadingMore}

@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useCallback } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useParams } from 'react-router-dom';
 import Layout from './components/layout/Layout';
 import SearchPage from './pages/SearchPage';
 import ProfilePage from './pages/ProfilePage';
@@ -11,7 +11,6 @@ import type { RecentMatch } from './api/types';
 import { getHeroNameById } from './utils/constants';
 
 // Lazy-load heavier routes to make initial bundle tiny & startup instant
-const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const HeroesPage = lazy(() => import('./pages/HeroesPage'));
 const AnalysisPage = lazy(() => import('./pages/AnalysisPage'));
 const MatchPage = lazy(() => import('./pages/MatchPage'));
@@ -21,6 +20,14 @@ const HeroEncyclopediaPage = lazy(() => import('./pages/HeroEncyclopediaPage'));
 const ItemsDatabasePage = lazy(() => import('./pages/ItemsDatabasePage'));
 const DraftPage = lazy(() => import('./pages/DraftPage'));
 const MetaPage = lazy(() => import('./pages/MetaPage'));
+
+const DashboardRedirect: React.FC = () => {
+  const { accountId } = useParams<{ accountId: string }>();
+  if (accountId) {
+    return <Navigate to={`/profile/${accountId}`} replace />;
+  }
+  return <Navigate to="/search" replace />;
+};
 
 const RootRedirect: React.FC = () => {
   const { accountId } = usePlayerContext();
@@ -88,12 +95,8 @@ export const App: React.FC = () => {
         {/* Search Page */}
         <Route path="search" element={<SearchPage />} />
 
-        {/* Player Dashboard (lazy-loaded) */}
-        <Route path="dashboard/:accountId" element={
-          <Suspense fallback={<Loading message="Cargando resumen e historial..." size="lg" />}>
-            <DashboardPage />
-          </Suspense>
-        } />
+        {/* Legacy Dashboard route -> redirect to Profile */}
+        <Route path="dashboard/:accountId" element={<DashboardRedirect />} />
 
         {/* Heroes Performance Page */}
         <Route path="heroes/:accountId" element={

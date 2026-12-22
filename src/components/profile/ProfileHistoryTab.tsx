@@ -2,17 +2,20 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ExternalLink, Trophy, Shield, History } from 'lucide-react';
 import { getPlayerRatings } from '../../api/opendota';
-import type { HeroRanking, HeroStats, Player, RecentMatch } from '../../api/types';
+import type { HeroRanking, HeroStats, Player, PlayerCount, RecentMatch } from '../../api/types';
 import { useConstants } from '../../hooks/useConstants';
 import { formatExactDate, formatTimeAgo, getRankName } from '../../utils/formatting';
 import HeroIcon from '../common/HeroIcon';
 import RecentMatches from '../dashboard/RecentMatches';
+import PlayerBreakdownStats from '../dashboard/PlayerBreakdownStats';
 
 interface ProfileHistoryTabProps {
   accountId: number;
   player: Player | null;
   rankings: HeroRanking[];
   heroes: HeroStats[];
+  counts?: PlayerCount | null;
+  countsLoading?: boolean;
   matches: RecentMatch[];
   matchesLoading: boolean;
   loadingMore: boolean;
@@ -25,6 +28,8 @@ export const ProfileHistoryTab: React.FC<ProfileHistoryTabProps> = ({
   player,
   rankings,
   heroes,
+  counts = null,
+  countsLoading = false,
   matches,
   matchesLoading,
   loadingMore,
@@ -200,6 +205,8 @@ export const ProfileHistoryTab: React.FC<ProfileHistoryTabProps> = ({
           </div>
         </div>
       )}
+
+      <PlayerBreakdownStats counts={counts} loading={countsLoading} accountId={accountId} />
 
       {/* 4. Partidas Recientes */}
       <RecentMatches
