@@ -48,7 +48,7 @@ export const ProfilePage: React.FC = () => {
   const [mainTab, setMainTab] = useState<'profile' | 'history' | 'analysis'>('profile');
   const { player } = usePlayerContext();
   const { winLoss, heroes: playerHeroes, rankings, loading: playerLoading } = usePlayer(accountId);
-  const matchFilters = useMemo(() => ({ limit: 50 }), []);
+  const matchFilters = useMemo(() => ({ limit: 200 }), []);
   const {
     matches,
     loading: matchesLoading,
@@ -313,9 +313,16 @@ export const ProfilePage: React.FC = () => {
   }, [matches]);
 
 
+  const [streakMode, setStreakMode] = useState<'all' | 'ranked' | 'turbo'>('all');
+
   // Racha de resultados: últimas 20 partidas W/L + balance total + detector de tilt
   const resultStreak = useMemo(() => {
-    const last20 = matches.slice(0, 20);
+    const filtered = matches.filter((m) => {
+      if (streakMode === 'turbo') return m.game_mode === 23;
+      if (streakMode === 'ranked') return m.lobby_type === 7 && m.game_mode !== 23;
+      return true;
+    });
+    const last20 = filtered.slice(0, 20);
     const pills = last20.map((m) => didWin(m.player_slot, m.radiant_win));
     const wins = pills.filter(Boolean).length;
     const losses = pills.length - wins;
@@ -342,7 +349,7 @@ export const ProfilePage: React.FC = () => {
       consecutiveLosses,
       tilt: consecutiveLosses >= 5,
     };
-  }, [matches]);
+  }, [matches, streakMode]);
 
   const heroPool = useMemo(() => {
     const valid = recentHeroes
@@ -1025,10 +1032,34 @@ export const ProfilePage: React.FC = () => {
             </div>
           </div>
           {/* Racha de Resultados (últimas 20 partidas) + Balance V/D + Tilt Detector */}
-          {resultStreak.pills.length > 0 && (
+          {matches.length > 0 && (
             <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-5 shadow-xl space-y-3">
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <h2 className="text-base font-black text-white tracking-tight">Racha de Resultados</h2>
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <h2 className="text-base font-black text-white tracking-tight">Racha de Resultados</h2>
+                  <div className="flex items-center gap-0.5 bg-[#090b10] p-1 rounded-xl border border-white/[0.08]">
+                    {(
+                      [
+                        { id: 'all', label: 'Todos' },
+                        { id: 'ranked', label: 'Ranked' },
+                        { id: 'turbo', label: 'Turbo' },
+                      ] as const
+                    ).map((mode) => (
+                      <button
+                        key={mode.id}
+                        type="button"
+                        onClick={() => setStreakMode(mode.id)}
+                        className={`px-2 py-0.5 rounded-lg text-[11px] font-semibold transition-all ${
+                          streakMode === mode.id
+                            ? 'bg-sky-500 text-slate-950 font-black shadow-sm'
+                            : 'text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        {mode.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <div className="flex items-center gap-2 text-xs font-mono">
                   <span className="text-slate-500">últimas {resultStreak.pills.length} partidas:</span>
                   <span className="px-2 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-bold">
@@ -1047,7 +1078,13 @@ export const ProfilePage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Pills V/D */}
+              {resultStreak.pills.length === 0 ? (
+                <p className="text-xs text-slate-500 font-mono py-2">
+                  No hay partidas {streakMode === 'ranked' ? 'Ranked' : 'Turbo'} en las últimas 200 partidas.
+                </p>
+              ) : (
+                <>
+                  {/* Pills V/D */}
               <div className="flex flex-wrap gap-1.5">
                 {resultStreak.pills.map((won, i) => (
                   <div
@@ -1095,6 +1132,8 @@ export const ProfilePage: React.FC = () => {
                     </p>
                   </div>
                 </div>
+              )}
+                </>
               )}
             </div>
           )}
