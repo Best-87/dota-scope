@@ -564,6 +564,7 @@ export async function getRecentMatches(accountId: number): Promise<RecentMatch[]
 const DEFAULT_MATCH_PROJECTION = [
   'hero_id',
   'start_time',
+  'duration',
   'game_mode',
   'lobby_type',
   'version',
