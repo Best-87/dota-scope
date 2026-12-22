@@ -13,10 +13,12 @@ import {
   Share2,
   ChevronRight,
   Check,
+  Award,
 } from 'lucide-react';
 import { usePlayer } from '../hooks/usePlayer';
 import { usePlayerContext } from '../context/PlayerContext';
 import { useMatches } from '../hooks/useMatches';
+import BattleReportTab from '../components/profile/BattleReportTab';
 import { getHeroes, getMatch } from '../api/opendota';
 import type { HeroStats, MatchDetail } from '../api/types';
 import {
@@ -45,7 +47,7 @@ export const ProfilePage: React.FC = () => {
   const navigate = useNavigate();
   const accountId = routeAccountId ? Number(routeAccountId) : null;
 
-  const [mainTab, setMainTab] = useState<'profile' | 'history' | 'analysis'>('profile');
+  const [mainTab, setMainTab] = useState<'profile' | 'history' | 'battlereport' | 'analysis'>('profile');
   const { player } = usePlayerContext();
   const { winLoss, heroes: playerHeroes, rankings, loading: playerLoading } = usePlayer(accountId);
   const matchFilters = useMemo(() => ({ limit: 200 }), []);
@@ -421,6 +423,18 @@ export const ProfilePage: React.FC = () => {
         </button>
         <button
           type="button"
+          onClick={() => setMainTab('battlereport')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition ${
+            mainTab === 'battlereport'
+              ? 'bg-emerald-500 text-slate-950 shadow-sm'
+              : 'text-slate-400 hover:text-white'
+          }`}
+        >
+          <Award className="w-4 h-4" />
+          <span>Battle Report</span>
+        </button>
+        <button
+          type="button"
           onClick={() => setMainTab('analysis')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition ${
             mainTab === 'analysis'
@@ -435,6 +449,8 @@ export const ProfilePage: React.FC = () => {
 
       {mainTab === 'analysis' ? (
         <AnalysisPage />
+      ) : mainTab === 'battlereport' ? (
+        <BattleReportTab matches={matches} heroes={heroes} />
       ) : mainTab === 'history' ? (
         <ProfileHistoryTab
           accountId={accountId}
