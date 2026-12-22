@@ -2,11 +2,18 @@ import { useMemo, useState } from 'react';
 import { Award, Clock, Flame, Shield, Swords, Trophy } from 'lucide-react';
 import type { HeroConstant, RecentMatch } from '../../api/types';
 import {
-  didWin,
   formatDuration,
   resolveHeroFullBodyUrl,
   resolveHeroPortraitUrl,
 } from '../../utils/formatting';
+import {
+  calculateMatchStreaks,
+  filterMatches,
+  getGeneralStats,
+  getHeroStats,
+  getLaneStats,
+  type MatchModeFilter,
+} from '../../utils/matchAnalytics';
 
 interface BattleReportTabProps {
   matches: RecentMatch[];
@@ -14,176 +21,47 @@ interface BattleReportTabProps {
 }
 
 type ReportWindow = 30 | 60 | 90 | 'all';
-type ReportMode = 'all' | 'ranked' | 'turbo';
-
-const LANE_LABELS: Record<number, string> = {
-  1: 'Safe Lane',
-  2: 'Mid Lane',
-  3: 'Offlane',
-  4: 'Roaming / Jungla',
-};
+type ReportMode = Extract<MatchModeFilter, 'all' | 'ranked' | 'turbo'>;
 
 export default function BattleReportTab({ matches, heroes }: BattleReportTabProps) {
   const [windowDays, setWindowDays] = useState<ReportWindow>(30);
   const [mode, setMode] = useState<ReportMode>('all');
 
-  const filteredMatches = useMemo(() => {
-    const now = Math.floor(Date.now() / 1000);
-    const cutoff = windowDays === 'all' ? 0 : now - windowDays * 86400;
-
-    return matches.filter((m) => {
-      if (cutoff > 0 && m.start_time < cutoff) return false;
-      if (mode === 'turbo') return m.game_mode === 23;
-      if (mode === 'ranked') return m.lobby_type === 7 && m.game_mode !== 23;
-      return true;
-    });
-  }, [matches, windowDays, mode]);
+  const filteredMatches = useMemo(
+    () => filterMatches(matches, { mode, windowDays }),
+    [matches, windowDays, mode]
+  );
 
   const report = useMemo(() => {
-    const total = filteredMatches.length;
-    if (total === 0) {
+    if (filteredMatches.length === 0) {
       return null;
     }
 
-    let wins = 0;
-    let totalKills = 0;
-    let totalDeaths = 0;
-    let totalAssists = 0;
-    let totalDuration = 0;
-    let gpmSum = 0;
-    let gpmCount = 0;
-    let xpmSum = 0;
-    let xpmCount = 0;
-
-    let bestWinStreak = 0;
-    let currentWinStreak = 0;
-
-    const heroMap = new Map<
-      number,
-      {
-        heroId: number;
-        games: number;
-        wins: number;
-        kills: number;
-        deaths: number;
-        assists: number;
-        gpmSum: number;
-        gpmCount: number;
-        xpmSum: number;
-        xpmCount: number;
-      }
-    >();
-
-    const laneMap = new Map<number, { laneRole: number; games: number; wins: number }>();
-
-    // Chronological order for streak calculation
-    const chronological = [...filteredMatches].sort((a, b) => a.start_time - b.start_time);
-    for (const m of chronological) {
-      const won = didWin(m.player_slot, m.radiant_win);
-      if (won) {
-        currentWinStreak++;
-        if (currentWinStreak > bestWinStreak) bestWinStreak = currentWinStreak;
-      } else {
-        currentWinStreak = 0;
-      }
-    }
-
-    for (const m of filteredMatches) {
-      const won = didWin(m.player_slot, m.radiant_win);
-      if (won) wins++;
-
-      totalKills += m.kills ?? 0;
-      totalDeaths += m.deaths ?? 0;
-      totalAssists += m.assists ?? 0;
-      totalDuration += m.duration ?? 0;
-
-      if (typeof m.gold_per_min === 'number' && m.gold_per_min > 0) {
-        gpmSum += m.gold_per_min;
-        gpmCount++;
-      }
-      if (typeof m.xp_per_min === 'number' && m.xp_per_min > 0) {
-        xpmSum += m.xp_per_min;
-        xpmCount++;
-      }
-
-      const h = heroMap.get(m.hero_id) ?? {
-        heroId: m.hero_id,
-        games: 0,
-        wins: 0,
-        kills: 0,
-        deaths: 0,
-        assists: 0,
-        gpmSum: 0,
-        gpmCount: 0,
-        xpmSum: 0,
-        xpmCount: 0,
-      };
-      h.games++;
-      if (won) h.wins++;
-      h.kills += m.kills ?? 0;
-      h.deaths += m.deaths ?? 0;
-      h.assists += m.assists ?? 0;
-      if (typeof m.gold_per_min === 'number' && m.gold_per_min > 0) {
-        h.gpmSum += m.gold_per_min;
-        h.gpmCount++;
-      }
-      if (typeof m.xp_per_min === 'number' && m.xp_per_min > 0) {
-        h.xpmSum += m.xp_per_min;
-        h.xpmCount++;
-      }
-      heroMap.set(m.hero_id, h);
-
-      if (typeof m.lane_role === 'number' && m.lane_role >= 1 && m.lane_role <= 4) {
-        const l = laneMap.get(m.lane_role) ?? { laneRole: m.lane_role, games: 0, wins: 0 };
-        l.games++;
-        if (won) l.wins++;
-        laneMap.set(m.lane_role, l);
-      }
-    }
-
-    const losses = total - wins;
-    const wr = Math.round((wins / total) * 100);
-    const avgKda = ((totalKills + totalAssists) / Math.max(1, totalDeaths)).toFixed(2);
-    const avgGpm = gpmCount > 0 ? Math.round(gpmSum / gpmCount) : null;
-    const avgXpm = xpmCount > 0 ? Math.round(xpmSum / xpmCount) : null;
-    const avgDuration = Math.round(totalDuration / total);
-
-    const heroList = Array.from(heroMap.values()).map((h) => ({
-      ...h,
-      wr: Math.round((h.wins / h.games) * 100),
-      kda: ((h.kills + h.assists) / Math.max(1, h.deaths)).toFixed(2),
-      avgGpm: h.gpmCount > 0 ? Math.round(h.gpmSum / h.gpmCount) : null,
-      avgXpm: h.xpmCount > 0 ? Math.round(h.xpmSum / h.xpmCount) : null,
-    }));
+    const general = getGeneralStats(filteredMatches);
+    const streaks = calculateMatchStreaks(filteredMatches);
+    const heroList = getHeroStats(filteredMatches);
+    const lanes = getLaneStats(filteredMatches);
 
     const topHeroes = [...heroList]
-      .sort((a, b) => b.games - a.games || b.wr - a.wr)
+      .sort((a, b) => b.games - a.games || b.winrate - a.winrate)
       .slice(0, 6);
 
     const mvpCandidates = heroList.filter((h) => h.games >= 3);
     const mvpHero =
       (mvpCandidates.length > 0 ? mvpCandidates : heroList).sort(
-        (a, b) => b.wr - a.wr || b.games - a.games
+        (a, b) => b.winrate - a.winrate || b.games - a.games
       )[0] ?? null;
 
-    const lanes = Array.from(laneMap.values())
-      .map((l) => ({
-        ...l,
-        label: LANE_LABELS[l.laneRole] ?? `Línea ${l.laneRole}`,
-        wr: Math.round((l.wins / l.games) * 100),
-      }))
-      .sort((a, b) => b.games - a.games);
-
     return {
-      total,
-      wins,
-      losses,
-      wr,
-      avgKda,
-      avgGpm,
-      avgXpm,
-      avgDuration,
-      bestWinStreak,
+      total: general.total,
+      wins: general.wins,
+      losses: general.losses,
+      wr: general.winrate,
+      avgKda: general.avgKda.toFixed(2),
+      avgGpm: general.avgGpm,
+      avgXpm: general.avgXpm,
+      avgDuration: general.avgDuration,
+      bestWinStreak: streaks.bestWinStreak,
       topHeroes,
       mvpHero,
       lanes,
@@ -342,12 +220,12 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
                     </span>
                     <span
                       className={`px-2.5 py-1 rounded-lg font-bold ${
-                        report.mvpHero.wr >= 50
+                        report.mvpHero.winrate >= 50
                           ? 'bg-emerald-500/15 text-emerald-300'
                           : 'bg-rose-500/15 text-rose-300'
                       }`}
                     >
-                      {report.mvpHero.wr}% WR
+                      {report.mvpHero.winrate}% WR
                     </span>
                     <span className="px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-300">
                       {report.mvpHero.kda} KDA
@@ -392,16 +270,16 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
                           <span className="text-slate-400">
                             {lane.games} partidas ({pct}%) ·{' '}
                             <strong
-                              className={lane.wr >= 50 ? 'text-emerald-400' : 'text-rose-400'}
+                              className={lane.winrate >= 50 ? 'text-emerald-400' : 'text-rose-400'}
                             >
-                              {lane.wr}% WR
+                              {lane.winrate}% WR
                             </strong>
                           </span>
                         </div>
                         <div className="h-2 rounded-full bg-slate-800/80 overflow-hidden">
                           <div
                             className={`h-full rounded-full ${
-                              lane.wr >= 50 ? 'bg-emerald-500' : 'bg-rose-500'
+                              lane.winrate >= 50 ? 'bg-emerald-500' : 'bg-rose-500'
                             }`}
                             style={{ width: `${Math.max(6, pct)}%` }}
                           />
@@ -442,10 +320,10 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
                     </div>
                     <div
                       className={`text-sm font-black font-mono ${
-                        h.wr >= 50 ? 'text-emerald-400' : 'text-rose-400'
+                        h.winrate >= 50 ? 'text-emerald-400' : 'text-rose-400'
                       }`}
                     >
-                      {h.wr}%
+                      {h.winrate}%
                     </div>
                   </div>
                 );

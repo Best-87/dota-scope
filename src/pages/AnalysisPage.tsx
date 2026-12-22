@@ -21,10 +21,10 @@ import MatchupStats from '../components/analysis/MatchupStats';
 import Loading from '../components/common/Loading';
 import { formatTimeAgo } from '../utils/formatting';
 
-type GameModeFilter = 'all' | 'standard' | 'ranked' | 'turbo';
+import { filterMatches, type MatchModeFilter } from '../utils/matchAnalytics';
+import type { HeroRanking, RecentMatch } from '../api/types';
 
-const NON_STANDARD_GAME_MODES = new Set([7, 9, 10, 11, 15, 18, 19, 20, 21, 23, 24]);
-const NON_STANDARD_LOBBY_TYPES = new Set([1, 3, 4, 8]);
+type GameModeFilter = MatchModeFilter;
 
 const MODE_FILTER_OPTIONS: { id: GameModeFilter; label: string; title: string }[] = [
   { id: 'all', label: 'Todas', title: 'Incluir todos los modos de juego' },
@@ -33,33 +33,50 @@ const MODE_FILTER_OPTIONS: { id: GameModeFilter; label: string; title: string }[
   { id: 'turbo', label: 'Turbo', title: 'Solo partidas Turbo' },
 ];
 
-export const AnalysisPage: React.FC = () => {
+interface AnalysisPageProps {
+  initialMatches?: RecentMatch[];
+  initialRankings?: HeroRanking[];
+}
+
+export const AnalysisPage: React.FC<AnalysisPageProps> = ({
+  initialMatches,
+  initialRankings,
+}) => {
   const { accountId: routeAccountId } = useParams<{ accountId: string }>();
   const navigate = useNavigate();
   const accountId = routeAccountId ? Number(routeAccountId) : null;
 
   const [matchLimit, setMatchLimit] = useState<number>(100);
   const [modeFilter, setModeFilter] = useState<GameModeFilter>('all');
+  const [forceFetch, setForceFetch] = useState<boolean>(false);
+
+  const canReuseInitialMatches =
+    !forceFetch && Array.isArray(initialMatches) && initialMatches.length >= matchLimit;
+
   const matchFilters = useMemo(() => ({ limit: matchLimit }), [matchLimit]);
-  const { matches, loading: matchesLoading, refetch, isOfflineCache, cachedAt } = useMatches(accountId, matchFilters);
-  const { rankings } = usePlayer(accountId);
+  const {
+    matches: fetchedMatches,
+    loading: fetchedMatchesLoading,
+    refetch: refetchMatches,
+    isOfflineCache,
+    cachedAt,
+  } = useMatches(canReuseInitialMatches ? null : accountId, matchFilters);
+  const { rankings: fetchedRankings } = usePlayer(initialRankings ? null : accountId);
+
+  const matches = canReuseInitialMatches ? initialMatches.slice(0, matchLimit) : fetchedMatches;
+  const matchesLoading = canReuseInitialMatches ? false : fetchedMatchesLoading;
+  const rankings = initialRankings ?? fetchedRankings;
+  const refetch = () => {
+    setForceFetch(true);
+    refetchMatches();
+  };
 
   const [activeTab, setActiveTab] = useState<'roles' | 'farm' | 'trends' | 'patterns' | 'matchups' | 'rankings'>('roles');
 
-  const filteredMatches = useMemo(() => {
-    if (modeFilter === 'all') return matches;
-    if (modeFilter === 'standard') {
-      return matches.filter(
-        (m) => !NON_STANDARD_GAME_MODES.has(m.game_mode) && !NON_STANDARD_LOBBY_TYPES.has(m.lobby_type)
-      );
-    }
-    if (modeFilter === 'ranked') {
-      return matches.filter(
-        (m) => m.lobby_type === 7 || m.lobby_type === 6 || m.game_mode === 22
-      );
-    }
-    return matches.filter((m) => m.game_mode === 23);
-  }, [matches, modeFilter]);
+  const filteredMatches = useMemo(
+    () => filterMatches(matches, { mode: modeFilter }),
+    [matches, modeFilter]
+  );
 
   if (!accountId || isNaN(accountId)) {
     return (

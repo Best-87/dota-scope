@@ -19,6 +19,7 @@ import { usePlayer } from '../hooks/usePlayer';
 import { usePlayerContext } from '../context/PlayerContext';
 import { useMatches } from '../hooks/useMatches';
 import BattleReportTab from '../components/profile/BattleReportTab';
+import { calculateMatchStreaks, filterMatches } from '../utils/matchAnalytics';
 import { getHeroes, getMatch } from '../api/opendota';
 import type { HeroStats, MatchDetail } from '../api/types';
 import {
@@ -113,13 +114,7 @@ export const ProfilePage: React.FC = () => {
 
   const chartData = useMemo(() => {
     const now = Math.floor(Date.now() / 1000);
-    const cutoff = now - chartDays * 86400;
-    const recent = matches.filter((m) => {
-      if (m.start_time < cutoff) return false;
-      if (chartMode === 'turbo') return m.game_mode === 23;
-      if (chartMode === 'ranked') return m.lobby_type === 7 && m.game_mode !== 23;
-      return true;
-    });
+    const recent = filterMatches(matches, { mode: chartMode, windowDays: chartDays, nowSec: now });
     let wins = 0;
     let losses = 0;
 
@@ -319,37 +314,16 @@ export const ProfilePage: React.FC = () => {
 
   // Racha de resultados: últimas 20 partidas W/L + balance total + detector de tilt
   const resultStreak = useMemo(() => {
-    const filtered = matches.filter((m) => {
-      if (streakMode === 'turbo') return m.game_mode === 23;
-      if (streakMode === 'ranked') return m.lobby_type === 7 && m.game_mode !== 23;
-      return true;
-    });
-    const last20 = filtered.slice(0, 20);
-    const pills = last20.map((m) => didWin(m.player_slot, m.radiant_win));
-    const wins = pills.filter(Boolean).length;
-    const losses = pills.length - wins;
-    const wr = pills.length > 0 ? Math.round((wins / pills.length) * 100) : 0;
-
-    let consecutiveLosses = 0;
-    for (const won of pills) {
-      if (!won) consecutiveLosses++;
-      else break;
-    }
-
-    let winRun = 0;
-    for (const won of pills) {
-      if (won) winRun++;
-      else break;
-    }
-
+    const filtered = filterMatches(matches, { mode: streakMode });
+    const streaks = calculateMatchStreaks(filtered, 20);
     return {
-      pills,
-      wins,
-      losses,
-      wr,
-      winRun,
-      consecutiveLosses,
-      tilt: consecutiveLosses >= 5,
+      pills: streaks.pills,
+      wins: streaks.wins,
+      losses: streaks.losses,
+      wr: streaks.winrate,
+      winRun: streaks.winRun,
+      consecutiveLosses: streaks.consecutiveLosses,
+      tilt: streaks.tilt,
     };
   }, [matches, streakMode]);
 
@@ -448,7 +422,7 @@ export const ProfilePage: React.FC = () => {
       </div>
 
       {mainTab === 'analysis' ? (
-        <AnalysisPage />
+        <AnalysisPage initialMatches={matches} initialRankings={rankings} />
       ) : mainTab === 'battlereport' ? (
         <BattleReportTab matches={matches} heroes={heroes} />
       ) : mainTab === 'history' ? (
