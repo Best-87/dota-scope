@@ -1,5 +1,5 @@
 import type { RecentMatch } from '../api/types';
-import { calculateKDA, didWin } from './formatting';
+import { calculateKDA, didWin, isRadiant } from './formatting';
 
 export type MatchModeFilter = 'all' | 'standard' | 'ranked' | 'turbo';
 
@@ -278,5 +278,154 @@ export function calculateMatchStreaks(
     consecutiveLosses,
     bestWinStreak,
     tilt: consecutiveLosses >= 5,
+  };
+}
+
+export interface MatchRecordEntry {
+  value: number;
+  matchId: number;
+  heroId: number;
+  won: boolean;
+  startTime: number;
+}
+
+export interface BattleReportHighlights {
+  totalMatches: number;
+  uniqueHeroes: number;
+  avgDuration: number;
+  shortestMatch: MatchRecordEntry | null;
+  longestMatch: MatchRecordEntry | null;
+  bestWinStreak: number;
+  worstLossStreak: number;
+  radiant: { wins: number; losses: number; total: number; winrate: number };
+  dire: { wins: number; losses: number; total: number; winrate: number };
+  sideDiffPct: number;
+  lanes: LaneMatchAggregation[];
+  bestLane: LaneMatchAggregation | null;
+  records: {
+    maxHeroDamage: MatchRecordEntry | null;
+    maxHeroHealing: MatchRecordEntry | null;
+    maxKills: MatchRecordEntry | null;
+    maxGpm: MatchRecordEntry | null;
+    maxXpm: MatchRecordEntry | null;
+    maxDeaths: MatchRecordEntry | null;
+    maxLastHits: MatchRecordEntry | null;
+    maxAssists: MatchRecordEntry | null;
+    maxTowerDamage: MatchRecordEntry | null;
+  };
+}
+
+function pickMaxRecord(
+  matches: RecentMatch[],
+  getter: (m: RecentMatch) => number | null | undefined
+): MatchRecordEntry | null {
+  let best: MatchRecordEntry | null = null;
+  for (const m of matches) {
+    const val = getter(m);
+    if (typeof val !== 'number' || !Number.isFinite(val) || val <= 0) continue;
+    if (!best || val > best.value) {
+      best = {
+        value: val,
+        matchId: m.match_id,
+        heroId: m.hero_id,
+        won: didWin(m.player_slot, m.radiant_win),
+        startTime: m.start_time,
+      };
+    }
+  }
+  return best;
+}
+
+export function getBattleReportHighlights(matches: RecentMatch[]): BattleReportHighlights {
+  const totalMatches = matches.length;
+  const heroSet = new Set<number>();
+  let totalDuration = 0;
+  let shortestMatch: MatchRecordEntry | null = null;
+  let longestMatch: MatchRecordEntry | null = null;
+
+  let radWins = 0;
+  let radLosses = 0;
+  let direWins = 0;
+  let direLosses = 0;
+
+  let bestWinStreak = 0;
+  let curWin = 0;
+  let worstLossStreak = 0;
+  let curLoss = 0;
+
+  const chronological = [...matches].sort((a, b) => a.start_time - b.start_time);
+  for (const m of chronological) {
+    const won = didWin(m.player_slot, m.radiant_win);
+    if (won) {
+      curWin++;
+      curLoss = 0;
+      if (curWin > bestWinStreak) bestWinStreak = curWin;
+    } else {
+      curLoss++;
+      curWin = 0;
+      if (curLoss > worstLossStreak) worstLossStreak = curLoss;
+    }
+  }
+
+  for (const m of matches) {
+    heroSet.add(m.hero_id);
+    const won = didWin(m.player_slot, m.radiant_win);
+    const rad = isRadiant(m.player_slot);
+    if (rad) {
+      if (won) radWins++;
+      else radLosses++;
+    } else {
+      if (won) direWins++;
+      else direLosses++;
+    }
+
+    if (typeof m.duration === 'number' && m.duration > 0) {
+      totalDuration += m.duration;
+      const entry: MatchRecordEntry = {
+        value: m.duration,
+        matchId: m.match_id,
+        heroId: m.hero_id,
+        won,
+        startTime: m.start_time,
+      };
+      if (!shortestMatch || m.duration < shortestMatch.value) shortestMatch = entry;
+      if (!longestMatch || m.duration > longestMatch.value) longestMatch = entry;
+    }
+  }
+
+  const radTotal = radWins + radLosses;
+  const direTotal = direWins + direLosses;
+  const radWr = radTotal > 0 ? Math.round((radWins / radTotal) * 100) : 0;
+  const direWr = direTotal > 0 ? Math.round((direWins / direTotal) * 100) : 0;
+  const lanes = getLaneStats(matches);
+  const bestLane =
+    [...lanes].filter((l) => l.games >= 3).sort((a, b) => b.winrate - a.winrate || b.games - a.games)[0] ??
+    lanes[0] ??
+    null;
+
+  return {
+    totalMatches,
+    uniqueHeroes: heroSet.size,
+    avgDuration: totalMatches > 0 ? Math.round(totalDuration / totalMatches) : 0,
+    shortestMatch,
+    longestMatch,
+    bestWinStreak,
+    worstLossStreak,
+    radiant: { wins: radWins, losses: radLosses, total: radTotal, winrate: radWr },
+    dire: { wins: direWins, losses: direLosses, total: direTotal, winrate: direWr },
+    sideDiffPct: radWr - direWr,
+    lanes,
+    bestLane,
+    records: {
+      maxHeroDamage: pickMaxRecord(matches, (m) => m.hero_damage),
+      maxHeroHealing: pickMaxRecord(matches, (m) => m.hero_healing),
+      maxKills: pickMaxRecord(matches, (m) => m.kills),
+      maxGpm: pickMaxRecord(matches, (m) => m.gold_per_min),
+      maxXpm: pickMaxRecord(matches, (m) => m.xp_per_min),
+      maxDeaths: pickMaxRecord(matches, (m) => m.deaths),
+      maxLastHits: pickMaxRecord(matches, (m) => m.last_hits),
+      maxAssists: pickMaxRecord(matches, (m) => m.assists),
+      maxTowerDamage: pickMaxRecord(matches, (m) => m.tower_damage),
+    },
   };
 }
