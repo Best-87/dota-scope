@@ -198,7 +198,7 @@ export const MatchDetailComponent: React.FC<MatchDetailProps> = ({
                             <span className="text-[11px] text-gray-500">{heroName}</span>
                             {matchMvp && matchMvp.player_slot === player.player_slot && (
                               <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-amber-300 font-black text-[9px] tracking-wider">
-                                ★ MVP
+                                ★ JMV
                               </span>
                             )}
                             {onChangePlayerRole && rolePos ? (
@@ -387,7 +387,7 @@ export const MatchDetailComponent: React.FC<MatchDetailProps> = ({
             <HeroIcon heroId={matchMvp.hero_id} size="md" />
             <div>
               <div className="text-[10px] font-black uppercase tracking-wider text-amber-400">
-                MVP de la Partida
+                JMV de la Partida
               </div>
               <div className="text-sm font-black text-white">
                 {matchMvp.personaname || 'Jugador'} · {getHeroName(matchMvp.hero_id)}

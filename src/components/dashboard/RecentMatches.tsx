@@ -23,6 +23,8 @@ import {
   isRadiant,
 } from '../../utils/formatting';
 import { useConstants } from '../../hooks/useConstants';
+import { getCachedMatchFromDb } from '../../utils/matchCacheDb';
+import { detectMatchMvp } from '../../utils/matchAnalytics';
 
 interface RecentMatchesProps {
   matches: RecentMatch[];
@@ -44,6 +46,7 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
   const [parseStates, setParseStates] = useState<
     Record<number, 'idle' | 'requesting' | 'polling' | 'parsed' | 'error'>
   >({});
+  const [jmvMatchIds, setJmvMatchIds] = useState<Record<number, boolean>>({});
   const pollTimersRef = useRef<Record<number, ReturnType<typeof setInterval>>>({});
 
   useEffect(() => {
@@ -52,6 +55,32 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
       Object.values(timers).forEach(clearInterval);
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    const checkCachedJmv = async () => {
+      const next: Record<number, boolean> = {};
+      await Promise.all(
+        matches.slice(0, 50).map(async (m) => {
+          try {
+            const cached = await getCachedMatchFromDb(m.match_id);
+            if (cached?.data && detectMatchMvp(cached.data)?.player_slot === m.player_slot) {
+              next[m.match_id] = true;
+            }
+          } catch {
+            // ignore cache read errors
+          }
+        })
+      );
+      if (active) setJmvMatchIds(next);
+    };
+    if (matches.length > 0) {
+      void checkCachedJmv();
+    }
+    return () => {
+      active = false;
+    };
+  }, [matches]);
 
   const handleRequestParse = async (matchId: number) => {
     const current = parseStates[matchId];
@@ -213,8 +242,13 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
                     <div className="flex items-center gap-3 min-w-0">
                       <HeroIcon heroId={match.hero_id} size="md" />
                       <div className="min-w-0">
-                        <div className="font-bold text-sm text-slate-100 truncate">
-                          {heroName}
+                        <div className="font-bold text-sm text-slate-100 truncate flex items-center gap-1.5">
+                          <span className="truncate">{heroName}</span>
+                          {jmvMatchIds[match.match_id] && (
+                            <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-amber-300 font-black text-[9px] tracking-wider flex-shrink-0">
+                              ★ JMV
+                            </span>
+                          )}
                         </div>
                         <div className="text-[11px] text-slate-400 flex items-center gap-1.5 font-mono flex-wrap">
                           <span className={radiant ? 'text-emerald-400 font-semibold' : 'text-rose-400 font-semibold'}>
@@ -338,6 +372,11 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
                               >
                                 {won ? 'Victoria' : 'Derrota'}
                               </span>
+                              {jmvMatchIds[match.match_id] && (
+                                <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-amber-300 font-black text-[9px] tracking-wider">
+                                  ★ JMV
+                                </span>
+                              )}
                               {Boolean(match.version != null && match.version > 0) && (
                                 <span
                                   className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30"

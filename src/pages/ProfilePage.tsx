@@ -669,7 +669,7 @@ export const ProfilePage: React.FC = () => {
                       </span>
                       {isLastMatchMvp && (
                         <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 font-black text-[10px] tracking-wider shadow-sm">
-                          ★ MVP
+                          ★ JMV
                         </span>
                       )}
                     </div>
