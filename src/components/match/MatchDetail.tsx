@@ -10,8 +10,10 @@ import {
   Shield,
   Eye,
   Coins,
+  Award,
 } from 'lucide-react';
 import type { MatchDetail, MatchPlayer } from '../../api/types';
+import { detectMatchMvp } from '../../utils/matchAnalytics';
 import HeroIcon from '../common/HeroIcon';
 import ItemIcon from '../common/ItemIcon';
 import KDABadge from '../common/KDABadge';
@@ -64,6 +66,7 @@ export const MatchDetailComponent: React.FC<MatchDetailProps> = ({
   );
 
   const radiantWon = match.radiant_win;
+  const matchMvp = React.useMemo(() => detectMatchMvp(match), [match]);
 
   const radiantRoles = React.useMemo(
     () => detectTeamPositions(radiantPlayers, roleOverrides?.radiant),
@@ -193,6 +196,11 @@ export const MatchDetailComponent: React.FC<MatchDetailProps> = ({
                           )}
                           <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
                             <span className="text-[11px] text-gray-500">{heroName}</span>
+                            {matchMvp && matchMvp.player_slot === player.player_slot && (
+                              <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-amber-300 font-black text-[9px] tracking-wider">
+                                ★ MVP
+                              </span>
+                            )}
                             {onChangePlayerRole && rolePos ? (
                               <select
                                 aria-label={`Cambiar posición de ${playerName}`}
@@ -369,6 +377,36 @@ export const MatchDetailComponent: React.FC<MatchDetailProps> = ({
           </div>
         )}
       </div>
+
+      {matchMvp && (
+        <div className="mb-6 bg-gradient-to-r from-amber-950/35 via-slate-900/90 to-slate-900/90 border border-amber-500/35 rounded-2xl px-5 py-3.5 flex items-center justify-between gap-4 flex-wrap shadow-lg">
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-xl bg-amber-500/15 border border-amber-400/30">
+              <Award className="w-5 h-5 text-amber-400" />
+            </div>
+            <HeroIcon heroId={matchMvp.hero_id} size="md" />
+            <div>
+              <div className="text-[10px] font-black uppercase tracking-wider text-amber-400">
+                MVP de la Partida
+              </div>
+              <div className="text-sm font-black text-white">
+                {matchMvp.personaname || 'Jugador'} · {getHeroName(matchMvp.hero_id)}
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-3 text-xs font-mono">
+            <span className="px-2.5 py-1 rounded-lg bg-white/[0.06] text-slate-200">
+              {matchMvp.kills}/{matchMvp.deaths}/{matchMvp.assists} ({matchMvp.kda} KDA)
+            </span>
+            <span className="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 font-bold">
+              {matchMvp.gold_per_min} GPM
+            </span>
+            <span className="px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-300 font-bold">
+              {matchMvp.hero_damage.toLocaleString('es-ES')} Daño
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* Render Radiant Team */}
       {renderTeamTable(radiantPlayers, true)}

@@ -1,4 +1,4 @@
-import type { RecentMatch } from '../api/types';
+import type { MatchDetail, RecentMatch } from '../api/types';
 import { calculateKDA, didWin, isRadiant } from './formatting';
 
 export type MatchModeFilter = 'all' | 'standard' | 'ranked' | 'turbo';
@@ -428,4 +428,78 @@ export function getBattleReportHighlights(matches: RecentMatch[]): BattleReportH
       maxTowerDamage: pickMaxRecord(matches, (m) => m.tower_damage),
     },
   };
+}
+
+export interface MatchMvpResult {
+  player_slot: number;
+  account_id?: number | null;
+  hero_id: number;
+  personaname?: string;
+  kills: number;
+  deaths: number;
+  assists: number;
+  kda: number;
+  gold_per_min: number;
+  hero_damage: number;
+  score: number;
+}
+
+/**
+ * Determina el MVP heurístico de una partida completa (`MatchDetail`)
+ * priorizando al equipo ganador mediante KDA, participación en kills, GPM, daño y curación.
+ */
+export function detectMatchMvp(match: MatchDetail | null | undefined): MatchMvpResult | null {
+  if (!match || !Array.isArray(match.players) || match.players.length === 0) {
+    return null;
+  }
+
+  const winningPlayers = match.players.filter(
+    (p) => isRadiant(p.player_slot) === Boolean(match.radiant_win)
+  );
+  const candidates = winningPlayers.length > 0 ? winningPlayers : match.players;
+
+  const teamKills = Math.max(
+    1,
+    candidates.reduce((sum, p) => sum + (p.kills ?? 0), 0)
+  );
+
+  let best: MatchMvpResult | null = null;
+
+  for (const p of candidates) {
+    const kills = p.kills ?? 0;
+    const deaths = p.deaths ?? 0;
+    const assists = p.assists ?? 0;
+    const kda = Number(calculateKDA(kills, deaths, assists).toFixed(2));
+    const gpm = p.gold_per_min ?? 0;
+    const heroDmg = p.hero_damage ?? 0;
+    const towerDmg = p.tower_damage ?? 0;
+    const healing = p.hero_healing ?? 0;
+    const killParticipation = (kills + assists) / teamKills;
+
+    const score =
+      kda * 14 +
+      killParticipation * 40 +
+      gpm * 0.04 +
+      heroDmg * 0.0008 +
+      towerDmg * 0.0012 +
+      healing * 0.001;
+
+    if (!best || score > best.score) {
+      best = {
+        player_slot: p.player_slot,
+        account_id: p.account_id,
+        hero_id: p.hero_id,
+        personaname: p.personaname,
+        kills,
+        deaths,
+        assists,
+        kda,
+        gold_per_min: gpm,
+        hero_damage: heroDmg,
+        score: Number(score.toFixed(2)),
+      };
+    }
+  }
+
+  return best;
 }

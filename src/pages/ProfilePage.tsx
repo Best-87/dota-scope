@@ -19,7 +19,7 @@ import { usePlayer } from '../hooks/usePlayer';
 import { usePlayerContext } from '../context/PlayerContext';
 import { useMatches } from '../hooks/useMatches';
 import BattleReportTab from '../components/profile/BattleReportTab';
-import { calculateMatchStreaks, filterMatches } from '../utils/matchAnalytics';
+import { calculateMatchStreaks, detectMatchMvp, filterMatches } from '../utils/matchAnalytics';
 import { getHeroes, getMatch } from '../api/opendota';
 import type { HeroStats, MatchDetail } from '../api/types';
 import {
@@ -528,6 +528,9 @@ export const ProfilePage: React.FC = () => {
               lastMatchDetail && lastMatchDetail.match_id === lastMatch.match_id
                 ? lastMatchDetail
                 : null;
+            const isLastMatchMvp = Boolean(
+              detailMatched && detectMatchMvp(detailMatched)?.player_slot === lastMatch.player_slot
+            );
             const playerIsRadiant = isRadiant(lastMatch.player_slot);
 
             let headline = lastMatchWon
@@ -664,6 +667,11 @@ export const ProfilePage: React.FC = () => {
                       <span className="px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/10 text-[10px] font-semibold text-slate-300">
                         {modeLabel}
                       </span>
+                      {isLastMatchMvp && (
+                        <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 font-black text-[10px] tracking-wider shadow-sm">
+                          ★ MVP
+                        </span>
+                      )}
                     </div>
 
                     <h2 className="text-2xl font-black text-white tracking-tight leading-tight">
