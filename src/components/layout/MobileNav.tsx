@@ -135,7 +135,7 @@ export const MobileNav: React.FC = () => {
       {/* Drawer Bottom Sheet */}
       <div
         ref={sheetRef}
-        className={`sm:hidden fixed left-0 right-0 bottom-0 z-50 bg-[#0a0d14] border-t border-amber-500/30 rounded-t-3xl shadow-2xl transition-transform duration-300 ease-out max-h-[85vh] flex flex-col ${
+        className={`sm:hidden fixed left-0 right-0 bottom-0 z-50 bg-[#090A0D] border-t border-[#D6AD55]/30 rounded-t-3xl shadow-2xl transition-transform duration-300 ease-out max-h-[85vh] flex flex-col ${
           isOpen ? 'translate-y-0' : 'translate-y-full'
         }`}
       >

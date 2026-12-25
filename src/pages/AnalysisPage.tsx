@@ -105,8 +105,8 @@ export const AnalysisPage: React.FC<AnalysisPageProps> = ({
       onClick={() => setActiveTab(id)}
       className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition flex-shrink-0 ${
         activeTab === id
-          ? 'bg-red-600/20 text-red-400 border border-red-500/30'
-          : 'text-gray-400 hover:text-gray-200 hover:bg-slate-900/60'
+          ? 'bg-[#D6AD55]/20 text-[#D6AD55] border border-[#D6AD55]/40'
+          : 'text-[#A6A09A] hover:text-[#F4F0E8] hover:bg-[#141416]'
       }`}
     >
       {icon}
@@ -174,7 +174,7 @@ export const AnalysisPage: React.FC<AnalysisPageProps> = ({
             onClick={() => refetch()}
             disabled={matchesLoading}
             title="Actualizar partidas"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-xs font-semibold text-gray-300 hover:text-white transition disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#141416] hover:bg-[#1D1B19] border border-[#D6AD55]/25 text-xs font-semibold text-[#F4F0E8] transition disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${matchesLoading ? 'animate-spin' : ''}`} />
             <span>Actualizar</span>
