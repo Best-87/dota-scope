@@ -119,23 +119,23 @@ export const AnalysisPage: React.FC<AnalysisPageProps> = ({
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-gradient-to-r from-[#171311] via-[#1c1612] to-[#141416] border border-[#D6AD55]/30 rounded-2xl p-5 shadow-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">
-            Análisis de Rendimiento Avanzado
+          <h1 className="text-2xl font-black text-[#F4F0E8] tracking-tight uppercase">
+            Análisis Pro
           </h1>
-          <p className="text-xs text-gray-400 mt-1">
-            Desglose táctico de roles, eficiencia de oro, patrones de victoria y percentil competitivo (
+          <p className="text-xs text-[#A6A09A] mt-1 font-mono">
+            Roles, farmeo, tendencias, patrones y matchups (
             {modeFilter === 'all'
-              ? `${matches.length} partidas analizadas`
-              : `${filteredMatches.length} de ${matches.length} partidas analizadas`}
+              ? `${matches.length} partidas`
+              : `${filteredMatches.length} de ${matches.length} partidas`}
             {isOfflineCache ? ` · caché offline ${cachedAt ? formatTimeAgo(cachedAt) : ''}` : ''})
           </p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-1 bg-[#141416] border border-[#D6AD55]/20 p-1 rounded-xl text-xs font-semibold">
-            <Filter className="w-3.5 h-3.5 text-slate-500 ml-1.5 mr-0.5" />
+          <div className="flex items-center gap-1 bg-[#090A0D] border border-[#D6AD55]/20 p-1 rounded-xl text-xs font-semibold">
+            <Filter className="w-3.5 h-3.5 text-[#8F6B30] ml-1.5 mr-0.5" />
             {MODE_FILTER_OPTIONS.map((opt) => (
               <button
                 key={opt.id}
@@ -144,8 +144,8 @@ export const AnalysisPage: React.FC<AnalysisPageProps> = ({
                 onClick={() => setModeFilter(opt.id)}
                 className={`px-2.5 py-1 rounded-lg transition ${
                   modeFilter === opt.id
-                    ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
-                    : 'text-gray-400 hover:text-white'
+                    ? 'bg-[#D6AD55] text-[#090A0D] font-black shadow-sm'
+                    : 'text-[#A6A09A] hover:text-[#F4F0E8]'
                 }`}
               >
                 {opt.label}
@@ -153,7 +153,7 @@ export const AnalysisPage: React.FC<AnalysisPageProps> = ({
             ))}
           </div>
 
-          <div className="flex items-center gap-1 bg-[#141416] border border-[#D6AD55]/20 p-1 rounded-xl text-xs font-semibold">
+          <div className="flex items-center gap-1 bg-[#090A0D] border border-[#D6AD55]/20 p-1 rounded-xl text-xs font-semibold">
             {[20, 50, 100, 200].map((lim) => (
               <button
                 key={lim}
@@ -161,8 +161,8 @@ export const AnalysisPage: React.FC<AnalysisPageProps> = ({
                 onClick={() => setMatchLimit(lim)}
                 className={`px-2.5 py-1 rounded-lg transition ${
                   matchLimit === lim
-                    ? 'bg-[#D6AD55] text-[#090A0D] font-black font-bold shadow-sm'
-                    : 'text-gray-400 hover:text-white'
+                    ? 'bg-[#D6AD55] text-[#090A0D] font-black shadow-sm'
+                    : 'text-[#A6A09A] hover:text-[#F4F0E8]'
                 }`}
               >
                 {lim}
@@ -174,7 +174,7 @@ export const AnalysisPage: React.FC<AnalysisPageProps> = ({
             onClick={() => refetch()}
             disabled={matchesLoading}
             title="Actualizar partidas"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#141416] hover:bg-[#1D1B19] border border-[#D6AD55]/25 text-xs font-semibold text-[#F4F0E8] transition disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#090A0D] hover:bg-[#1D1B19] border border-[#D6AD55]/25 text-xs font-semibold text-[#F4F0E8] transition disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${matchesLoading ? 'animate-spin' : ''}`} />
             <span>Actualizar</span>
@@ -183,7 +183,7 @@ export const AnalysisPage: React.FC<AnalysisPageProps> = ({
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-800 pb-3 overflow-x-auto scrollbar-thin">
+      <div className="flex items-center gap-2 border-b border-[#D6AD55]/20 pb-3 overflow-x-auto scrollbar-thin">
         {TAB_BUTTON('roles', <Compass className="w-4 h-4" />, 'Líneas & Roles')}
         {TAB_BUTTON('farm', <Coins className="w-4 h-4" />, 'Progresión de Farm')}
         {TAB_BUTTON('trends', <TrendingUp className="w-4 h-4" />, 'Tendencias')}
@@ -194,15 +194,15 @@ export const AnalysisPage: React.FC<AnalysisPageProps> = ({
 
       {/* Tab Contents */}
       {noFilteredMatches ? (
-        <div className="bg-slate-900/80 border border-slate-800/90 rounded-2xl p-8 text-center space-y-3">
-          <Filter className="w-8 h-8 text-slate-500 mx-auto" />
-          <p className="text-sm font-semibold text-slate-300">
+        <div className="df-card rounded-2xl p-8 text-center space-y-3">
+          <Filter className="w-8 h-8 text-[#8F6B30] mx-auto" />
+          <p className="text-sm font-semibold text-[#F4F0E8]">
             No hay partidas recientes que coincidan con el filtro seleccionado.
           </p>
           <button
             type="button"
             onClick={() => setModeFilter('all')}
-            className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition"
+            className="px-4 py-2 rounded-xl bg-[#D6AD55] hover:bg-[#c59c45] text-[#090A0D] font-black text-xs transition"
           >
             Mostrar todas las partidas
           </button>
