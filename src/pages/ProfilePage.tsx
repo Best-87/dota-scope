@@ -369,56 +369,34 @@ export const ProfilePage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Top-level Hoy / Historial / Análisis Pro Switcher */}
-      <div className="flex items-center gap-1.5 bg-[#0b0e16] p-1.5 rounded-2xl border border-white/[0.08] w-fit flex-wrap">
-        <button
-          type="button"
-          onClick={() => setMainTab('profile')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition ${
-            mainTab === 'profile'
-              ? 'bg-amber-500 text-slate-950 shadow-sm'
-              : 'text-slate-400 hover:text-white'
-          }`}
-        >
-          <User className="w-4 h-4" />
-          <span>Hoy</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setMainTab('history')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition ${
-            mainTab === 'history'
-              ? 'bg-sky-500 text-slate-950 shadow-sm'
-              : 'text-slate-400 hover:text-white'
-          }`}
-        >
-          <History className="w-4 h-4" />
-          <span>Historial</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setMainTab('battlereport')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition ${
-            mainTab === 'battlereport'
-              ? 'bg-emerald-500 text-slate-950 shadow-sm'
-              : 'text-slate-400 hover:text-white'
-          }`}
-        >
-          <Award className="w-4 h-4" />
-          <span>Battle Report</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setMainTab('analysis')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition ${
-            mainTab === 'analysis'
-              ? 'bg-red-600 text-white shadow-sm'
-              : 'text-slate-400 hover:text-white'
-          }`}
-        >
-          <TrendingUp className="w-4 h-4" />
-          <span>Análisis Pro</span>
-        </button>
+      {/* Top-level Perfil / Historial / Battle Report / Análisis Pro Switcher */}
+      <div className="flex items-center gap-1.5 bg-gradient-to-r from-[#171311] via-[#1c1612] to-[#141416] p-1.5 rounded-2xl border border-[#D6AD55]/25 w-fit max-w-full overflow-x-auto shadow-lg">
+        {(
+          [
+            { id: 'profile', label: 'Perfil', icon: User },
+            { id: 'history', label: 'Historial', icon: History },
+            { id: 'battlereport', label: 'Battle Report', icon: Award },
+            { id: 'analysis', label: 'Análisis Pro', icon: TrendingUp },
+          ] as const
+        ).map((tab) => {
+          const Icon = tab.icon;
+          const active = mainTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setMainTab(tab.id)}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-black tracking-wide uppercase transition whitespace-nowrap ${
+                active
+                  ? 'bg-[#D6AD55] text-[#090A0D] shadow-md'
+                  : 'text-[#A6A09A] hover:text-[#F4F0E8] hover:bg-white/[0.04]'
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
       </div>
 
       {mainTab === 'analysis' ? (
