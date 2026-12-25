@@ -6,16 +6,20 @@ export default {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        display: ['Cinzel', 'Georgia', 'serif'],
+        sans: ['Inter', 'system-ui', 'sans-serif'],
+      },
       colors: {
-        'dota-bg': '#0e1015',
-        'dota-card': '#1a1d24',
-        'dota-border': '#2a2d35',
-        'dota-accent': '#3b82f6',
+        'dota-bg': '#0a0908',
+        'dota-card': '#161310',
+        'dota-border': 'rgba(214,173,85,0.28)',
+        'dota-accent': '#d6ad55',
         'radiant': '#92A525',
         'dire': '#C23C2A',
         'win': '#22c55e',
         'loss': '#ef4444',
-        'gold': '#F5A623',
+        'gold': '#d6ad55',
       },
     },
   },

@@ -103,11 +103,9 @@ export const AnalysisPage: React.FC<AnalysisPageProps> = ({
   ) => (
     <button
       onClick={() => setActiveTab(id)}
-      className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition flex-shrink-0 ${
-        activeTab === id
-          ? 'bg-[#D6AD55]/20 text-[#D6AD55] border border-[#D6AD55]/40'
-          : 'text-[#A6A09A] hover:text-[#F4F0E8] hover:bg-[#141416]'
-      }`}
+      role="tab"
+      aria-selected={activeTab === id}
+      className={`df-tab flex-shrink-0 ${activeTab === id ? 'df-tab-active' : ''}`}
     >
       {icon}
       <span>{label}</span>
@@ -119,12 +117,11 @@ export const AnalysisPage: React.FC<AnalysisPageProps> = ({
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="bg-gradient-to-r from-[#171311] via-[#1c1612] to-[#141416] border border-[#D6AD55]/30 rounded-2xl p-5 shadow-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black text-[#F4F0E8] tracking-tight uppercase">
-            Análisis Pro
-          </h1>
-          <p className="text-xs text-[#A6A09A] mt-1 font-mono">
+          <h1 className="df-page-title">Análisis Pro</h1>
+          <p className="df-page-sub">Descubre el porqué de tus resultados</p>
+          <p className="text-[11px] text-[#9A917F] mt-1.5 font-mono">
             Roles, farmeo, tendencias, patrones y matchups (
             {modeFilter === 'all'
               ? `${matches.length} partidas`
@@ -134,7 +131,7 @@ export const AnalysisPage: React.FC<AnalysisPageProps> = ({
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-1 bg-[#090A0D] border border-[#D6AD55]/20 p-1 rounded-xl text-xs font-semibold">
+          <div className="flex items-center gap-1 df-tabbar !p-1 text-xs font-semibold">
             <Filter className="w-3.5 h-3.5 text-[#8F6B30] ml-1.5 mr-0.5" />
             {MODE_FILTER_OPTIONS.map((opt) => (
               <button
@@ -153,7 +150,7 @@ export const AnalysisPage: React.FC<AnalysisPageProps> = ({
             ))}
           </div>
 
-          <div className="flex items-center gap-1 bg-[#090A0D] border border-[#D6AD55]/20 p-1 rounded-xl text-xs font-semibold">
+          <div className="flex items-center gap-1 df-tabbar !p-1 text-xs font-semibold">
             {[20, 50, 100, 200].map((lim) => (
               <button
                 key={lim}
@@ -183,7 +180,7 @@ export const AnalysisPage: React.FC<AnalysisPageProps> = ({
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-[#D6AD55]/20 pb-3 overflow-x-auto scrollbar-thin">
+      <div className="df-tabbar w-fit max-w-full" role="tablist" aria-label="Secciones de análisis">
         {TAB_BUTTON('roles', <Compass className="w-4 h-4" />, 'Líneas & Roles')}
         {TAB_BUTTON('farm', <Coins className="w-4 h-4" />, 'Progresión de Farm')}
         {TAB_BUTTON('trends', <TrendingUp className="w-4 h-4" />, 'Tendencias')}
@@ -202,7 +199,7 @@ export const AnalysisPage: React.FC<AnalysisPageProps> = ({
           <button
             type="button"
             onClick={() => setModeFilter('all')}
-            className="px-4 py-2 rounded-xl bg-[#D6AD55] hover:bg-[#c59c45] text-[#090A0D] font-black text-xs transition"
+            className="df-btn-gold px-4 py-2"
           >
             Mostrar todas las partidas
           </button>

@@ -166,11 +166,11 @@ export const PlayerBreakdownStats: React.FC<PlayerBreakdownStatsProps> = ({
   // ─── Loading Skeleton ───────────────────────────────────────────────────────
   if (initialLoading && !allTimeCounts) {
     return (
-      <div className="bg-[#0e121a]/80 border border-white/[0.08] rounded-2xl p-6 shadow-xl animate-pulse">
+      <div className="bg-[#14100c]/90 border border-[#D6AD55]/18 rounded-2xl p-6 shadow-xl animate-pulse">
         <div className="h-6 w-56 bg-slate-800/60 rounded mb-5" />
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
           {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="h-24 bg-[#141924]/60 rounded-xl border border-white/[0.05]" />
+            <div key={i} className="h-24 bg-[#1d1811]/70 rounded-xl border border-[#D6AD55]/12" />
           ))}
         </div>
       </div>
@@ -233,7 +233,7 @@ export const PlayerBreakdownStats: React.FC<PlayerBreakdownStatsProps> = ({
 
   // ─── Render ─────────────────────────────────────────────────────────────────
   return (
-    <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] hover:border-amber-500/25 rounded-2xl p-6 shadow-xl transition-all duration-300">
+    <div className="df-card rounded-2xl p-6 shadow-xl transition-all duration-300">
 
       {/* ── Header ── */}
       <div className="flex flex-col gap-4 mb-5">
@@ -259,7 +259,7 @@ export const PlayerBreakdownStats: React.FC<PlayerBreakdownStatsProps> = ({
           </div>
 
           {/* ── Period Filter Pills ── */}
-          <div className="flex items-center gap-1 bg-[#090b10] p-1 rounded-xl border border-white/[0.08] overflow-x-auto max-w-full">
+          <div className="flex items-center gap-1 bg-[#0d0b09] p-1 rounded-xl border border-[#D6AD55]/18 overflow-x-auto max-w-full">
             {FILTER_OPTIONS.map((opt) => {
               const isActive = activeFilterKey === opt.key;
               return (
@@ -283,7 +283,7 @@ export const PlayerBreakdownStats: React.FC<PlayerBreakdownStatsProps> = ({
 
         {/* ── Trend Summary Banner (only when a period is selected) ── */}
         {isFiltered && !filterLoading && (
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[#090b10] border border-white/[0.08]">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[#0d0b09] border border-[#D6AD55]/18">
             <div className="flex flex-col gap-0.5">
               <span className="text-xs text-slate-400 font-medium">
                 WR en {activeFilterOption.label}
@@ -307,7 +307,7 @@ export const PlayerBreakdownStats: React.FC<PlayerBreakdownStatsProps> = ({
         )}
 
         {/* ── Category Tab Switchers ── */}
-        <div className="flex items-center gap-1.5 bg-[#090b10] p-1.5 rounded-xl border border-white/[0.08] overflow-x-auto max-w-full">
+        <div className="flex items-center gap-1.5 bg-[#0d0b09] p-1.5 rounded-xl border border-[#D6AD55]/18 overflow-x-auto max-w-full">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const count = getList(displayCounts, tab.key).length;
@@ -412,7 +412,7 @@ export const PlayerBreakdownStats: React.FC<PlayerBreakdownStatsProps> = ({
               return (
                 <div
                   key={item.id}
-                  className="bg-[#090b10]/80 hover:bg-[#121624] border border-white/[0.06] hover:border-amber-500/40 rounded-xl p-4 transition group shadow-sm flex flex-col justify-between"
+                  className="bg-[#0d0b09]/80 hover:bg-[#121624] border border-[#D6AD55]/14 hover:border-amber-500/40 rounded-xl p-4 transition group shadow-sm flex flex-col justify-between"
                 >
                   <div>
                     {/* Name + WR badge */}

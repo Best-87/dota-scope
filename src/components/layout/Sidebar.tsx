@@ -1,11 +1,9 @@
 import React from 'react';
-import { NavLink, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import {
-  LayoutDashboard,
   Shield,
   User,
   Search,
-  Sparkles,
   BookOpen,
   GraduationCap,
   Sword,
@@ -13,92 +11,147 @@ import {
   Users,
   BarChart3,
   Compass,
+  History,
 } from 'lucide-react';
 import { usePlayerContext } from '../../context/PlayerContext';
 
 export const Sidebar: React.FC = () => {
   const { accountId: paramAccountId } = useParams<{ accountId?: string }>();
   const { accountId: contextAccountId } = usePlayerContext();
+  const location = useLocation();
 
   const activeId = paramAccountId || contextAccountId;
+  const tab = new URLSearchParams(location.search).get('tab');
+  const onProfile = activeId ? location.pathname === `/profile/${activeId}` : false;
 
-  // ── NAV SECTIONS ─────────────────────────────────────────────────────────────
-  const sections = [
+  // Primary navigation mirrors the reference screens; every extra route the
+  // app already had stays reachable in the secondary section below.
+  const primary = [
     {
-      label: 'Jugador',
-      items: [
-        { to: activeId ? `/profile/${activeId}` : '/search', label: 'Perfil', icon: User, disabled: !activeId },
-        { to: activeId ? `/heroes/${activeId}` : '/search', label: 'Mis Héroes', icon: Shield, disabled: !activeId },
-        { to: '/hub', label: 'Dota 2 Hub', icon: Compass, disabled: false },
-        { to: '/search', label: 'Cambiar Jugador', icon: Search, disabled: false },
-      ],
+      to: activeId ? `/profile/${activeId}` : '/search',
+      label: 'Perfil',
+      icon: User,
+      disabled: !activeId,
+      active: onProfile && (!tab || tab === 'profile'),
     },
     {
+      to: activeId ? `/profile/${activeId}?tab=history` : '/search',
+      label: 'Historial',
+      icon: History,
+      disabled: !activeId,
+      active: onProfile && tab === 'history',
+    },
+    {
+      to: activeId ? `/heroes/${activeId}` : '/search',
+      label: 'Mis Héroes',
+      icon: Shield,
+      disabled: !activeId,
+      active: activeId ? location.pathname === `/heroes/${activeId}` : false,
+    },
+    {
+      to: activeId ? `/profile/${activeId}?tab=analysis` : '/search',
+      label: 'Análisis Pro',
+      icon: BarChart3,
+      disabled: !activeId,
+      active: onProfile && (tab === 'analysis') ||
+        (activeId ? location.pathname === `/analysis/${activeId}` : false),
+    },
+    {
+      to: '/hub',
       label: 'Dota 2 Hub',
-      items: [
-        { to: '/hero-encyclopedia', label: 'Enciclopedia Héroes', icon: Sword, disabled: false },
-        { to: '/items', label: 'Base de Ítems', icon: Package, disabled: false },
-        { to: '/draft', label: 'Asistente de Draft', icon: Users, disabled: false },
-        { to: '/meta', label: 'Meta & Tier List', icon: BarChart3, disabled: false },
-      ],
-    },
-    {
-      label: 'Recursos',
-      items: [
-        { to: '/guides', label: 'Guías Tácticas', icon: GraduationCap, disabled: false },
-        { to: '/legend', label: 'Glosario & Leyenda', icon: BookOpen, disabled: false },
-      ],
+      icon: Compass,
+      disabled: false,
+      active: location.pathname === '/hub',
     },
   ];
 
-  return (
-    <aside className="hidden sm:flex w-16 md:w-64 bg-[#090A0D] border-r border-[#D6AD55]/15 flex-col py-5 px-2 md:px-3.5 flex-shrink-0 min-h-[calc(100vh-61px)]">
-      <div className="space-y-6 flex-1 overflow-y-auto pr-0.5">
-        {sections.map((section) => (
-          <div key={section.label}>
-            {/* Section label */}
-            <div className="hidden md:flex items-center gap-2 px-3 py-1 text-[10px] font-extrabold text-[#8F6B30] uppercase tracking-[0.18em] mb-1.5 font-mono">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#D6AD55]/70" />
-              <span>{section.label}</span>
-            </div>
+  const secondary = [
+    { to: '/hero-encyclopedia', label: 'Enciclopedia Héroes', icon: Sword },
+    { to: '/items', label: 'Base de Ítems', icon: Package },
+    { to: '/draft', label: 'Asistente de Draft', icon: Users },
+    { to: '/meta', label: 'Meta & Tier List', icon: BarChart3 },
+    { to: '/guides', label: 'Guías Tácticas', icon: GraduationCap },
+    { to: '/legend', label: 'Glosario & Leyenda', icon: BookOpen },
+  ];
 
-            <div className="space-y-1">
-              {section.items.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <NavLink
-                    key={item.label}
-                    to={item.to}
-                    className={({ isActive }) =>
-                      `flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-xs md:text-sm font-semibold transition-all duration-200 group relative ${
-                        item.disabled
-                          ? 'text-[#A6A09A]/35 cursor-not-allowed opacity-35 pointer-events-none'
-                          : isActive && item.to !== '/'
-                          ? 'bg-gradient-to-r from-[#D6AD55]/20 via-[#8F6B30]/10 to-transparent text-[#D6AD55] border-l-2 border-[#D6AD55] shadow-sm font-bold pl-3'
-                          : 'text-[#A6A09A] hover:text-[#F4F0E8] hover:bg-[#141416]'
-                      }`
-                    }
-                    title={item.label}
-                  >
-                    <Icon className="w-4 h-4 md:w-4.5 md:h-4.5 flex-shrink-0 transition-transform group-hover:scale-110" />
-                    <span className="hidden md:inline truncate">{item.label}</span>
-                  </NavLink>
-                );
-              })}
-            </div>
-          </div>
-        ))}
+  const itemClass = (active: boolean, disabled: boolean) =>
+    `flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[13px] font-semibold transition-all duration-200 group relative min-h-[42px] ${
+      disabled
+        ? 'text-[#A6A09A]/35 cursor-not-allowed opacity-40 pointer-events-none'
+        : active
+          ? 'bg-gradient-to-r from-[#D6AD55]/28 via-[#D6AD55]/14 to-transparent text-[#ECCA7D] border border-[#D6AD55]/35 shadow-[inset_2px_0_0_#D6AD55] font-bold'
+          : 'text-[#C9BFA9] hover:text-[#FFF3D6] hover:bg-[#D6AD55]/[0.07] border border-transparent'
+    }`;
+
+  return (
+    <aside className="hidden sm:flex w-[68px] lg:w-56 bg-[#0B0A08]/97 border-r border-[#D6AD55]/22 flex-col py-5 px-2.5 lg:px-3.5 flex-shrink-0 sticky top-0 h-screen overflow-y-auto">
+      {/* Brand */}
+      <Link
+        to={activeId ? `/profile/${activeId}` : '/search'}
+        className="flex flex-col items-center lg:items-start gap-2 px-1.5 pb-5 mb-4 border-b border-[#D6AD55]/15 group"
+        title="DotaScope"
+      >
+        <img
+          src="./icons/icon.svg"
+          alt="DotaScope"
+          className="w-10 h-10 rounded-lg border border-[#D6AD55]/35 shadow-[0_0_18px_rgba(214,173,85,0.18)] group-hover:scale-105 transition-transform"
+        />
+        <span className="hidden lg:block font-display font-bold text-[17px] tracking-wide text-[#F4F0E8] leading-none">
+          Dota<span className="text-[#D6AD55]">Scope</span>
+        </span>
+      </Link>
+
+      <nav className="space-y-1" aria-label="Principal">
+        {primary.map((item) => {
+          const Icon = item.icon;
+          return (
+            <Link
+              key={item.label}
+              to={item.to}
+              aria-current={item.active ? 'page' : undefined}
+              className={itemClass(item.active, item.disabled)}
+              title={item.label}
+            >
+              <Icon className={`w-[18px] h-[18px] flex-shrink-0 ${item.active ? 'text-[#ECCA7D]' : 'text-[#A99B7E] group-hover:text-[#ECCA7D]'}`} />
+              <span className="hidden lg:inline truncate">{item.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
+
+      <div className="mt-7">
+        <div className="hidden lg:block px-3.5 pb-2 text-[10px] font-extrabold text-[#8F6B30] uppercase tracking-[0.2em]">
+          Herramientas
+        </div>
+        <nav className="space-y-0.5" aria-label="Herramientas">
+          {secondary.map((item) => {
+            const Icon = item.icon;
+            const active = location.pathname === item.to;
+            return (
+              <Link
+                key={item.label}
+                to={item.to}
+                aria-current={active ? 'page' : undefined}
+                className={`${itemClass(active, false)} py-2 text-xs lg:text-[12.5px]`}
+                title={item.label}
+              >
+                <Icon className="w-4 h-4 flex-shrink-0 text-[#A99B7E] group-hover:text-[#ECCA7D]" />
+                <span className="hidden lg:inline truncate">{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
       </div>
 
-      {/* Footer badge with gold glow */}
-      <div className="mt-auto hidden md:block p-3.5 rounded-2xl bg-gradient-to-b from-amber-950/20 to-black/60 border border-amber-500/20 text-xs shadow-lg">
-        <div className="flex items-center gap-2 text-amber-400 font-bold mb-1">
-          <Sparkles className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
-          <span className="tracking-wide">DOTA 2 PRO ENGINE</span>
-        </div>
-        <p className="text-[11px] text-slate-400 leading-relaxed">
-          Telemetría avanzada sincronizada con OpenDota y Valve.
-        </p>
+      <div className="mt-auto pt-6">
+        <Link
+          to="/search"
+          className={itemClass(location.pathname === '/search', false)}
+          title="Cambiar Jugador"
+        >
+          <Search className="w-[18px] h-[18px] flex-shrink-0 text-[#A99B7E] group-hover:text-[#ECCA7D]" />
+          <span className="hidden lg:inline truncate">Cambiar Jugador</span>
+        </Link>
       </div>
     </aside>
   );

@@ -12,6 +12,8 @@ import {
   BarChart3,
   Sparkles,
   ExternalLink,
+  Skull,
+  ArrowUp,
 } from 'lucide-react';
 import type { HeroConstant, RecentMatch } from '../../api/types';
 import {
@@ -40,10 +42,10 @@ type ReportTab = 'hero' | 'role' | 'general' | 'highlights' | 'analysis' | 'summ
 type ReportWindow = 30 | 60 | 90 | 'all';
 
 const REPORT_TABS: { id: ReportTab; label: string }[] = [
+  { id: 'highlights', label: 'HIGHLIGHTS' },
   { id: 'hero', label: 'HERO' },
   { id: 'role', label: 'ROLE' },
   { id: 'general', label: 'GENERAL' },
-  { id: 'highlights', label: 'HIGHLIGHTS' },
   { id: 'analysis', label: 'ANALYSIS' },
   { id: 'summary', label: 'SUMMARY' },
 ];
@@ -88,8 +90,8 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
   ) => {
     if (!entry) {
       return (
-        <div className="bg-[#0e1118] border border-white/[0.06] rounded-xl p-3 flex flex-col justify-between">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+        <div className="df-card rounded-xl p-3.5 flex flex-col justify-between min-h-[104px]">
+          <span className="text-[11px] font-semibold text-[#B3AA9C]">
             {label}
           </span>
           <span className="text-lg font-black font-mono text-slate-600 mt-1">N/D</span>
@@ -103,10 +105,10 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
       <button
         type="button"
         onClick={() => openMatch(entry.matchId)}
-        className="text-left bg-[#0e1118] hover:bg-[#141925] border border-white/[0.07] hover:border-amber-500/40 rounded-xl p-3 transition group flex flex-col justify-between"
+        className="text-left df-card hover:border-[#D6AD55]/55 rounded-xl p-3.5 transition group flex flex-col justify-between min-h-[104px]"
       >
         <div className="flex items-center justify-between gap-1">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400/90">
+          <span className="text-[11px] font-semibold text-[#E3C078]">
             {label}
           </span>
           <ExternalLink className="w-3 h-3 text-slate-600 group-hover:text-amber-400 transition" />
@@ -116,13 +118,13 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
         </div>
         <div className="flex items-center gap-2 mt-2">
           {img && (
-            <img src={img} alt={heroName} className="w-7 h-4 rounded object-cover flex-shrink-0" />
+            <img src={img} alt={heroName} className="w-10 h-10 rounded-md object-cover object-top border border-[#D6AD55]/30 flex-shrink-0" />
           )}
           <div className="min-w-0 flex-1">
             <div className="text-[11px] font-semibold text-slate-200 truncate">{heroName}</div>
             <div className="text-[10px] font-mono text-slate-500">
               <span className={entry.won ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold'}>
-                {entry.won ? 'V' : 'D'}
+                {entry.won ? 'Victoria' : 'Derrota'}
               </span>{' '}
               · {formatExactDate(entry.startTime)}
             </div>
@@ -135,22 +137,29 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
   return (
     <div className="space-y-5">
       {/* Valve-inspired Battle Report Header + Global Filters */}
-      <div className="bg-gradient-to-r from-[#171311] via-[#1c1612] to-[#12141c] border border-amber-500/30 rounded-2xl p-5 shadow-2xl space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="df-hero-banner space-y-4">
+        {(() => {
+          const topHero = analytics?.heroList?.length
+            ? [...analytics.heroList].sort((a, b) => b.games - a.games)[0]
+            : null;
+          const art = topHero
+            ? resolveHeroFullBodyUrl(heroes, topHero.heroId) || resolveHeroPortraitUrl(heroes, topHero.heroId)
+            : null;
+          return art ? <img src={art} alt="" aria-hidden="true" className="df-banner-art" onError={(e) => { e.currentTarget.style.display = 'none'; }} /> : null;
+        })()}
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-start justify-between gap-4">
           <div>
             <div className="flex items-center gap-2.5 flex-wrap">
-              <Award className="w-5 h-5 text-[#D6AD55]" />
-              <h2 className="text-xl sm:text-2xl font-black tracking-wide text-[#F4F0E8] uppercase">
-                Battle Report – {REPORT_TABS.find((t) => t.id === activeTab)?.label ?? 'HIGHLIGHTS'}
+              <h2 className="df-page-title">
+                Battle Report – {activeTab === 'highlights' ? 'Highlights' : REPORT_TABS.find((t) => t.id === activeTab)?.label}
               </h2>
               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#D6AD55]/15 text-[#D6AD55] border border-[#D6AD55]/35">
                 {filteredMatches.length} partidas
               </span>
             </div>
-            <p className="text-xs text-[#A6A09A] mt-1 font-mono">
-              {dateRange
-                ? `Periodo: ${dateRange.start} — ${dateRange.end}`
-                : 'Sin partidas en el periodo seleccionado'}
+            <p className="df-page-sub">
+              Tus mejores y peores registros del periodo
+              {dateRange ? ` · ${dateRange.start} — ${dateRange.end}` : ''}
             </p>
           </div>
 
@@ -206,17 +215,15 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
         </div>
 
         {/* 6-Tab Valve Underline Navigation */}
-        <div className="flex items-center gap-2 overflow-x-auto border-t border-[#D6AD55]/15 pt-3">
+        <div className="relative z-10 df-tabbar w-fit max-w-full" role="tablist" aria-label="Secciones del Battle Report">
           {REPORT_TABS.map((tab) => (
             <button
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`px-4 py-2 text-xs font-black tracking-wider uppercase transition whitespace-nowrap border-b-2 ${
-                activeTab === tab.id
-                  ? 'text-[#D6AD55] border-[#D6AD55]'
-                  : 'text-[#A6A09A] border-transparent hover:text-[#F4F0E8]'
-              }`}
+              role="tab"
+              aria-selected={activeTab === tab.id}
+              className={`df-tab ${activeTab === tab.id ? 'df-tab-active' : ''}`}
             >
               {tab.label}
             </button>
@@ -233,43 +240,49 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
           {/* ================= 1. HIGHLIGHTS (DEFAULT) ================= */}
           {activeTab === 'highlights' && (
             <div className="space-y-5">
-              {/* Top Row: A (Duration/Streaks) + B (Radiant vs Dire) + C (Roles) */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                {/* BLOQUE A — RÉCORDS Y DURACIÓN */}
-                <div className="df-card rounded-2xl p-4 space-y-3">
-                  <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-400">
-                    <Clock className="w-4 h-4" /> Duración y Rachas
+              {/* Fila KPI de la referencia: corta / larga / promedio / rachas */}
+              <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
+                {renderRecordCard('Partida más corta', analytics.highlights.shortestMatch, formatDuration)}
+                {renderRecordCard('Partida más larga', analytics.highlights.longestMatch, formatDuration)}
+                <div className="df-card rounded-xl p-3.5 flex flex-col justify-between min-h-[104px]">
+                  <span className="text-[11px] font-semibold text-[#B3AA9C]">Duración promedio</span>
+                  <div className="flex items-center gap-2 mt-1">
+                    <Clock className="w-6 h-6 text-[#D6AD55]" aria-hidden="true" />
+                    <span className="text-xl font-black font-mono text-white">
+                      {formatDuration(analytics.highlights.avgDuration)}
+                    </span>
                   </div>
-                  <div className="grid grid-cols-3 gap-2 text-center">
-                    <div className="bg-[#0b0e14] rounded-xl p-2.5 border border-white/[0.05]">
-                      <div className="text-[10px] text-slate-500 uppercase">Media</div>
-                      <div className="text-sm font-black font-mono text-white mt-0.5">
-                        {formatDuration(analytics.highlights.avgDuration)}
-                      </div>
-                    </div>
-                    <div className="bg-[#0b0e14] rounded-xl p-2.5 border border-white/[0.05]">
-                      <div className="text-[10px] text-emerald-400 uppercase">Mejor Racha</div>
-                      <div className="text-sm font-black font-mono text-emerald-300 mt-0.5">
-                        {analytics.highlights.bestWinStreak}V
-                      </div>
-                    </div>
-                    <div className="bg-[#0b0e14] rounded-xl p-2.5 border border-white/[0.05]">
-                      <div className="text-[10px] text-rose-400 uppercase">Peor Racha</div>
-                      <div className="text-sm font-black font-mono text-rose-300 mt-0.5">
-                        {analytics.highlights.worstLossStreak}D
-                      </div>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    {renderRecordCard('Más Corta', analytics.highlights.shortestMatch, formatDuration)}
-                    {renderRecordCard('Más Larga', analytics.highlights.longestMatch, formatDuration)}
-                  </div>
+                  <span className="text-[10px] font-mono text-[#A6A09A]">
+                    {analytics.highlights.totalMatches} partidas
+                  </span>
                 </div>
+                <div className="df-card rounded-xl p-3.5 flex flex-col justify-between min-h-[104px]">
+                  <span className="text-[11px] font-semibold text-[#B3AA9C]">Mejor racha</span>
+                  <div className="flex items-center gap-2 mt-1">
+                    <Trophy className="w-6 h-6 text-[#D6AD55]" aria-hidden="true" />
+                    <span className="text-xl font-black font-mono text-white">
+                      {analytics.highlights.bestWinStreak}V
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-mono text-emerald-400">Victorias seguidas</span>
+                </div>
+                <div className="df-card rounded-xl p-3.5 flex flex-col justify-between min-h-[104px] col-span-2 md:col-span-1">
+                  <span className="text-[11px] font-semibold text-[#B3AA9C]">Peor racha</span>
+                  <div className="flex items-center gap-2 mt-1">
+                    <Skull className="w-6 h-6 text-rose-400" aria-hidden="true" />
+                    <span className="text-xl font-black font-mono text-white">
+                      {analytics.highlights.worstLossStreak}D
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-mono text-rose-400">Derrotas seguidas</span>
+                </div>
+              </div>
 
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 {/* BLOQUE B — RADIANT VS DIRE */}
                 <div className="df-card rounded-2xl p-4 space-y-3 flex flex-col justify-between">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-black uppercase tracking-wider text-amber-400">
+                    <span className="df-section-title text-[15px]">
                       Radiant vs Dire
                     </span>
                     <span className="text-[11px] font-mono text-slate-400">
@@ -280,7 +293,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
 
                   <div className="flex items-center justify-around gap-4 py-2">
                     {/* Donut SVG */}
-                    <div className="relative w-28 h-28 flex-shrink-0">
+                    <div className="relative w-32 h-32 sm:w-36 sm:h-36 flex-shrink-0">
                       <svg viewBox="0 0 36 36" className="w-full h-full -rotate-90">
                         <circle
                           cx="18"
@@ -307,17 +320,17 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
                         />
                       </svg>
                       <div className="absolute inset-0 flex flex-col items-center justify-center">
-                        <span className="text-xs font-black text-white font-mono">
+                        <span className="text-lg font-black text-white font-mono">
                           {analytics.general.winrate}%
                         </span>
-                        <span className="text-[9px] text-slate-400 uppercase">Global</span>
+                        <span className="text-[9px] text-slate-400 uppercase">WR Global</span>
                       </div>
                     </div>
 
                     <div className="space-y-2.5 flex-1 text-xs font-mono">
                       <div className="bg-emerald-500/10 border border-emerald-500/25 rounded-xl p-2.5">
                         <div className="flex justify-between font-bold text-emerald-300">
-                          <span>RADIANT</span>
+                          <span className="inline-flex items-center gap-1"><ArrowUp className="w-3.5 h-3.5" /> Radiant</span>
                           <span>{analytics.highlights.radiant.winrate}%</span>
                         </div>
                         <div className="text-[11px] text-slate-400 mt-0.5">
@@ -326,7 +339,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
                       </div>
                       <div className="bg-rose-500/10 border border-rose-500/25 rounded-xl p-2.5">
                         <div className="flex justify-between font-bold text-rose-300">
-                          <span>DIRE</span>
+                          <span className="inline-flex items-center gap-1"><Skull className="w-3.5 h-3.5" /> Dire</span>
                           <span>{analytics.highlights.dire.winrate}%</span>
                         </div>
                         <div className="text-[11px] text-slate-400 mt-0.5">
@@ -339,9 +352,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
 
                 {/* BLOQUE C — ROLES JUGADOS */}
                 <div className="df-card rounded-2xl p-4 space-y-3">
-                  <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-400">
-                    <Shield className="w-4 h-4" /> Líneas Jugadas
-                  </div>
+                  <h3 className="df-section-title text-[15px]">Líneas jugadas</h3>
                   {analytics.highlights.lanes.length === 0 ? (
                     <p className="text-xs text-slate-500 py-4">
                       Sin datos de línea fiables en estas partidas.
@@ -365,10 +376,10 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
                                 </strong>
                               </span>
                             </div>
-                            <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
+                            <div className="h-2.5 rounded-sm bg-[#241d15] overflow-hidden">
                               <div
                                 className={`h-full rounded-full ${
-                                  lane.winrate >= 50 ? 'bg-emerald-500' : 'bg-rose-500'
+                                  'bg-[#5B8DD9]'
                                 }`}
                                 style={{ width: `${Math.max(6, pct)}%` }}
                               />
@@ -383,35 +394,35 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
 
               {/* BLOQUE D — GAME RECORDS */}
               <div className="df-card rounded-2xl p-4 space-y-3">
-                <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-400">
+                <div className="df-section-title text-[15px] flex items-center gap-2">
                   <Trophy className="w-4 h-4" /> Game Records
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-                  <div className="bg-[#0b0e14] border border-white/[0.06] rounded-xl p-3">
+                  <div className="bg-[#0d0b09] border border-[#D6AD55]/18 rounded-xl p-3">
                     <div className="text-[10px] text-slate-500 uppercase">Partidas</div>
                     <div className="text-xl font-black font-mono text-white mt-0.5">
                       {analytics.highlights.totalMatches}
                     </div>
                   </div>
-                  <div className="bg-[#0b0e14] border border-white/[0.06] rounded-xl p-3">
+                  <div className="bg-[#0d0b09] border border-[#D6AD55]/18 rounded-xl p-3">
                     <div className="text-[10px] text-slate-500 uppercase">Héroes Usados</div>
-                    <div className="text-xl font-black font-mono text-sky-300 mt-0.5">
+                    <div className="text-xl font-black font-mono text-[#E3C078] mt-0.5">
                       {analytics.highlights.uniqueHeroes}
                     </div>
                   </div>
-                  <div className="bg-[#0b0e14] border border-white/[0.06] rounded-xl p-3">
+                  <div className="bg-[#0d0b09] border border-[#D6AD55]/18 rounded-xl p-3">
                     <div className="text-[10px] text-slate-500 uppercase">Mejor Racha</div>
                     <div className="text-xl font-black font-mono text-emerald-400 mt-0.5">
                       {analytics.highlights.bestWinStreak}
                     </div>
                   </div>
-                  <div className="bg-[#0b0e14] border border-white/[0.06] rounded-xl p-3">
+                  <div className="bg-[#0d0b09] border border-[#D6AD55]/18 rounded-xl p-3">
                     <div className="text-[10px] text-slate-500 uppercase">Peor Racha</div>
                     <div className="text-xl font-black font-mono text-rose-400 mt-0.5">
                       {analytics.highlights.worstLossStreak}
                     </div>
                   </div>
-                  <div className="bg-[#0b0e14] border border-white/[0.06] rounded-xl p-3">
+                  <div className="bg-[#0d0b09] border border-[#D6AD55]/18 rounded-xl p-3">
                     <div className="text-[10px] text-slate-500 uppercase">Mejor Línea</div>
                     <div className="text-sm font-black text-amber-300 mt-1 truncate">
                       {analytics.highlights.bestLane
@@ -425,7 +436,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
               {/* BLOQUE E — HERO RECORDS */}
               <div className="df-card rounded-2xl p-4 space-y-3">
                 <div className="flex items-center justify-between flex-wrap gap-2">
-                  <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-400">
+                  <div className="df-section-title text-[15px] flex items-center gap-2">
                     <Swords className="w-4 h-4" /> Hero Records (Máximos en 1 Partida)
                   </div>
                   <span className="text-[11px] text-slate-500 font-mono">
@@ -447,7 +458,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
               {/* BLOQUE F — MAP OBJECTIVES */}
               <div className="df-card rounded-2xl p-4 space-y-3">
                 <div className="flex items-center justify-between flex-wrap gap-2">
-                  <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-400">
+                  <div className="df-section-title text-[15px] flex items-center gap-2">
                     <MapPin className="w-4 h-4" /> Map Objectives
                   </div>
                   <span className="text-[11px] text-slate-500 font-mono">
@@ -459,9 +470,9 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
                   {['Roshan', 'Campamentos', 'Observer Wards', 'Sentry Wards', 'Runas'].map((m) => (
                     <div
                       key={m}
-                      className="bg-[#0e1118] border border-white/[0.06] rounded-xl p-3 flex flex-col justify-between"
+                      className="df-card rounded-xl p-3.5 flex flex-col justify-between min-h-[104px]"
                     >
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      <span className="text-[11px] font-semibold text-[#B3AA9C]">
                         {m}
                       </span>
                       <span className="text-lg font-black font-mono text-slate-600 mt-1">N/D</span>
@@ -534,7 +545,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
 
           {/* ================= 3. ROLE ================= */}
           {activeTab === 'role' && (
-            <div className="bg-[#111520]/95 border border-white/[0.08] rounded-2xl p-5 space-y-4">
+            <div className="df-card rounded-2xl p-5 space-y-4">
               <h3 className="text-sm font-black text-white uppercase tracking-wider">
                 Comparativa por Línea / Rol
               </h3>
@@ -547,7 +558,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
                   {analytics.lanes.map((lane) => (
                     <div
                       key={lane.laneRole}
-                      className="bg-[#0b0e14] border border-white/[0.06] rounded-xl p-4 space-y-2"
+                      className="bg-[#0d0b09] border border-[#D6AD55]/18 rounded-xl p-4 space-y-2"
                     >
                       <div className="flex justify-between items-center">
                         <span className="text-sm font-bold text-white">{lane.label}</span>
@@ -572,7 +583,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
           {/* ================= 4. GENERAL ================= */}
           {activeTab === 'general' && (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-              <div className="bg-[#111520]/95 border border-white/[0.08] rounded-2xl p-4">
+              <div className="df-card rounded-2xl p-4">
                 <div className="text-[11px] text-slate-400 uppercase">Partidas</div>
                 <div className="text-2xl font-black font-mono text-white mt-1">
                   {analytics.general.total}
@@ -581,7 +592,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
                   {analytics.general.wins}V · {analytics.general.losses}D
                 </div>
               </div>
-              <div className="bg-[#111520]/95 border border-white/[0.08] rounded-2xl p-4">
+              <div className="df-card rounded-2xl p-4">
                 <div className="text-[11px] text-slate-400 uppercase">Winrate</div>
                 <div
                   className={`text-2xl font-black font-mono mt-1 ${
@@ -591,25 +602,25 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
                   {analytics.general.winrate}%
                 </div>
               </div>
-              <div className="bg-[#111520]/95 border border-white/[0.08] rounded-2xl p-4">
+              <div className="df-card rounded-2xl p-4">
                 <div className="text-[11px] text-slate-400 uppercase">KDA Medio</div>
-                <div className="text-2xl font-black font-mono text-sky-300 mt-1">
+                <div className="text-2xl font-black font-mono text-[#E3C078] mt-1">
                   {analytics.general.avgKda}
                 </div>
               </div>
-              <div className="bg-[#111520]/95 border border-white/[0.08] rounded-2xl p-4">
+              <div className="df-card rounded-2xl p-4">
                 <div className="text-[11px] text-slate-400 uppercase">GPM Medio</div>
                 <div className="text-2xl font-black font-mono text-amber-300 mt-1">
                   {analytics.general.avgGpm ?? 'N/D'}
                 </div>
               </div>
-              <div className="bg-[#111520]/95 border border-white/[0.08] rounded-2xl p-4">
+              <div className="df-card rounded-2xl p-4">
                 <div className="text-[11px] text-slate-400 uppercase">XPM Medio</div>
-                <div className="text-2xl font-black font-mono text-indigo-300 mt-1">
+                <div className="text-2xl font-black font-mono text-[#E3C078] mt-1">
                   {analytics.general.avgXpm ?? 'N/D'}
                 </div>
               </div>
-              <div className="bg-[#111520]/95 border border-white/[0.08] rounded-2xl p-4">
+              <div className="df-card rounded-2xl p-4">
                 <div className="text-[11px] text-slate-400 uppercase">Duración Media</div>
                 <div className="text-2xl font-black font-mono text-white mt-1">
                   {formatDuration(analytics.general.avgDuration)}
@@ -620,7 +631,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
 
           {/* ================= 5. ANALYSIS ================= */}
           {activeTab === 'analysis' && (
-            <div className="bg-[#111520]/95 border border-white/[0.08] rounded-2xl p-6 space-y-3">
+            <div className="df-card rounded-2xl p-6 space-y-3">
               <div className="flex items-center gap-2 text-sm font-black text-white">
                 <BarChart3 className="w-4 h-4 text-red-400" />
                 Diagnóstico Profundo
@@ -637,7 +648,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
 
           {/* ================= 6. SUMMARY ================= */}
           {activeTab === 'summary' && (
-            <div className="bg-[#111520]/95 border border-amber-500/25 rounded-2xl p-5 space-y-4">
+            <div className="df-card rounded-2xl p-5 space-y-4">
               <div className="flex items-center gap-2 text-sm font-black text-amber-300">
                 <Sparkles className="w-4 h-4" /> Resumen del Periodo
               </div>
@@ -647,7 +658,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
                 </p>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                  <div className="bg-[#0b0e14] border border-white/[0.06] rounded-xl p-4 space-y-1">
+                  <div className="bg-[#0d0b09] border border-[#D6AD55]/18 rounded-xl p-4 space-y-1">
                     <div className="text-emerald-400 font-bold uppercase">Principal Fortaleza</div>
                     <p className="text-slate-300">
                       {analytics.highlights.bestLane
@@ -655,7 +666,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
                         : `Winrate global del ${analytics.general.winrate}% con KDA medio de ${analytics.general.avgKda}.`}
                     </p>
                   </div>
-                  <div className="bg-[#0b0e14] border border-white/[0.06] rounded-xl p-4 space-y-1">
+                  <div className="bg-[#0d0b09] border border-[#D6AD55]/18 rounded-xl p-4 space-y-1">
                     <div className="text-amber-400 font-bold uppercase">Tendencia y Bando</div>
                     <p className="text-slate-300">
                       Mejor racha: {analytics.highlights.bestWinStreak}V · Peor racha:{' '}

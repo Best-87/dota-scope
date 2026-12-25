@@ -58,12 +58,12 @@ export const Header: React.FC = () => {
   const otherHistory = playerHistory.filter((h) => h.accountId !== accountId);
 
   return (
-    <header className="sticky top-0 z-30 bg-[#090A0D]/95 backdrop-blur-xl border-b border-[#D6AD55]/20 px-4 lg:px-7 py-3 transition-all shadow-lg shadow-black/50">
-      <div className="max-w-[1680px] mx-auto flex items-center justify-between gap-4">
+    <header className="sticky top-0 z-30 bg-[#0B0A08]/94 backdrop-blur-xl border-b border-[#D6AD55]/22 px-4 lg:px-7 py-3 transition-all shadow-lg shadow-black/50">
+      <div className="max-w-[1500px] mx-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:gap-4">
         {/* Brand / Logo - High Polish Gaming Logo */}
         <Link
           to={accountId ? `/profile/${accountId}` : '/search'}
-          className="flex items-center gap-3 group flex-shrink-0"
+          className="flex sm:hidden items-center gap-3 group flex-shrink-0"
         >
           <div className="relative">
             <div className="absolute -inset-1 bg-gradient-to-r from-red-600 to-amber-500 rounded-xl blur opacity-30 group-hover:opacity-60 transition duration-300" />
@@ -84,14 +84,14 @@ export const Header: React.FC = () => {
         </Link>
 
         {/* Global Search Bar */}
-        <form onSubmit={handleSearch} className="flex-1 max-w-lg mx-2 sm:mx-4">
+        <form onSubmit={handleSearch} className="order-3 basis-full sm:order-none sm:basis-auto sm:flex-1 min-w-0 sm:max-w-lg">
           <div className="relative group">
             <input
               type="text"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Buscar Steam ID o Nombre de Pro Player..."
-              className="w-full bg-[#111622]/90 border border-white/[0.08] hover:border-white/20 rounded-xl pl-9 pr-4 py-2 text-xs sm:text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-amber-500/60 focus:ring-2 focus:ring-amber-500/20 transition-all shadow-inner"
+              className="w-full df-input pl-9 pr-4 py-2 text-xs sm:text-sm transition-all shadow-inner"
             />
             <Search className="w-4 h-4 text-slate-400 group-focus-within:text-amber-400 absolute left-3 top-2.5 pointer-events-none transition-colors" />
           </div>
@@ -143,7 +143,7 @@ export const Header: React.FC = () => {
               <div className="relative">
                 <button
                   onClick={() => setHistoryOpen((v) => !v)}
-                  className="flex items-center gap-2.5 bg-[#121622] hover:bg-[#181e2e] border border-amber-500/30 hover:border-amber-500/60 rounded-xl p-1.5 pr-3 transition shadow-sm group"
+                  className="flex items-center gap-2.5 bg-[#171310] hover:bg-[#201912] border border-[#D6AD55]/35 hover:border-[#D6AD55]/65 rounded-xl p-1.5 pr-3 transition shadow-sm group"
                 >
                   <div className="relative">
                     {avatar ? (
@@ -179,7 +179,7 @@ export const Header: React.FC = () => {
 
                 {/* History dropdown */}
                 {historyOpen && otherHistory.length > 0 && (
-                  <div className="absolute right-0 top-full mt-2 w-60 bg-[#0d1017] border border-amber-500/20 rounded-2xl shadow-2xl overflow-hidden z-50 backdrop-blur-2xl">
+                  <div className="absolute right-0 top-full mt-2 w-60 bg-[#14100C] border border-[#D6AD55]/30 rounded-2xl shadow-2xl overflow-hidden z-50 backdrop-blur-2xl">
                     <div className="px-3.5 py-2.5 border-b border-white/[0.08] bg-white/[0.02]">
                       <div className="flex items-center gap-1.5 text-xs text-amber-400/90 font-bold uppercase tracking-wider">
                         <Clock className="w-3.5 h-3.5" />
@@ -231,10 +231,10 @@ export const Header: React.FC = () => {
           ) : (
             <Link
               to="/search"
-              className="text-xs px-3.5 py-2 rounded-xl bg-gradient-to-r from-red-600 to-amber-600 hover:from-red-500 hover:to-amber-500 text-white font-bold transition shadow-lg shadow-red-950/50 flex items-center gap-1.5"
+              className="text-xs px-3.5 py-2 rounded-xl df-btn-gold font-bold transition shadow-lg shadow-red-950/50 flex items-center gap-1.5"
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-200" />
-              <span>Seleccionar Jugador</span>
+              <span className="hidden min-[430px]:inline">Seleccionar Jugador</span>
             </Link>
           )}
         </div>
