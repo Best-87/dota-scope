@@ -1166,45 +1166,81 @@ export const ProfilePage: React.FC = () => {
           {/* Matchups: Nemesis & Prey */}
           <NemesisAndPrey accountId={accountId} />
 
-          {/* Rendimiento por Rol */}
+          {/* Rendimiento por Posición — Prototipo Dark Fantasy */}
           {rolePerf.length > 0 && (
-            <div className="df-card rounded-2xl p-5 shadow-xl space-y-4">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="flex items-center gap-2">
-                  <TrendingUp className="w-4 h-4 text-red-400" />
-                  <h2 className="text-base font-black text-white tracking-tight">Rendimiento por Rol</h2>
-                  <span className="text-xs text-slate-500 font-mono">(mín. 3 partidas)</span>
+            <div className="space-y-4">
+              <div className="df-card rounded-2xl p-5 sm:p-6 shadow-xl space-y-4">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <TrendingUp className="w-4 h-4 text-[#D6AD55]" />
+                    <h2 className="text-base font-black text-[#F4F0E8] tracking-tight">
+                      Rendimiento por posición
+                    </h2>
+                    <span className="text-xs text-[#A6A09A] font-mono">(mín. 3 partidas)</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setMainTab('analysis')}
+                    className="text-xs font-bold text-[#D6AD55] hover:text-[#f0cb7a] transition"
+                  >
+                    Ver análisis completo →
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setMainTab('analysis')}
-                  className="text-[11px] font-bold text-red-400 hover:text-red-300 transition"
-                >
-                  Detalle en Análisis Pro →
-                </button>
-              </div>
-              <div className="space-y-2">
-                {rolePerf.map((r) => {
-                  const barW = Math.max(4, r.wr);
-                  return (
-                    <div key={r.role} className="flex items-center gap-3">
-                      <div className="w-36 flex-shrink-0 text-xs font-semibold text-slate-300 truncate">{r.label}</div>
-                      <div className="flex-1 relative h-5 bg-slate-900 rounded-full overflow-hidden">
-                        <div
-                          className={`absolute left-0 top-0 h-full rounded-full transition-all ${r.wr >= 55 ? 'bg-emerald-500' : r.wr >= 45 ? 'bg-amber-500' : 'bg-rose-500'}`}
-                          style={{ width: `${barW}%` }}
-                        />
-                        <span className="absolute inset-0 flex items-center justify-center text-[11px] font-black font-mono text-white drop-shadow">
-                          {r.wr}%
-                        </span>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                  {rolePerf.map((r) => (
+                    <div
+                      key={r.role}
+                      className="bg-[#090A0D] border border-[#D6AD55]/20 rounded-xl p-4 text-center flex flex-col justify-between gap-2 hover:border-[#D6AD55]/45 transition"
+                    >
+                      <div className="text-xs font-bold uppercase tracking-wider text-[#A6A09A] truncate">
+                        {r.label}
                       </div>
-                      <div className="text-xs font-mono text-slate-400 w-24 text-right flex-shrink-0">
-                        {r.wins}V-{r.games - r.wins}D · {r.avgKda}
+                      <div
+                        className={`text-2xl font-black font-mono ${
+                          r.wr >= 55
+                            ? 'text-emerald-400'
+                            : r.wr >= 45
+                              ? 'text-[#D6AD55]'
+                              : 'text-rose-400'
+                        }`}
+                      >
+                        {r.wr}%
+                      </div>
+                      <div className="text-[11px] font-mono text-[#A6A09A]">
+                        {r.wins}V-{r.games - r.wins}D · KDA {r.avgKda}
                       </div>
                     </div>
-                  );
-                })}
+                  ))}
+                </div>
               </div>
+
+              {/* Recomendación de DotaScope (solo si hay datos reales) */}
+              {(() => {
+                const best = [...rolePerf].sort((a, b) => b.wr - a.wr || b.games - a.games)[0];
+                if (!best) return null;
+                return (
+                  <div className="rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-[#D6AD55]/15 via-[#1D1B19]/95 to-[#141416] border border-[#D6AD55]/35 shadow-xl">
+                    <div>
+                      <div className="text-xs font-black uppercase tracking-wider text-[#D6AD55]">
+                        Recomendación de DotaScope
+                      </div>
+                      <p className="text-xs sm:text-sm text-[#F4F0E8]/90 mt-1">
+                        Tu mejor rendimiento reciente es en <strong>{best.label}</strong> con{' '}
+                        <strong className="text-emerald-400">{best.wr}%</strong> de victorias en{' '}
+                        <strong>{best.games}</strong> partidas (KDA {best.avgKda}).
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setMainTab('analysis')}
+                      className="px-4 py-2.5 rounded-xl bg-[#D6AD55] hover:bg-[#c59c45] text-[#090A0D] text-xs font-black uppercase tracking-wider transition flex-shrink-0"
+                    >
+                      Ver detalles →
+                    </button>
+                  </div>
+                );
+              })()}
             </div>
           )}
 
