@@ -181,13 +181,13 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
         </div>
 
         {/* Filters */}
-        <div className="flex items-center gap-1.5 bg-[#090b10] p-1.5 rounded-xl border border-white/[0.08] text-xs font-semibold">
+        <div className="flex items-center gap-1 bg-[#090A0D] p-1.5 rounded-xl border border-[#D6AD55]/25 text-xs font-semibold">
           <button
             onClick={() => setFilter('all')}
             className={`px-3.5 py-1.5 rounded-lg transition-all ${
               filter === 'all'
-                ? 'bg-amber-500 text-slate-950 font-black shadow-sm'
-                : 'text-slate-400 hover:text-white'
+                ? 'bg-[#D6AD55] text-[#090A0D] font-black shadow-sm'
+                : 'text-[#A6A09A] hover:text-[#F4F0E8]'
             }`}
           >
             Todas
@@ -197,7 +197,7 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
             className={`px-3.5 py-1.5 rounded-lg transition-all ${
               filter === 'win'
                 ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 font-bold'
-                : 'text-slate-400 hover:text-emerald-400'
+                : 'text-[#A6A09A] hover:text-emerald-400'
             }`}
           >
             Victorias
@@ -207,7 +207,7 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
             className={`px-3.5 py-1.5 rounded-lg transition-all ${
               filter === 'loss'
                 ? 'bg-rose-500/25 text-rose-300 border border-rose-500/40 font-bold'
-                : 'text-slate-400 hover:text-rose-400'
+                : 'text-[#A6A09A] hover:text-rose-400'
             }`}
           >
             Derrotas

@@ -64,26 +64,26 @@ export const HeroesPage: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div className="bg-gradient-to-r from-[#171311] via-[#1c1612] to-[#141416] border border-[#D6AD55]/30 rounded-2xl p-5 shadow-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <Shield className="w-6 h-6 text-red-500" />
-            <h1 className="text-2xl font-bold text-white tracking-tight">
-              Análisis y Rendimiento por Héroe
+          <div className="flex items-center gap-2.5">
+            <Shield className="w-6 h-6 text-[#D6AD55]" />
+            <h1 className="text-2xl font-black text-[#F4F0E8] tracking-tight uppercase">
+              Mis Héroes
             </h1>
           </div>
-          <p className="text-xs text-gray-400 mt-1">
-            Revisa el winrate, partidas y efectividad con cada héroe en tu historial
+          <p className="text-xs text-[#A6A09A] mt-1">
+            Tu rendimiento detallado con cada héroe en el historial
           </p>
         </div>
 
-        <div className="text-xs text-gray-400 font-mono bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-xl">
-          Mostrando <strong className="text-white">{filteredAndSortedHeroes.length}</strong> héroes
+        <div className="text-xs text-[#A6A09A] font-mono bg-[#090A0D] border border-[#D6AD55]/25 px-3.5 py-1.5 rounded-xl">
+          Mostrando <strong className="text-[#D6AD55]">{filteredAndSortedHeroes.length}</strong> héroes
         </div>
       </div>
 
       {/* Control Bar: Filters & Search */}
-      <div className="bg-slate-900/80 border border-slate-800/90 rounded-2xl p-4 shadow-xl flex flex-wrap items-center justify-between gap-3">
+      <div className="df-card rounded-2xl p-4 shadow-xl flex flex-wrap items-center justify-between gap-3">
         {/* Search Input */}
         <div className="relative flex-1 min-w-[200px] max-w-xs">
           <input
