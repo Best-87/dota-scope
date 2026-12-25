@@ -57,7 +57,7 @@ export const MobileNav: React.FC = () => {
       icon: User,
       disabled: !activeId,
       highlight: true,
-      active: onProfile && (!tab || tab === 'profile'),
+      active: onProfile && (!tab || tab === 'profile' || tab === 'battlereport'),
     },
     {
       to: activeId ? `/profile/${activeId}?tab=history` : '/search',

@@ -505,6 +505,10 @@ body {
   .df-kpi-lbl { font-size: 10.5px; line-height: 1.15; }
   .df-kpi-box > div.relative { width: 42px; height: 42px; }
 
+  /* Perfil top tab bar duplicates the bottom nav on mobile — hide it;
+     Battle Report is reached via the pill beside the Perfil title. */
+  .df-profile-tabbar { display: none; }
+  .df-profile-tabbar + * { margin-top: 0 !important; }
   .df-tabbar { padding: 3px; gap: 3px; border-radius: 9px; }
   .df-tab { padding: 7px 10px; font-size: 11px; min-height: 40px; gap: 5px; }
   .df-input, .df-select { min-height: 40px; font-size: 12.5px; border-radius: 8px; }

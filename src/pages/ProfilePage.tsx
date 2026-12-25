@@ -392,7 +392,7 @@ export const ProfilePage: React.FC = () => {
   return (
     <div className="space-y-3.5 lg:space-y-6">
       {/* Top-level Perfil / Historial / Battle Report / Análisis Pro Switcher */}
-      <div className="df-tabbar w-full lg:w-fit max-w-full shadow-lg" role="tablist" aria-label="Secciones del perfil">
+      <div className="df-tabbar df-profile-tabbar w-full lg:w-fit max-w-full shadow-lg" role="tablist" aria-label="Secciones del perfil">
         {(
           [
             { id: 'profile', label: 'Perfil', icon: User },
@@ -467,9 +467,21 @@ export const ProfilePage: React.FC = () => {
 
             return (
               <div className="order-1 space-y-2.5 lg:space-y-5">
-                <div>
-                  <h1 className="df-page-title">Perfil</h1>
-                  <p className="df-page-sub">Tu rendimiento en Dota 2</p>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h1 className="df-page-title">Perfil</h1>
+                    <p className="df-page-sub">Tu rendimiento en Dota 2</p>
+                  </div>
+                  {/* Mobile only: top tab bar is hidden (bottom nav covers Perfil/Historial/Análisis),
+                      so Battle Report gets its own compact entry point here. */}
+                  <button
+                    type="button"
+                    onClick={() => setMainTab('battlereport')}
+                    className="lg:hidden inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-full border border-[#D6AD55]/60 bg-[#D6AD55]/10 text-[#ECCA7D] text-[11px] font-extrabold uppercase tracking-wide whitespace-nowrap flex-shrink-0 active:bg-[#D6AD55]/20 transition"
+                  >
+                    <Award className="w-4 h-4" aria-hidden="true" />
+                    Battle Report
+                  </button>
                 </div>
 
                 <div className="df-hero-banner">
