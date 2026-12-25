@@ -7,12 +7,15 @@ import {
   ArrowUpDown,
   TrendingUp,
   Percent,
+  LayoutGrid,
+  Table2,
 } from 'lucide-react';
 import { usePlayer } from '../hooks/usePlayer';
 import { useConstants } from '../hooks/useConstants';
 import HeroIcon from '../components/common/HeroIcon';
 import Loading from '../components/common/Loading';
 import type { HeroStats } from '../api/types';
+import { resolveHeroPortraitUrl } from '../utils/formatting';
 
 export const HeroesPage: React.FC = () => {
   const { accountId: routeAccountId } = useParams<{ accountId: string }>();
@@ -26,6 +29,7 @@ export const HeroesPage: React.FC = () => {
   const [minGames, setMinGames] = useState<number>(1);
   const [roleFilter, setRoleFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'games' | 'winrate' | 'win'>('games');
+  const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
 
   const filteredAndSortedHeroes = useMemo(() => {
     return heroes
@@ -153,11 +157,93 @@ export const HeroesPage: React.FC = () => {
           >
             Victorias
           </button>
+
+          <div className="flex items-center gap-0.5 bg-[#090A0D] p-1 rounded-xl border border-[#D6AD55]/20 ml-2">
+            <button
+              type="button"
+              onClick={() => setViewMode('cards')}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
+                viewMode === 'cards' ? 'bg-[#D6AD55] text-[#090A0D] font-black' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+              <span>Tarjetas</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
+                viewMode === 'table' ? 'bg-[#D6AD55] text-[#090A0D] font-black' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <Table2 className="w-3.5 h-3.5" />
+              <span>Tabla</span>
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Heroes Table */}
-      <div className="bg-slate-900/80 border border-slate-800/90 rounded-2xl overflow-hidden shadow-xl">
+      {viewMode === 'cards' ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+          {filteredAndSortedHeroes.map((hero: HeroStats) => {
+            const heroId = Number(hero.hero_id);
+            const heroName = getHeroName(heroId);
+            const wr = hero.games > 0 ? ((hero.win / hero.games) * 100).toFixed(1) : '0.0';
+            const wrNum = Number(wr);
+            const losses = hero.games - hero.win;
+            const artUrl = resolveHeroPortraitUrl(heroConstants, heroId);
+
+            return (
+              <div
+                key={heroId}
+                className="df-card rounded-2xl overflow-hidden hover:border-[#D6AD55]/50 transition group flex flex-col"
+              >
+                <div className="relative h-44 bg-[#090A0D] overflow-hidden">
+                  {artUrl && (
+                    <img
+                      src={artUrl}
+                      alt={heroName}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      loading="lazy"
+                    />
+                  )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#141416] via-[#141416]/25 to-transparent" />
+                </div>
+
+                <div className="p-4 pt-2 text-center space-y-1.5 flex-1 flex flex-col justify-between">
+                  <div>
+                    <h3 className="text-sm font-black text-[#D6AD55] truncate">
+                      {heroName}
+                    </h3>
+                    <div className="text-2xl font-black font-mono text-[#F4F0E8] mt-1">
+                      {wr}%
+                    </div>
+                    <div className="text-xs font-mono text-emerald-400 mt-0.5">
+                      {hero.games} Partidas
+                    </div>
+                    <div className="text-[11px] font-mono text-[#A6A09A] mt-0.5">
+                      {hero.win}V · {losses}D
+                    </div>
+                  </div>
+
+                  <div className="pt-3">
+                    <div className="h-1.5 rounded-full bg-[#090A0D] overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${
+                          wrNum >= 50 ? 'bg-emerald-500' : 'bg-rose-500'
+                        }`}
+                        style={{ width: `${Math.max(6, wrNum)}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+      /* Heroes Table */
+      <div className="df-card rounded-2xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse min-w-[700px]">
             <thead>
@@ -262,6 +348,7 @@ export const HeroesPage: React.FC = () => {
           </table>
         </div>
       </div>
+      )}
     </div>
   );
 };
