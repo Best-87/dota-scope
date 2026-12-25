@@ -440,93 +440,107 @@ export const ProfilePage: React.FC = () => {
                   ? `${resultStreak.consecutiveLosses}D`
                   : '—';
 
+            const avgDurSec =
+              matches.length > 0
+                ? Math.round(matches.reduce((s, m) => s + (m.duration ?? 0), 0) / matches.length)
+                : 0;
+
             return (
-              <div className="df-card-elevated relative overflow-hidden rounded-2xl p-5 sm:p-6 shadow-2xl">
-                {featuredArt && (
-                  <>
-                    <img
-                      src={featuredArt}
-                      alt=""
-                      aria-hidden="true"
-                      className="pointer-events-none select-none absolute right-0 top-0 h-full w-64 sm:w-80 object-contain object-right opacity-35 sm:opacity-45"
-                    />
-                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#141416] via-[#141416]/85 to-transparent" />
-                  </>
-                )}
-
-                <div className="relative z-10 flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-4 min-w-0">
-                    {player?.profile?.avatarfull && (
-                      <img
-                        src={player.profile.avatarfull}
-                        alt={player.profile.personaname}
-                        className="w-16 h-16 rounded-xl border-2 border-[#D6AD55]/50 object-cover flex-shrink-0 shadow-lg"
-                      />
-                    )}
-                    <div className="min-w-0">
-                      <div className="flex items-baseline gap-2 flex-wrap">
-                        <h1 className="text-xl sm:text-2xl font-black text-[#F4F0E8] tracking-tight truncate">
-                          {player?.profile?.personaname || `Jugador #${accountId}`}
-                        </h1>
-                        <span className="text-xs font-mono text-[#A6A09A]">#{accountId}</span>
-                      </div>
-                      <p className="text-xs sm:text-sm font-bold text-[#D6AD55] truncate mt-0.5">
-                        {getRankName(player?.rank_tier ?? null)}
-                        {player?.leaderboard_rank ? ` · Top #${player.leaderboard_rank}` : ''}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Official Valve Rank Medal Emblem */}
-                  <div
-                    className="relative w-14 h-14 flex-shrink-0 flex items-center justify-center"
-                    title={getRankName(player?.rank_tier ?? null)}
-                  >
-                    <img
-                      src={medal.iconUrl}
-                      alt={getRankName(player?.rank_tier ?? null)}
-                      className="w-13 h-13 object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.75)]"
-                    />
-                    {medal.starUrl && (
-                      <img
-                        src={medal.starUrl}
-                        alt=""
-                        aria-hidden="true"
-                        className="absolute inset-0 m-auto w-13 h-13 object-contain pointer-events-none"
-                      />
-                    )}
-                  </div>
+              <div className="space-y-5">
+                <div>
+                  <h1 className="df-page-title">Perfil</h1>
+                  <p className="df-page-sub">Tu rendimiento en Dota 2</p>
                 </div>
 
-                <div className="relative z-10 grid grid-cols-3 sm:grid-cols-6 gap-3 pt-4 mt-5 border-t border-[#D6AD55]/15">
-                  <div>
-                    <div className="text-[11px] text-[#A6A09A]">Partidas</div>
-                    <div className="text-lg font-black font-mono text-[#F4F0E8]">{totalMatches}</div>
-                  </div>
-                  <div>
-                    <div className="text-[11px] text-[#A6A09A]">Victorias</div>
-                    <div className="text-lg font-black font-mono text-emerald-400">{winLoss?.win || 0}</div>
-                  </div>
-                  <div>
-                    <div className="text-[11px] text-[#A6A09A]">Win Rate</div>
-                    <div className={`text-lg font-black font-mono ${Number(overallWr) >= 50 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                      {overallWr}%
+                <div className="df-hero-banner">
+                  {featuredArt && (
+                    <>
+                      <img
+                        src={featuredArt}
+                        alt=""
+                        aria-hidden="true"
+                        className="pointer-events-none select-none absolute right-0 top-0 h-full w-3/5 object-cover object-top opacity-55"
+                      />
+                      <div
+                        className="pointer-events-none absolute inset-0"
+                        style={{
+                          background:
+                            'linear-gradient(90deg, #090A0D 35%, rgba(20,20,22,0.75) 65%, transparent 100%)',
+                        }}
+                      />
+                    </>
+                  )}
+
+                  <div className="relative z-10 flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-4 min-w-0">
+                      {player?.profile?.avatarfull && (
+                        <img
+                          src={player.profile.avatarfull}
+                          alt={player.profile.personaname}
+                          className="w-[78px] h-[78px] rounded-[14px] border-2 border-[#D6AD55] object-cover flex-shrink-0 shadow-[0_0_24px_rgba(214,173,85,0.25)]"
+                        />
+                      )}
+                      <div className="min-w-0">
+                        <div className="flex items-baseline gap-2 flex-wrap">
+                          <span className="text-2xl sm:text-[28px] font-black text-[#F4F0E8] tracking-tight truncate">
+                            {player?.profile?.personaname || `Jugador #${accountId}`}
+                          </span>
+                          <span className="text-sm font-mono text-[#A6A09A]">#{accountId}</span>
+                        </div>
+                        <div className="flex items-center gap-2 text-sm font-extrabold text-[#D6AD55] mt-1">
+                          <span>★ {getRankName(player?.rank_tier ?? null)}</span>
+                          {player?.leaderboard_rank ? (
+                            <span className="text-xs font-mono text-[#A6A09A]">
+                              · Top #{player.leaderboard_rank}
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Official Valve Rank Medal Emblem */}
+                    <div
+                      className="relative w-16 h-16 flex-shrink-0 flex items-center justify-center"
+                      title={getRankName(player?.rank_tier ?? null)}
+                    >
+                      <img
+                        src={medal.iconUrl}
+                        alt={getRankName(player?.rank_tier ?? null)}
+                        className="w-14 h-14 object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)]"
+                      />
+                      {medal.starUrl && (
+                        <img
+                          src={medal.starUrl}
+                          alt=""
+                          aria-hidden="true"
+                          className="absolute inset-0 m-auto w-14 h-14 object-contain pointer-events-none"
+                        />
+                      )}
                     </div>
                   </div>
-                  <div>
-                    <div className="text-[11px] text-[#A6A09A]">KDA</div>
-                    <div className="text-lg font-black font-mono text-[#F4F0E8]">{kdaVal}</div>
-                  </div>
-                  <div>
-                    <div className="text-[11px] text-[#A6A09A]">Última partida</div>
-                    <div className="text-sm font-black font-mono text-[#F4F0E8] mt-0.5 truncate">
-                      {lastMatch?.start_time ? formatRelativeDayTime(lastMatch.start_time) : 'N/D'}
+
+                  <div className="relative z-10 df-kpi-grid-5">
+                    <div className="df-kpi-box">
+                      <div className="df-kpi-val text-[#F4F0E8]">{totalMatches}</div>
+                      <div className="df-kpi-lbl">Partidas</div>
                     </div>
-                  </div>
-                  <div>
-                    <div className="text-[11px] text-[#A6A09A]">Racha</div>
-                    <div className={`text-lg font-black font-mono ${resultStreak.winRun > 0 ? 'text-emerald-400' : resultStreak.consecutiveLosses > 0 ? 'text-rose-400' : 'text-[#A6A09A]'}`}>
-                      {streakLabel}
+                    <div className="df-kpi-box">
+                      <div className="df-kpi-val text-emerald-400">{winLoss?.win || 0}</div>
+                      <div className="df-kpi-lbl">Victorias</div>
+                    </div>
+                    <div className="df-kpi-box">
+                      <div className="df-kpi-val text-[#D6AD55]">{overallWr}%</div>
+                      <div className="df-kpi-lbl">Win Rate</div>
+                    </div>
+                    <div className="df-kpi-box">
+                      <div className="df-kpi-val text-[#F4F0E8]">{kdaVal}</div>
+                      <div className="df-kpi-lbl">KDA</div>
+                    </div>
+                    <div className="df-kpi-box">
+                      <div className="df-kpi-val text-[#F4F0E8]">
+                        {avgDurSec > 0 ? formatDuration(avgDurSec) : 'N/D'}
+                      </div>
+                      <div className="df-kpi-lbl">Duración prom.</div>
                     </div>
                   </div>
                 </div>
