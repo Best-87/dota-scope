@@ -99,3 +99,81 @@
     border-color: rgba(214, 173, 85, 0.35);
   }
 }
+
+/* === Exact Prototype Classes (dotascope-dark-fantasy-prototype.html) === */
+.df-page-title {
+  font-size: 1.75rem;
+  font-weight: 900;
+  letter-spacing: 0.2px;
+  color: #f4f0e8;
+}
+.df-page-sub {
+  font-size: 0.8125rem;
+  color: #a6a09a;
+  margin-top: 2px;
+}
+.df-hero-banner {
+  position: relative;
+  overflow: hidden;
+  min-height: 230px;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: linear-gradient(135deg, #1d1b19 0%, #141416 60%, #090a0d 100%);
+  border: 1px solid rgba(214, 173, 85, 0.22);
+  border-radius: 16px;
+  box-shadow: 0 20px 45px -20px rgba(0, 0, 0, 0.9);
+}
+.df-kpi-grid-5 {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 18px;
+}
+.df-kpi-box {
+  background: rgba(9, 10, 13, 0.78);
+  border: 1px solid rgba(214, 173, 85, 0.22);
+  border-radius: 14px;
+  padding: 14px;
+  text-align: center;
+}
+.df-kpi-val {
+  font-size: 1.5rem;
+  font-weight: 900;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.df-kpi-lbl {
+  font-size: 11px;
+  color: #a6a09a;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  margin-top: 4px;
+}
+.df-rec-bar {
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  background: linear-gradient(90deg, rgba(214, 173, 85, 0.14), rgba(20, 20, 22, 0.95));
+  border: 1px solid rgba(214, 173, 85, 0.35);
+  border-radius: 14px;
+}
+.df-btn-gold {
+  background: #d6ad55;
+  color: #090a0d;
+  border: none;
+  padding: 10px 18px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  cursor: pointer;
+}
+@media (max-width: 1024px) {
+  .df-kpi-grid-5 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
