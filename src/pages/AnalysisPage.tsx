@@ -139,7 +139,7 @@ export const AnalysisPage: React.FC<AnalysisPageProps> = ({
                 type="button"
                 title={opt.title}
                 onClick={() => setModeFilter(opt.id)}
-                className={`px-2.5 py-1 rounded-lg transition ${
+                className={`px-2.5 py-2 lg:py-1 rounded-lg transition ${
                   modeFilter === opt.id
                     ? 'bg-[#D6AD55] text-[#090A0D] font-black shadow-sm'
                     : 'text-[#A6A09A] hover:text-[#F4F0E8]'
@@ -156,7 +156,7 @@ export const AnalysisPage: React.FC<AnalysisPageProps> = ({
                 key={lim}
                 type="button"
                 onClick={() => setMatchLimit(lim)}
-                className={`px-2.5 py-1 rounded-lg transition ${
+                className={`px-2.5 py-2 lg:py-1 rounded-lg transition ${
                   matchLimit === lim
                     ? 'bg-[#D6AD55] text-[#090A0D] font-black shadow-sm'
                     : 'text-[#A6A09A] hover:text-[#F4F0E8]'

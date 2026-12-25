@@ -475,3 +475,62 @@ body {
   .df-kpi-grid-5 > :last-child { grid-column: span 2; }
   .df-tab { padding: 8px 12px; font-size: 11.5px; }
 }
+
+/* ==========================================================================
+   Compact mobile density (below lg only; desktop >=1024px is untouched).
+   Same palette/type — only sizes, padding, gaps and stat-row layout shrink
+   so key content (e.g. Última partida) is reachable with far less scroll.
+   Unlayered rules win over Tailwind's layered utilities at these widths.
+   ========================================================================== */
+@media (max-width: 1023px) {
+  .df-page-title { font-size: 1.4rem; line-height: 1.1; }
+  .df-page-sub { font-size: 0.8rem; margin-top: 2px; }
+  .df-section-title { font-size: 0.95rem; }
+
+  .df-hero-banner { min-height: 0; padding: 14px; border-radius: 12px; }
+  .df-banner-art { width: 82%; opacity: 0.4; }
+
+  /* KPI strip: one compact stat row under the profile header (reference) */
+  .df-kpi-grid-5 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(214, 173, 85, 0.18);
+  }
+  .df-kpi-grid-5 > :last-child { grid-column: auto; }
+  .df-kpi-box { padding: 8px 2px; border-radius: 9px; gap: 1px; }
+  .df-kpi-icon { display: none; }
+  .df-kpi-val { font-size: 1rem; }
+  .df-kpi-lbl { font-size: 10.5px; line-height: 1.15; }
+  .df-kpi-box > div.relative { width: 42px; height: 42px; }
+
+  .df-tabbar { padding: 3px; gap: 3px; border-radius: 9px; }
+  .df-tab { padding: 7px 10px; font-size: 11px; min-height: 40px; gap: 5px; }
+  .df-input, .df-select { min-height: 40px; font-size: 12.5px; border-radius: 8px; }
+  .df-btn-gold { min-height: 40px; padding: 8px 14px; }
+  .df-rec-bar { padding: 12px 14px; gap: 10px; border-radius: 12px; }
+  .df-pill-win, .df-pill-loss { padding: 2px 10px; font-size: 11px; }
+
+  .df-table th { padding: 7px 9px; font-size: 10.5px; }
+  .df-table td { padding: 7px 9px; font-size: 12.5px; }
+
+  /* Card / section density across the 6 screens */
+  .p-8 { padding: 18px; }
+  .p-6 { padding: 16px; }
+  .p-5 { padding: 14px; }
+  .p-4 { padding: 12px; }
+  .p-3\.5 { padding: 11px; }
+  .sm\:p-6 { padding: 16px; }
+  .space-y-6 > :not([hidden]) ~ :not([hidden]) { margin-top: 14px; }
+  .space-y-5 > :not([hidden]) ~ :not([hidden]) { margin-top: 12px; }
+  .space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top: 10px; }
+  .space-y-3 > :not([hidden]) ~ :not([hidden]) { margin-top: 9px; }
+  .gap-4 { gap: 10px; }
+  .gap-3 { gap: 8px; }
+}
+@media (max-width: 639px) {
+  .df-page-title { font-size: 1.32rem; }
+  .df-tab { padding: 7px 6px; font-size: 10.5px; }
+  .df-tab svg { display: none; }
+}

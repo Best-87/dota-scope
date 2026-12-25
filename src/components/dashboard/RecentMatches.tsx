@@ -164,7 +164,7 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
 
   return (
     <div className="df-card p-4 sm:p-6 shadow-xl transition-all duration-300">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 lg:gap-4 mb-3 lg:mb-6">
         <div className="flex items-center gap-3">
           <div className="p-2 rounded-lg bg-[#D6AD55]/12 border border-[#D6AD55]/35">
             <Swords className="w-5 h-5 text-amber-400" />
@@ -184,7 +184,7 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
         <div className="flex items-center gap-1 bg-[#090A0D] p-1.5 rounded-xl border border-[#D6AD55]/25 text-xs font-semibold">
           <button
             onClick={() => setFilter('all')}
-            className={`px-3.5 py-1.5 rounded-lg transition-all ${
+            className={`px-3 py-2 lg:px-3.5 lg:py-1.5 rounded-lg transition-all ${
               filter === 'all'
                 ? 'bg-[#D6AD55] text-[#090A0D] font-black shadow-sm'
                 : 'text-[#A6A09A] hover:text-[#F4F0E8]'
@@ -194,7 +194,7 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
           </button>
           <button
             onClick={() => setFilter('win')}
-            className={`px-3.5 py-1.5 rounded-lg transition-all ${
+            className={`px-3 py-2 lg:px-3.5 lg:py-1.5 rounded-lg transition-all ${
               filter === 'win'
                 ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 font-bold'
                 : 'text-[#A6A09A] hover:text-emerald-400'
@@ -204,7 +204,7 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
           </button>
           <button
             onClick={() => setFilter('loss')}
-            className={`px-3.5 py-1.5 rounded-lg transition-all ${
+            className={`px-3 py-2 lg:px-3.5 lg:py-1.5 rounded-lg transition-all ${
               filter === 'loss'
                 ? 'bg-rose-500/25 text-rose-300 border border-rose-500/40 font-bold'
                 : 'text-[#A6A09A] hover:text-rose-400'
@@ -222,7 +222,7 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
       ) : (
         <>
           {/* Mobile Card View (< md) */}
-          <div className="md:hidden space-y-3">
+          <div className="md:hidden space-y-2.5">
             {filteredMatches.map((match) => {
               const won = didWin(match.player_slot, match.radiant_win);
               const radiant = isRadiant(match.player_slot);

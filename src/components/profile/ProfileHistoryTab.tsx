@@ -138,7 +138,7 @@ export const ProfileHistoryTab: React.FC<ProfileHistoryTabProps> = ({
               return (
                 <div
                   key={r.hero_id}
-                  className="px-4 py-3 flex items-center gap-3.5 hover:bg-white/[0.02] transition"
+                  className="px-3 py-2.5 lg:px-4 lg:py-3 flex items-center gap-3 lg:gap-3.5 hover:bg-white/[0.02] transition"
                 >
                   <HeroIcon heroId={r.hero_id} size="md" />
                   <div className="min-w-0 flex-1">
@@ -179,7 +179,7 @@ export const ProfileHistoryTab: React.FC<ProfileHistoryTabProps> = ({
               return (
                 <div
                   key={h.hero_id}
-                  className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-white/[0.02] transition"
+                  className="px-3 py-2.5 lg:px-4 lg:py-3 flex items-center justify-between gap-3 hover:bg-white/[0.02] transition"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <HeroIcon heroId={h.hero_id} size="md" />

@@ -30,7 +30,7 @@ export const Layout: React.FC = () => {
       <Sidebar />
       <div className="flex-1 flex flex-col min-w-0 w-full">
         <Header />
-        <main className="flex-1 w-full max-w-[1500px] mx-auto p-3.5 sm:p-6 lg:p-8 overflow-x-hidden pb-24 sm:pb-10">
+        <main className="flex-1 w-full max-w-[1500px] mx-auto p-3 sm:p-5 lg:p-8 overflow-x-hidden pb-[76px] sm:pb-10">
           <Outlet />
         </main>
       </div>

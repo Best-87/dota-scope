@@ -179,7 +179,7 @@ export const MobileNav: React.FC = () => {
           isOpen ? 'translate-y-0' : 'translate-y-full'
         }`}
       >
-        <div className="flex items-center justify-between px-6 pt-5 pb-3 border-b border-white/[0.08]">
+        <div className="flex items-center justify-between px-4 pt-4 pb-2.5 border-b border-white/[0.08]">
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse shadow-sm shadow-amber-500/50" />
             <h3 className="text-xs font-black text-amber-300 uppercase tracking-widest font-mono">
@@ -195,7 +195,7 @@ export const MobileNav: React.FC = () => {
           </button>
         </div>
 
-        <div className="overflow-y-auto p-4 space-y-5 pb-10">
+        <div className="overflow-y-auto p-3 space-y-4 pb-8">
           {menuSections.map((section) => (
             <div key={section.title}>
               <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-1 mb-2 font-mono">
@@ -210,7 +210,7 @@ export const MobileNav: React.FC = () => {
                       to={item.to}
                       onClick={() => setIsOpen(false)}
                       className={({ isActive }) =>
-                        `flex items-center justify-between p-3.5 rounded-2xl border transition group ${
+                        `flex items-center justify-between p-3 rounded-2xl border transition group ${
                           item.disabled
                             ? 'opacity-35 cursor-not-allowed pointer-events-none border-transparent bg-white/[0.02]'
                             : isActive && item.to !== '/'
@@ -243,7 +243,7 @@ export const MobileNav: React.FC = () => {
       </div>
 
       {/* Fixed Bottom Navigation Bar */}
-      <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0B0A08]/96 backdrop-blur-xl border-t border-[#D6AD55]/25 py-1.5 px-2 shadow-2xl">
+      <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0B0A08]/96 backdrop-blur-xl border-t border-[#D6AD55]/25 py-1 px-1.5 shadow-2xl">
         <div className="flex items-center justify-around max-w-md mx-auto">
           {primaryItems.map((item) => {
             const Icon = item.icon;
@@ -252,7 +252,7 @@ export const MobileNav: React.FC = () => {
                 key={item.label}
                 to={item.to}
                 aria-current={item.active ? 'page' : undefined}
-                className={`flex flex-1 flex-col items-center justify-center py-1.5 px-1 rounded-lg transition text-[10.5px] font-bold min-h-[48px] ${
+                className={`flex flex-1 flex-col items-center justify-center py-1 px-1 rounded-lg transition text-[10.5px] font-bold min-h-[44px] ${
                   item.disabled
                     ? 'opacity-35 pointer-events-none text-slate-600'
                     : item.active
@@ -260,7 +260,7 @@ export const MobileNav: React.FC = () => {
                     : 'text-[#B3AA9C] hover:text-white border border-transparent'
                 }`}
               >
-                <Icon className={`w-5 h-5 mb-0.5 ${item.highlight ? 'text-amber-400' : ''}`} />
+                <Icon className={`w-[18px] h-[18px] mb-0.5 ${item.highlight ? 'text-amber-400' : ''}`} />
                 <span>{item.label}</span>
               </NavLink>
             );
@@ -277,7 +277,7 @@ export const MobileNav: React.FC = () => {
             aria-expanded={isOpen}
             aria-label="Más"
           >
-            <MoreHorizontal className="w-5 h-5 mb-0.5" />
+            <MoreHorizontal className="w-[18px] h-[18px] mb-0.5" />
             <span>Más</span>
           </button>
         </div>

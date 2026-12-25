@@ -90,7 +90,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
   ) => {
     if (!entry) {
       return (
-        <div className="df-card rounded-xl p-3.5 flex flex-col justify-between min-h-[104px]">
+        <div className="df-card rounded-xl p-3.5 flex flex-col justify-between min-h-[88px] lg:min-h-[104px]">
           <span className="text-[11px] font-semibold text-[#B3AA9C]">
             {label}
           </span>
@@ -105,7 +105,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
       <button
         type="button"
         onClick={() => openMatch(entry.matchId)}
-        className="text-left df-card hover:border-[#D6AD55]/55 rounded-xl p-3.5 transition group flex flex-col justify-between min-h-[104px]"
+        className="text-left df-card hover:border-[#D6AD55]/55 rounded-xl p-3.5 transition group flex flex-col justify-between min-h-[88px] lg:min-h-[104px]"
       >
         <div className="flex items-center justify-between gap-1">
           <span className="text-[11px] font-semibold text-[#E3C078]">
@@ -177,7 +177,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
                   key={m.id}
                   type="button"
                   onClick={() => setMode(m.id)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+                  className={`px-2.5 py-2 lg:py-1 rounded-lg text-xs font-semibold transition-all ${
                     mode === m.id
                       ? 'bg-[#D6AD55] text-[#090A0D] font-black shadow-sm'
                       : 'text-[#A6A09A] hover:text-[#F4F0E8]'
@@ -201,7 +201,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
                   key={String(w.id)}
                   type="button"
                   onClick={() => setWindowDays(w.id)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+                  className={`px-2.5 py-2 lg:py-1 rounded-lg text-xs font-semibold transition-all ${
                     windowDays === w.id
                       ? 'bg-[#D6AD55] text-[#090A0D] font-black shadow-sm'
                       : 'text-[#A6A09A] hover:text-[#F4F0E8]'
@@ -244,7 +244,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
               <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
                 {renderRecordCard('Partida más corta', analytics.highlights.shortestMatch, formatDuration)}
                 {renderRecordCard('Partida más larga', analytics.highlights.longestMatch, formatDuration)}
-                <div className="df-card rounded-xl p-3.5 flex flex-col justify-between min-h-[104px]">
+                <div className="df-card rounded-xl p-3.5 flex flex-col justify-between min-h-[88px] lg:min-h-[104px]">
                   <span className="text-[11px] font-semibold text-[#B3AA9C]">Duración promedio</span>
                   <div className="flex items-center gap-2 mt-1">
                     <Clock className="w-6 h-6 text-[#D6AD55]" aria-hidden="true" />
@@ -256,7 +256,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
                     {analytics.highlights.totalMatches} partidas
                   </span>
                 </div>
-                <div className="df-card rounded-xl p-3.5 flex flex-col justify-between min-h-[104px]">
+                <div className="df-card rounded-xl p-3.5 flex flex-col justify-between min-h-[88px] lg:min-h-[104px]">
                   <span className="text-[11px] font-semibold text-[#B3AA9C]">Mejor racha</span>
                   <div className="flex items-center gap-2 mt-1">
                     <Trophy className="w-6 h-6 text-[#D6AD55]" aria-hidden="true" />
@@ -266,7 +266,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
                   </div>
                   <span className="text-[10px] font-mono text-emerald-400">Victorias seguidas</span>
                 </div>
-                <div className="df-card rounded-xl p-3.5 flex flex-col justify-between min-h-[104px] col-span-2 md:col-span-1">
+                <div className="df-card rounded-xl p-3.5 flex flex-col justify-between min-h-[88px] lg:min-h-[104px] col-span-2 md:col-span-1">
                   <span className="text-[11px] font-semibold text-[#B3AA9C]">Peor racha</span>
                   <div className="flex items-center gap-2 mt-1">
                     <Skull className="w-6 h-6 text-rose-400" aria-hidden="true" />
@@ -293,7 +293,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
 
                   <div className="flex items-center justify-around gap-4 py-2">
                     {/* Donut SVG */}
-                    <div className="relative w-32 h-32 sm:w-36 sm:h-36 flex-shrink-0">
+                    <div className="relative w-28 h-28 lg:w-36 lg:h-36 flex-shrink-0">
                       <svg viewBox="0 0 36 36" className="w-full h-full -rotate-90">
                         <circle
                           cx="18"
@@ -470,7 +470,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
                   {['Roshan', 'Campamentos', 'Observer Wards', 'Sentry Wards', 'Runas'].map((m) => (
                     <div
                       key={m}
-                      className="df-card rounded-xl p-3.5 flex flex-col justify-between min-h-[104px]"
+                      className="df-card rounded-xl p-3.5 flex flex-col justify-between min-h-[88px] lg:min-h-[104px]"
                     >
                       <span className="text-[11px] font-semibold text-[#B3AA9C]">
                         {m}

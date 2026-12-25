@@ -191,7 +191,7 @@ export const HeroesPage: React.FC = () => {
                 key={heroId}
                 className="df-card overflow-hidden hover:border-[#D6AD55]/60 hover:-translate-y-0.5 transition-all group flex flex-col"
               >
-                <div className="relative h-28 sm:h-44 overflow-hidden bg-[radial-gradient(circle_at_50%_20%,rgba(214,173,85,0.22),transparent_65%),linear-gradient(180deg,#241c12,#0d0b09)]">
+                <div className="relative h-24 sm:h-36 lg:h-44 overflow-hidden bg-[radial-gradient(circle_at_50%_20%,rgba(214,173,85,0.22),transparent_65%),linear-gradient(180deg,#241c12,#0d0b09)]">
                   {artUrl && (
                     <img
                       src={artUrl}
@@ -208,7 +208,7 @@ export const HeroesPage: React.FC = () => {
                     <h3 className="font-display text-[13px] sm:text-[15px] font-bold text-[#F4F0E8] truncate">
                       {heroName}
                     </h3>
-                    <div className="text-xl sm:text-[26px] font-black font-mono text-[#F4F0E8] mt-0.5 leading-none">
+                    <div className="text-lg lg:text-[26px] font-black font-mono text-[#F4F0E8] mt-0.5 leading-none">
                       {wr}%
                     </div>
                     <div className="text-[11px] sm:text-xs font-mono text-[#D8D0BF] mt-1">
@@ -219,7 +219,7 @@ export const HeroesPage: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="pt-3">
+                  <div className="pt-2 lg:pt-3">
                     <div className="h-1.5 rounded-full bg-[#090A0D] overflow-hidden">
                       <div
                         className={`h-full rounded-full ${

@@ -58,23 +58,23 @@ export const Header: React.FC = () => {
   const otherHistory = playerHistory.filter((h) => h.accountId !== accountId);
 
   return (
-    <header className="sticky top-0 z-30 bg-[#0B0A08]/94 backdrop-blur-xl border-b border-[#D6AD55]/22 px-4 lg:px-7 py-3 transition-all shadow-lg shadow-black/50">
-      <div className="max-w-[1500px] mx-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:gap-4">
+    <header className="sticky top-0 z-30 bg-[#0B0A08]/94 backdrop-blur-xl border-b border-[#D6AD55]/22 px-3 lg:px-7 py-2 lg:py-3 transition-all shadow-lg shadow-black/50">
+      <div className="max-w-[1500px] mx-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-2 sm:gap-4">
         {/* Brand / Logo - High Polish Gaming Logo */}
         <Link
           to={accountId ? `/profile/${accountId}` : '/search'}
-          className="flex sm:hidden items-center gap-3 group flex-shrink-0"
+          className="flex sm:hidden items-center gap-2 group flex-shrink-0"
         >
           <div className="relative">
             <div className="absolute -inset-1 bg-gradient-to-r from-red-600 to-amber-500 rounded-xl blur opacity-30 group-hover:opacity-60 transition duration-300" />
             <img
               src="./icons/icon.svg"
               alt="DotaScope"
-              className="relative w-9 h-9 rounded-xl border border-white/10 shadow-lg group-hover:scale-105 transition-transform"
+              className="relative w-8 h-8 rounded-lg border border-white/10 shadow-lg group-hover:scale-105 transition-transform"
             />
           </div>
           <div className="flex flex-col">
-            <span className="font-extrabold text-lg tracking-wider text-white flex items-center gap-1 leading-none font-sans">
+            <span className="font-extrabold text-base tracking-wider text-white flex items-center gap-1 leading-none font-sans">
               DOTA<span className="bg-gradient-to-r from-red-500 via-amber-500 to-amber-400 bg-clip-text text-transparent">SCOPE</span>
             </span>
             <span className="text-[9.5px] font-bold text-amber-500/80 tracking-[0.2em] uppercase font-mono mt-0.5 flex items-center gap-1">
@@ -98,7 +98,7 @@ export const Header: React.FC = () => {
         </form>
 
         {/* Player Profile / Status & Actions */}
-        <div className="flex items-center gap-3 flex-shrink-0">
+        <div className="flex items-center gap-2 lg:gap-3 flex-shrink-0">
           {/* Notification Bell */}
           <NotificationPanel />
 
@@ -143,7 +143,7 @@ export const Header: React.FC = () => {
               <div className="relative">
                 <button
                   onClick={() => setHistoryOpen((v) => !v)}
-                  className="flex items-center gap-2.5 bg-[#171310] hover:bg-[#201912] border border-[#D6AD55]/35 hover:border-[#D6AD55]/65 rounded-xl p-1.5 pr-3 transition shadow-sm group"
+                  className="flex items-center gap-2 lg:gap-2.5 bg-[#171310] hover:bg-[#201912] border border-[#D6AD55]/35 hover:border-[#D6AD55]/65 rounded-xl p-1 pr-2.5 lg:p-1.5 lg:pr-3 transition shadow-sm group"
                 >
                   <div className="relative">
                     {avatar ? (
@@ -160,7 +160,7 @@ export const Header: React.FC = () => {
                     <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-[#0a0d14]" />
                   </div>
                   <div className="flex flex-col text-left">
-                    <span className="text-xs font-bold text-slate-100 max-w-[110px] truncate leading-tight group-hover:text-amber-300 transition-colors">
+                    <span className="text-xs font-bold text-slate-100 max-w-[86px] lg:max-w-[110px] truncate leading-tight group-hover:text-amber-300 transition-colors">
                       {personaname || `ID ${accountId}`}
                     </span>
                     {rankName && (
