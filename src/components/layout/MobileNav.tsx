@@ -169,6 +169,7 @@ export const MobileNav: React.FC = () => {
         <div
           className="sm:hidden fixed inset-0 z-40 bg-black/80 backdrop-blur-sm transition-opacity"
           aria-hidden="true"
+          data-swipe-block-open
         />
       )}
 

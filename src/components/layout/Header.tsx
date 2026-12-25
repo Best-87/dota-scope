@@ -103,6 +103,7 @@ export const Header: React.FC = () => {
             expandable panel toggled by the person-search icon button. */}
         <form
           onSubmit={handleSearch}
+          {...(mobileSearchOpen ? { 'data-swipe-block-open': true } : {})}
           className={`${mobileSearchOpen ? 'flex' : 'hidden'} lg:flex flex-col gap-2 order-3 basis-full lg:order-none lg:basis-auto lg:flex-1 min-w-0 lg:max-w-lg`}
         >
           <div className="relative group">

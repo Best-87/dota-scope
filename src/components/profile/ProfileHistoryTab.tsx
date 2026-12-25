@@ -45,6 +45,9 @@ export const ProfileHistoryTab: React.FC<ProfileHistoryTabProps> = ({
   useEffect(() => {
     let active = true;
     setRatingsLoading(true);
+    // Defer this secondary request so entering Historial paints the match
+    // list first instead of competing with the OpenDota rate-limit queue.
+    const timer = setTimeout(() => {
     getPlayerRatings(accountId)
       .then((res) => {
         if (active) setRatings(Array.isArray(res) ? res : []);
@@ -55,8 +58,10 @@ export const ProfileHistoryTab: React.FC<ProfileHistoryTabProps> = ({
       .finally(() => {
         if (active) setRatingsLoading(false);
       });
+    }, 400);
     return () => {
       active = false;
+      clearTimeout(timer);
     };
   }, [accountId]);
 
