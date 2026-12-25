@@ -78,19 +78,24 @@ export const ProfileHistoryTab: React.FC<ProfileHistoryTabProps> = ({
 
   return (
     <div className="space-y-6">
+      <div>
+        <h1 className="df-page-title">Historial de Partidas</h1>
+        <p className="df-page-sub">Todas tus partidas en un solo lugar</p>
+      </div>
+
       {/* 1. Historial de Rango */}
       <div className="space-y-2.5">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-2">
             <History className="w-4 h-4 text-amber-400" />
-            <h2 className="text-base font-black text-white tracking-tight">Historial de Rango</h2>
+            <h2 className="df-section-title">Historial de Rango</h2>
           </div>
           {steamProfileUrl && (
             <a
               href={steamProfileUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-400 hover:text-sky-300 transition"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#D6AD55] hover:text-[#ECCA7D] transition"
             >
               <span>Abrir Perfil de Steam</span>
               <ExternalLink className="w-3.5 h-3.5" />
@@ -98,7 +103,7 @@ export const ProfileHistoryTab: React.FC<ProfileHistoryTabProps> = ({
           )}
         </div>
 
-        <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-4 shadow-xl">
+        <div className="df-card rounded-2xl p-4 shadow-xl">
           {ratingsLoading ? (
             <p className="text-xs text-slate-500 font-mono">Cargando historial de rango...</p>
           ) : ratings.length === 0 ? (
@@ -108,7 +113,7 @@ export const ProfileHistoryTab: React.FC<ProfileHistoryTabProps> = ({
               {ratings.slice(-10).reverse().map((r, idx) => (
                 <div
                   key={`${r.match_id}-${idx}`}
-                  className="px-3 py-1.5 rounded-xl bg-[#090c12] border border-white/[0.07] text-xs font-mono"
+                  className="px-3 py-1.5 rounded-xl bg-[#0d0b09] border border-[#D6AD55]/20 text-xs font-mono"
                 >
                   <span className="font-bold text-amber-300">{getRankName(r.rank_tier)}</span>
                   <span className="text-slate-500 ml-2">{formatExactDate(r.time)}</span>
@@ -124,10 +129,10 @@ export const ProfileHistoryTab: React.FC<ProfileHistoryTabProps> = ({
         <div className="space-y-2.5">
           <div className="flex items-center gap-2">
             <Trophy className="w-4 h-4 text-amber-400" />
-            <h2 className="text-base font-black text-white tracking-tight">Mejores Rankings de Héroes</h2>
+            <h2 className="df-section-title">Mejores Rankings de Héroes</h2>
           </div>
 
-          <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl divide-y divide-white/[0.05] shadow-xl overflow-hidden">
+          <div className="df-card rounded-2xl divide-y divide-white/[0.05] shadow-xl overflow-hidden">
             {topRankings.map((r) => {
               const topPct = Math.max(0.1, (1 - r.percent_rank) * 100).toFixed(1);
               return (
@@ -156,8 +161,8 @@ export const ProfileHistoryTab: React.FC<ProfileHistoryTabProps> = ({
         <div className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Shield className="w-4 h-4 text-sky-400" />
-              <h2 className="text-base font-black text-white tracking-tight">Héroes Más Jugados</h2>
+              <Shield className="w-4 h-4 text-[#D6AD55]" />
+              <h2 className="df-section-title">Héroes Más Jugados</h2>
             </div>
             <Link
               to={`/heroes/${accountId}`}
@@ -167,7 +172,7 @@ export const ProfileHistoryTab: React.FC<ProfileHistoryTabProps> = ({
             </Link>
           </div>
 
-          <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl divide-y divide-white/[0.05] shadow-xl overflow-hidden">
+          <div className="df-card rounded-2xl divide-y divide-white/[0.05] shadow-xl overflow-hidden">
             {mostPlayedHeroes.map((h) => {
               const wr = h.games > 0 ? ((h.win / h.games) * 100).toFixed(1) : '0.0';
               const wrNum = Number(wr);

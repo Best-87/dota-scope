@@ -14,6 +14,9 @@ import {
   BookOpen,
   ChevronRight,
   Flame,
+  History,
+  Compass,
+  Search,
 } from 'lucide-react';
 import { usePlayerContext } from '../../context/PlayerContext';
 
@@ -44,6 +47,9 @@ export const MobileNav: React.FC = () => {
     };
   }, [isOpen]);
 
+  const tab = new URLSearchParams(location.search).get('tab');
+  const onProfile = activeId ? location.pathname === `/profile/${activeId}` : false;
+
   const primaryItems = [
     {
       to: activeId ? `/profile/${activeId}` : '/search',
@@ -51,22 +57,54 @@ export const MobileNav: React.FC = () => {
       icon: User,
       disabled: !activeId,
       highlight: true,
+      active: onProfile && (!tab || tab === 'profile'),
+    },
+    {
+      to: activeId ? `/profile/${activeId}?tab=history` : '/search',
+      label: 'Historial',
+      icon: History,
+      disabled: !activeId,
+      highlight: false,
+      active: onProfile && tab === 'history',
     },
     {
       to: activeId ? `/heroes/${activeId}` : '/search',
       label: 'Mis Héroes',
       icon: Shield,
       disabled: !activeId,
+      highlight: false,
+      active: activeId ? location.pathname === `/heroes/${activeId}` : false,
     },
     {
-      to: '/draft',
-      label: 'Draft Helper',
-      icon: Users,
-      disabled: false,
+      to: activeId ? `/profile/${activeId}?tab=analysis` : '/search',
+      label: 'Análisis',
+      icon: BarChart3,
+      disabled: !activeId,
+      highlight: false,
+      active: onProfile && (tab === 'analysis'),
     },
   ];
 
   const menuSections = [
+    {
+      title: 'Principal',
+      items: [
+        {
+          to: '/hub',
+          label: 'Dota 2 Hub',
+          description: 'Herramientas y recursos para mejorar tu juego',
+          icon: Compass,
+          disabled: false,
+        },
+        {
+          to: '/search',
+          label: 'Cambiar Jugador',
+          description: 'Buscar otro Steam ID o jugador',
+          icon: Search,
+          disabled: false,
+        },
+      ],
+    },
     {
       title: 'Dota 2 Hub',
       items: [
@@ -120,6 +158,8 @@ export const MobileNav: React.FC = () => {
     '/meta',
     '/guides',
     '/legend',
+    '/hub',
+    '/search',
   ].some((path) => path && location.pathname.startsWith(path));
 
   return (
@@ -135,7 +175,7 @@ export const MobileNav: React.FC = () => {
       {/* Drawer Bottom Sheet */}
       <div
         ref={sheetRef}
-        className={`sm:hidden fixed left-0 right-0 bottom-0 z-50 bg-[#090A0D] border-t border-[#D6AD55]/30 rounded-t-3xl shadow-2xl transition-transform duration-300 ease-out max-h-[85vh] flex flex-col ${
+        className={`sm:hidden fixed left-0 right-0 bottom-0 z-50 bg-[#0E0C0A] border-t border-[#D6AD55]/35 rounded-t-3xl shadow-2xl transition-transform duration-300 ease-out max-h-[85vh] flex flex-col ${
           isOpen ? 'translate-y-0' : 'translate-y-full'
         }`}
       >
@@ -175,12 +215,12 @@ export const MobileNav: React.FC = () => {
                             ? 'opacity-35 cursor-not-allowed pointer-events-none border-transparent bg-white/[0.02]'
                             : isActive && item.to !== '/'
                             ? 'bg-amber-500/15 border-amber-500/40 text-amber-200 shadow-md'
-                            : 'bg-[#10141e]/90 hover:bg-[#151a26] border-white/[0.06] text-slate-300'
+                            : 'bg-[#171310]/95 hover:bg-[#201912] border-[#D6AD55]/15 text-slate-300'
                         }`
                       }
                     >
                       <div className="flex items-center gap-3.5 min-w-0">
-                        <div className="w-9 h-9 rounded-xl bg-[#090b10] border border-white/10 flex items-center justify-center flex-shrink-0 group-hover:border-amber-500/40 transition">
+                        <div className="w-9 h-9 rounded-xl bg-[#0B0A08] border border-[#D6AD55]/25 flex items-center justify-center flex-shrink-0 group-hover:border-amber-500/40 transition">
                           <Icon className="w-4 h-4 text-amber-400" />
                         </div>
                         <div className="min-w-0">
@@ -203,7 +243,7 @@ export const MobileNav: React.FC = () => {
       </div>
 
       {/* Fixed Bottom Navigation Bar */}
-      <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#090b10]/95 backdrop-blur-xl border-t border-white/[0.08] py-2 px-3 shadow-2xl">
+      <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0B0A08]/96 backdrop-blur-xl border-t border-[#D6AD55]/25 py-1.5 px-2 shadow-2xl">
         <div className="flex items-center justify-around max-w-md mx-auto">
           {primaryItems.map((item) => {
             const Icon = item.icon;
@@ -211,15 +251,14 @@ export const MobileNav: React.FC = () => {
               <NavLink
                 key={item.label}
                 to={item.to}
-                className={({ isActive }) =>
-                  `flex flex-col items-center justify-center py-1 px-2.5 rounded-xl transition text-[11px] font-bold ${
-                    item.disabled
-                      ? 'opacity-35 pointer-events-none text-slate-600'
-                      : isActive
-                      ? 'text-amber-400 bg-amber-500/15 shadow-sm'
-                      : 'text-slate-400 hover:text-white'
-                  }`
-                }
+                aria-current={item.active ? 'page' : undefined}
+                className={`flex flex-1 flex-col items-center justify-center py-1.5 px-1 rounded-lg transition text-[10.5px] font-bold min-h-[48px] ${
+                  item.disabled
+                    ? 'opacity-35 pointer-events-none text-slate-600'
+                    : item.active
+                    ? 'text-[#ECCA7D] bg-[#D6AD55]/16 border border-[#D6AD55]/35 shadow-sm'
+                    : 'text-[#B3AA9C] hover:text-white border border-transparent'
+                }`}
               >
                 <Icon className={`w-5 h-5 mb-0.5 ${item.highlight ? 'text-amber-400' : ''}`} />
                 <span>{item.label}</span>
@@ -230,10 +269,10 @@ export const MobileNav: React.FC = () => {
           <button
             onClick={() => setIsOpen((prev) => !prev)}
             type="button"
-            className={`flex flex-col items-center justify-center py-1 px-2.5 rounded-xl transition text-[11px] font-bold cursor-pointer ${
+            className={`flex flex-1 flex-col items-center justify-center py-1.5 px-1 rounded-lg transition text-[10.5px] font-bold cursor-pointer min-h-[48px] ${
               isOpen || isMoreActive
-                ? 'text-amber-400 bg-amber-500/15'
-                : 'text-slate-400 hover:text-white'
+                ? 'text-[#ECCA7D] bg-[#D6AD55]/16 border border-[#D6AD55]/35'
+                : 'text-[#B3AA9C] hover:text-white border border-transparent'
             }`}
             aria-expanded={isOpen}
             aria-label="Más"

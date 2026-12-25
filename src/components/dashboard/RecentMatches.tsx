@@ -163,15 +163,15 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
   });
 
   return (
-    <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] hover:border-amber-500/25 rounded-2xl p-6 shadow-xl transition-all duration-300">
+    <div className="df-card p-4 sm:p-6 shadow-xl transition-all duration-300">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-xl bg-amber-500/15 border border-amber-500/30">
+          <div className="p-2 rounded-lg bg-[#D6AD55]/12 border border-[#D6AD55]/35">
             <Swords className="w-5 h-5 text-amber-400" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-lg font-black text-white tracking-tight">Partidas Recientes</h2>
+              <h2 className="df-section-title text-lg">Partidas Recientes</h2>
               <span className="text-xs px-2.5 py-0.5 rounded-full bg-white/[0.06] text-amber-300 font-mono font-bold border border-white/10">
                 {matches.length}
               </span>
@@ -234,7 +234,7 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
               return (
                 <div
                   key={match.match_id}
-                  className={`bg-[#090c12]/90 border rounded-2xl p-4 space-y-3 transition ${
+                  className={`bg-[#100d0a]/95 border rounded-2xl p-4 space-y-3 transition ${
                     won ? 'border-emerald-500/25 hover:border-emerald-500/45' : 'border-rose-500/25 hover:border-rose-500/45'
                   }`}
                 >
@@ -273,18 +273,14 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
                         </span>
                       )}
                       <span
-                        className={`text-[10px] font-black px-2.5 py-1 rounded-lg uppercase flex-shrink-0 font-mono ${
-                          won
-                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                            : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-                        }`}
+                        className={`${won ? 'df-pill-win' : 'df-pill-loss'} flex-shrink-0`}
                       >
                         {won ? 'Victoria' : 'Derrota'}
                       </span>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2 py-2.5 px-3 rounded-xl bg-[#0e121a] border border-white/[0.04] text-xs font-mono text-center">
+                  <div className="grid grid-cols-3 gap-2 py-2.5 px-3 rounded-xl bg-[#171310] border border-white/[0.04] text-xs font-mono text-center">
                     <div>
                       <span className="text-[10px] text-slate-500 block font-bold">KDA</span>
                       <span className="font-bold text-slate-100">
@@ -313,9 +309,9 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
                       {renderParseButton(match.match_id, isParsed)}
                       <Link
                         to={`/match/${match.match_id}`}
-                        className="inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-red-600 to-amber-600 hover:from-red-500 hover:to-amber-500 text-white transition shadow-md shadow-red-950/40"
+                        className="inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-1.5 rounded-xl df-btn-gold transition shadow-md shadow-red-950/40"
                       >
-                        <span>Analizar</span>
+                        <span>Ver</span>
                         <ChevronRight className="w-3.5 h-3.5" />
                       </Link>
                     </div>
@@ -326,19 +322,19 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
           </div>
 
           {/* Desktop Table View (>= md) */}
-          <div className="hidden md:block overflow-x-auto -mx-6 px-6">
-            <table className="w-full text-left border-collapse min-w-[700px]">
+          <div className="hidden md:block overflow-x-auto -mx-4 px-4 sm:-mx-6 sm:px-6">
+            <table className="df-table min-w-[760px]">
               <thead>
-                <tr className="border-b border-white/[0.08] text-[11px] font-extrabold text-slate-400 uppercase tracking-wider font-mono">
-                  <th className="pb-3.5 pl-3">Resultado / Héroe</th>
-                  <th className="pb-3.5">Modo de Juego</th>
-                  <th className="pb-3.5 text-center">Duración</th>
-                  <th className="pb-3.5">KDA</th>
-                  <th className="pb-3.5 text-right">GPM / XPM</th>
-                  <th className="pb-3.5 text-right pr-3">Telemetría</th>
+                <tr className="bg-[#0d0b09]/70">
+                  <th>Resultado / Héroe</th>
+                  <th>Modo</th>
+                  <th className="text-center">Duración</th>
+                  <th>KDA</th>
+                  <th className="text-right">GPM / XPM</th>
+                  <th className="text-right">Acción</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/[0.04]">
+              <tbody>
                 {filteredMatches.map((match) => {
                   const won = didWin(match.player_slot, match.radiant_win);
                   const radiant = isRadiant(match.player_slot);
@@ -347,10 +343,10 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
                   return (
                     <tr
                       key={match.match_id}
-                      className="hover:bg-white/[0.03] transition-colors group"
+                      className="group"
                     >
                       {/* Hero & Result */}
-                      <td className="py-3.5 pl-3">
+                      <td>
                         <div className="flex items-center gap-3.5">
                           <div
                             className={`w-1.5 self-stretch rounded-full ${
@@ -364,11 +360,7 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
                                 {heroName}
                               </span>
                               <span
-                                className={`text-[10px] font-black px-2 py-0.5 rounded-md uppercase font-mono ${
-                                  won
-                                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                                    : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-                                }`}
+                                className={won ? 'df-pill-win' : 'df-pill-loss'}
                               >
                                 {won ? 'Victoria' : 'Derrota'}
                               </span>
@@ -402,7 +394,7 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
                       </td>
 
                       {/* Mode & Lobby */}
-                      <td className="py-3.5">
+                      <td>
                         <div className="text-xs font-bold text-slate-200">
                           {getGameModeName(match.game_mode)}
                         </div>
@@ -412,15 +404,15 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
                       </td>
 
                       {/* Duration */}
-                      <td className="py-3.5 text-center">
-                        <div className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-slate-200 bg-[#090b10] px-2.5 py-1 rounded-lg border border-white/[0.05]">
+                      <td className="text-center">
+                        <div className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-slate-200 bg-[#0d0b09] px-2.5 py-1 rounded-lg border border-[#D6AD55]/20">
                           <Clock className="w-3.5 h-3.5 text-amber-500/80" />
                           {formatDuration(match.duration)}
                         </div>
                       </td>
 
                       {/* KDA */}
-                      <td className="py-3.5">
+                      <td>
                         <KDABadge
                           kills={match.kills}
                           deaths={match.deaths}
@@ -429,7 +421,7 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
                       </td>
 
                       {/* GPM / XPM */}
-                      <td className="py-3.5 text-right">
+                      <td className="text-right">
                         <div className="font-mono text-xs text-amber-400 font-bold">
                           {match.gold_per_min}{' '}
                           <span className="text-[10px] font-normal text-slate-500">GPM</span>
@@ -441,12 +433,12 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
                       </td>
 
                       {/* Action */}
-                      <td className="py-3.5 text-right pr-3">
+                      <td className="text-right">
                         <Link
                           to={`/match/${match.match_id}`}
-                          className="inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-1.5 rounded-xl bg-[#141924] hover:bg-gradient-to-r hover:from-red-600 hover:to-amber-600 border border-white/[0.08] hover:border-transparent text-slate-200 hover:text-white transition-all shadow-sm"
+                          className="inline-flex items-center gap-1 text-xs font-bold px-3.5 py-2 min-h-[36px] rounded-lg bg-[#1d1811] hover:bg-[#D6AD55] border border-[#D6AD55]/40 text-[#E3C078] hover:text-[#1a1206] transition-all shadow-sm"
                         >
-                          <span>Analizar</span>
+                          <span>Ver</span>
                           <ChevronRight className="w-3.5 h-3.5" />
                         </Link>
                       </td>
@@ -459,11 +451,11 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
 
           {/* Load More Button */}
           {hasMore && onLoadMore && (
-            <div className="mt-5 pt-4 border-t border-white/[0.08] text-center">
+            <div className="mt-5 pt-4 border-t border-[#D6AD55]/18 text-center">
               <button
                 onClick={onLoadMore}
                 disabled={loadingMore}
-                className="px-6 py-2.5 rounded-xl bg-[#121622] hover:bg-[#181f2f] border border-amber-500/30 hover:border-amber-500/60 text-amber-300 font-bold text-xs transition-all shadow-md inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                className="px-6 py-2.5 rounded-xl bg-[#171310] hover:bg-[#201912] border border-[#D6AD55]/35 hover:border-[#D6AD55]/65 text-[#E3C078] font-bold text-xs transition-all shadow-md inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 {loadingMore ? (
                   <>

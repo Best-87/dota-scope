@@ -24,28 +24,28 @@ const HUB_ITEMS = [
     title: 'Draft Inteligente',
     description: 'Construye mejores comps',
     icon: Compass,
-    accent: 'text-emerald-400',
+    accent: 'text-[#D6AD55]',
   },
   {
     to: '/guides',
     title: 'Guías',
     description: 'Aprende estrategias',
     icon: GraduationCap,
-    accent: 'text-sky-400',
+    accent: 'text-[#D6AD55]',
   },
   {
     to: '/meta',
     title: 'Meta Actual',
     description: 'Lo más jugado',
     icon: Flame,
-    accent: 'text-amber-400',
+    accent: 'text-[#D6AD55]',
   },
   {
     to: '/legend',
     title: 'Glosario',
     description: 'Términos de Dota',
     icon: BookOpen,
-    accent: 'text-rose-400',
+    accent: 'text-[#D6AD55]',
   },
 ];
 
@@ -55,28 +55,24 @@ export const HubPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl sm:text-3xl font-black text-[#F4F0E8] tracking-tight">
-          Dota 2 Hub
-        </h1>
-        <p className="text-xs sm:text-sm text-[#A6A09A] mt-1">
-          Herramientas y recursos para mejorar tu juego
-        </p>
+        <h1 className="df-page-title">Dota 2 Hub</h1>
+        <p className="df-page-sub">Herramientas y recursos para mejorar tu juego</p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
         {HUB_ITEMS.map((item) => {
           const Icon = item.icon;
           return (
             <Link
               key={item.to}
               to={item.to}
-              className="df-card rounded-2xl p-5 flex flex-col items-center text-center gap-3 hover:border-[#D6AD55]/50 hover:-translate-y-0.5 transition-all group"
+              className="df-card p-5 sm:p-6 min-h-[148px] flex flex-col items-center justify-center text-center gap-3 hover:border-[#D6AD55]/60 hover:-translate-y-0.5 transition-all group last:col-span-2 lg:last:col-span-1"
             >
-              <div className="w-12 h-12 rounded-xl bg-[#1D1B19] border border-[#D6AD55]/25 flex items-center justify-center group-hover:border-[#D6AD55]/60 transition">
-                <Icon className={`w-6 h-6 ${item.accent}`} />
+              <div className="w-14 h-14 rounded-full bg-[#D6AD55]/10 border border-[#D6AD55]/35 flex items-center justify-center group-hover:border-[#D6AD55]/70 group-hover:shadow-[0_0_20px_rgba(214,173,85,0.25)] transition">
+                <Icon className={`w-7 h-7 ${item.accent}`} />
               </div>
               <div>
-                <h2 className="text-sm font-black text-[#F4F0E8] group-hover:text-[#D6AD55] transition">
+                <h2 className="font-display text-sm sm:text-[15px] font-bold text-[#F4F0E8] group-hover:text-[#ECCA7D] transition">
                   {item.title}
                 </h2>
                 <p className="text-xs text-[#A6A09A] mt-1">{item.description}</p>
@@ -86,13 +82,21 @@ export const HubPage: React.FC = () => {
         })}
       </div>
 
-      <div className="df-card-elevated rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
+      <div className="df-hero-banner !min-h-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <img
+          src="https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/nevermore.png"
+          alt=""
+          aria-hidden="true"
+          className="df-banner-art"
+          loading="lazy"
+          onError={(e) => { e.currentTarget.style.display = 'none'; }}
+        />
+        <div className="relative z-10 flex items-center gap-4">
           <div className="w-12 h-12 rounded-xl bg-[#D6AD55]/15 border border-[#D6AD55]/40 flex items-center justify-center flex-shrink-0">
             <Sparkles className="w-6 h-6 text-[#D6AD55]" />
           </div>
           <div>
-            <h3 className="text-base sm:text-lg font-black text-[#F4F0E8]">
+            <h3 className="df-section-title text-base sm:text-lg">
               Mejora tu juego con DotaScope
             </h3>
             <p className="text-xs text-[#A6A09A] mt-0.5">
@@ -102,7 +106,7 @@ export const HubPage: React.FC = () => {
         </div>
         <Link
           to={accountId ? `/analysis/${accountId}` : '/search'}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#D6AD55] hover:bg-[#c59c45] text-[#090A0D] text-xs font-black uppercase tracking-wider transition flex-shrink-0"
+          className="df-btn-gold relative z-10 inline-flex items-center justify-center gap-2 px-5 py-2.5 flex-shrink-0"
         >
           <span>Explorar más</span>
           <ArrowRight className="w-4 h-4" />

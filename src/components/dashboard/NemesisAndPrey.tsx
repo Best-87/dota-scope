@@ -117,9 +117,9 @@ export const NemesisAndPrey: React.FC<NemesisAndPreyProps> = ({ accountId }) => 
   const isNemesis = activeTab === 'nemesis';
 
   return (
-    <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl shadow-xl overflow-hidden">
+    <div className="df-card rounded-2xl shadow-xl overflow-hidden">
       {/* Header */}
-      <div className="px-5 pt-5 pb-4 border-b border-white/[0.06]">
+      <div className="px-5 pt-5 pb-4 border-b border-[#D6AD55]/14">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div>
             <h2 className="text-base font-black text-white tracking-tight">
@@ -135,7 +135,7 @@ export const NemesisAndPrey: React.FC<NemesisAndPreyProps> = ({ accountId }) => 
           {/* Controls */}
           <div className="flex items-center gap-2 flex-wrap">
             {/* Min games slider */}
-            <div className="flex items-center gap-2 bg-[#090b10] px-3 py-1.5 rounded-xl border border-white/[0.08]">
+            <div className="flex items-center gap-2 bg-[#0d0b09] px-3 py-1.5 rounded-xl border border-[#D6AD55]/18">
               <span className="text-[11px] font-mono text-slate-400 whitespace-nowrap">
                 Mín: <strong className="text-amber-400">{minGames}</strong>
               </span>
@@ -151,7 +151,7 @@ export const NemesisAndPrey: React.FC<NemesisAndPreyProps> = ({ accountId }) => 
             </div>
 
             {/* Time range */}
-            <div className="flex items-center gap-0.5 bg-[#090b10] p-1 rounded-xl border border-white/[0.08]">
+            <div className="flex items-center gap-0.5 bg-[#0d0b09] p-1 rounded-xl border border-[#D6AD55]/18">
               <Calendar className="w-3.5 h-3.5 text-slate-400 mx-1.5" />
               {TIME_RANGES.map((r) => (
                 <button
@@ -172,7 +172,7 @@ export const NemesisAndPrey: React.FC<NemesisAndPreyProps> = ({ accountId }) => 
         </div>
 
         {/* Tab switcher */}
-        <div className="flex gap-1 mt-4 bg-[#090b10] p-1 rounded-xl border border-white/[0.08] w-fit">
+        <div className="flex gap-1 mt-4 bg-[#0d0b09] p-1 rounded-xl border border-[#D6AD55]/18 w-fit">
           <button
             type="button"
             onClick={() => setActiveTab('nemesis')}
@@ -224,7 +224,7 @@ export const NemesisAndPrey: React.FC<NemesisAndPreyProps> = ({ accountId }) => 
                 {/* Hero row */}
                 <div className="flex items-center gap-4">
                   {/* Large hero portrait */}
-                  <div className="relative w-16 h-16 rounded-xl overflow-hidden flex-shrink-0 bg-slate-800 border border-white/[0.08] shadow-lg">
+                  <div className="relative w-16 h-16 rounded-xl overflow-hidden flex-shrink-0 bg-slate-800 border border-[#D6AD55]/18 shadow-lg">
                     {imgUrl ? (
                       <img
                         src={imgUrl}
@@ -270,8 +270,8 @@ export const NemesisAndPrey: React.FC<NemesisAndPreyProps> = ({ accountId }) => 
                           : null;
 
                         return (
-                          <div key={cid} className="flex items-center gap-2 bg-[#0d1018] border border-white/[0.07] rounded-xl px-2.5 py-2">
-                            <div className="w-9 h-9 rounded-lg overflow-hidden flex-shrink-0 bg-slate-800 border border-white/[0.1]">
+                          <div key={cid} className="flex items-center gap-2 bg-[#14100c] border border-[#D6AD55]/15 rounded-xl px-2.5 py-2">
+                            <div className="w-9 h-9 rounded-lg overflow-hidden flex-shrink-0 bg-slate-800 border border-[#D6AD55]/22">
                               {cImgUrl || cIconUrl ? (
                                 <img
                                   src={cImgUrl || cIconUrl}
@@ -312,7 +312,7 @@ export const NemesisAndPrey: React.FC<NemesisAndPreyProps> = ({ accountId }) => 
       )}
 
       {/* Footer CTA */}
-      <div className="px-5 py-3 border-t border-white/[0.06] bg-[#0d1018]/60">
+      <div className="px-5 py-3 border-t border-[#D6AD55]/14 bg-[#14100c]/60">
         <button
           type="button"
           onClick={() => navigate('/guides')}

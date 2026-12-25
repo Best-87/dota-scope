@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   User,
   TrendingUp,
@@ -14,6 +14,9 @@ import {
   ChevronRight,
   Check,
   Award,
+  Trophy,
+  Clock,
+  Crosshair,
 } from 'lucide-react';
 import { usePlayer } from '../hooks/usePlayer';
 import { usePlayerContext } from '../context/PlayerContext';
@@ -48,7 +51,26 @@ export const ProfilePage: React.FC = () => {
   const navigate = useNavigate();
   const accountId = routeAccountId ? Number(routeAccountId) : null;
 
-  const [mainTab, setMainTab] = useState<'profile' | 'history' | 'battlereport' | 'analysis'>('profile');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const [mainTab, setMainTabState] = useState<'profile' | 'history' | 'battlereport' | 'analysis'>(
+    tabParam === 'history' || tabParam === 'battlereport' || tabParam === 'analysis' ? tabParam : 'profile'
+  );
+  const setMainTab = (tab: 'profile' | 'history' | 'battlereport' | 'analysis') => {
+    setMainTabState(tab);
+    setSearchParams(tab === 'profile' ? {} : { tab }, { replace: true });
+  };
+  useEffect(() => {
+    if (
+      (tabParam === 'history' || tabParam === 'battlereport' || tabParam === 'analysis') &&
+      tabParam !== mainTab
+    ) {
+      setMainTabState(tabParam);
+    } else if (!tabParam && mainTab !== 'profile') {
+      setMainTabState('profile');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tabParam]);
   const { player } = usePlayerContext();
   const { winLoss, heroes: playerHeroes, rankings, counts, loading: playerLoading } = usePlayer(accountId);
   const matchFilters = useMemo(() => ({ limit: 200 }), []);
@@ -370,7 +392,7 @@ export const ProfilePage: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Top-level Perfil / Historial / Battle Report / Análisis Pro Switcher */}
-      <div className="flex items-center gap-1.5 bg-gradient-to-r from-[#171311] via-[#1c1612] to-[#141416] p-1.5 rounded-2xl border border-[#D6AD55]/25 w-fit max-w-full overflow-x-auto shadow-lg">
+      <div className="df-tabbar w-fit max-w-full shadow-lg" role="tablist" aria-label="Secciones del perfil">
         {(
           [
             { id: 'profile', label: 'Perfil', icon: User },
@@ -386,11 +408,9 @@ export const ProfilePage: React.FC = () => {
               key={tab.id}
               type="button"
               onClick={() => setMainTab(tab.id)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-black tracking-wide uppercase transition whitespace-nowrap ${
-                active
-                  ? 'bg-[#D6AD55] text-[#090A0D] shadow-md'
-                  : 'text-[#A6A09A] hover:text-[#F4F0E8] hover:bg-white/[0.04]'
-              }`}
+              role="tab"
+              aria-selected={active}
+              className={`df-tab ${active ? 'df-tab-active' : ''}`}
             >
               <Icon className="w-4 h-4" />
               <span>{tab.label}</span>
@@ -459,13 +479,14 @@ export const ProfilePage: React.FC = () => {
                         src={featuredArt}
                         alt=""
                         aria-hidden="true"
-                        className="pointer-events-none select-none absolute right-0 top-0 h-full w-3/5 object-cover object-top opacity-55"
+                        className="df-banner-art"
+                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
                       />
                       <div
                         className="pointer-events-none absolute inset-0"
                         style={{
                           background:
-                            'linear-gradient(90deg, #090A0D 35%, rgba(20,20,22,0.75) 65%, transparent 100%)',
+                            'linear-gradient(90deg, rgba(10,9,8,0.96) 30%, rgba(16,13,10,0.72) 62%, rgba(10,9,8,0.12) 100%)',
                         }}
                       />
                     </>
@@ -521,22 +542,38 @@ export const ProfilePage: React.FC = () => {
 
                   <div className="relative z-10 df-kpi-grid-5">
                     <div className="df-kpi-box">
+                      <Swords className="df-kpi-icon w-5 h-5" aria-hidden="true" />
                       <div className="df-kpi-val text-[#F4F0E8]">{totalMatches}</div>
                       <div className="df-kpi-lbl">Partidas</div>
                     </div>
                     <div className="df-kpi-box">
-                      <div className="df-kpi-val text-emerald-400">{winLoss?.win || 0}</div>
+                      <Trophy className="df-kpi-icon w-5 h-5" aria-hidden="true" />
+                      <div className="df-kpi-val text-[#F4F0E8]">{winLoss?.win || 0}</div>
                       <div className="df-kpi-lbl">Victorias</div>
                     </div>
                     <div className="df-kpi-box">
-                      <div className="df-kpi-val text-[#D6AD55]">{overallWr}%</div>
+                      <div className="relative w-14 h-14" role="img" aria-label={`Win rate ${overallWr}%`}>
+                        <svg viewBox="0 0 40 40" className="w-full h-full -rotate-90">
+                          <circle cx="20" cy="20" r="16" fill="none" stroke="rgba(214,173,85,0.18)" strokeWidth="4" />
+                          <circle
+                            cx="20" cy="20" r="16" fill="none" stroke="#D6AD55" strokeWidth="4"
+                            strokeLinecap="round"
+                            strokeDasharray={`${(Math.min(100, Number(overallWr)) / 100) * 100.53} 100.53`}
+                          />
+                        </svg>
+                        <span className="absolute inset-0 flex items-center justify-center text-[13px] font-black font-mono text-[#F4F0E8]">
+                          {overallWr}%
+                        </span>
+                      </div>
                       <div className="df-kpi-lbl">Win Rate</div>
                     </div>
                     <div className="df-kpi-box">
+                      <Crosshair className="df-kpi-icon w-5 h-5" aria-hidden="true" />
                       <div className="df-kpi-val text-[#F4F0E8]">{kdaVal}</div>
                       <div className="df-kpi-lbl">KDA</div>
                     </div>
                     <div className="df-kpi-box">
+                      <Clock className="df-kpi-icon w-5 h-5" aria-hidden="true" />
                       <div className="df-kpi-val text-[#F4F0E8]">
                         {avgDurSec > 0 ? formatDuration(avgDurSec) : 'N/D'}
                       </div>
@@ -547,6 +584,140 @@ export const ProfilePage: React.FC = () => {
               </div>
             );
           })()}
+
+          {/* Rendimiento por Posición — Prototipo Dark Fantasy */}
+          {rolePerf.length > 0 && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 xl:grid-cols-[1.55fr_1fr] gap-4 items-stretch">
+              <div className="df-card rounded-2xl p-5 sm:p-6 shadow-xl space-y-4">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <TrendingUp className="w-4 h-4 text-[#D6AD55]" />
+                    <h2 className="df-section-title">
+                      Rendimiento por posición
+                    </h2>
+                    <span className="text-xs text-[#A6A09A] font-mono">(mín. 3 partidas)</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setMainTab('analysis')}
+                    className="text-xs font-bold text-[#D6AD55] hover:text-[#f0cb7a] transition"
+                  >
+                    Ver análisis completo →
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                  {[...rolePerf].sort((a, b) => a.role - b.role).map((r) => (
+                    <div
+                      key={r.role}
+                      className="bg-[#090A0D] border border-[#D6AD55]/20 rounded-xl p-4 text-center flex flex-col justify-between gap-2 hover:border-[#D6AD55]/45 transition"
+                    >
+                      <div
+                        className="mx-auto w-9 h-11 flex flex-col items-center justify-center rounded-md border font-black leading-none"
+                        style={{
+                          color: POSITION_LABELS[r.role]?.color || '#D6AD55',
+                          borderColor: `${POSITION_LABELS[r.role]?.color || '#D6AD55'}66`,
+                          background: `${POSITION_LABELS[r.role]?.color || '#D6AD55'}14`,
+                        }}
+                        title={r.label}
+                      >
+                        <span className="text-base">{r.role}</span>
+                        <span className="text-[8px] uppercase tracking-wider opacity-80">Pos</span>
+                      </div>
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-[#A6A09A] truncate">
+                        {POSITION_LABELS[r.role]?.shortName || r.label}
+                      </div>
+                      <div
+                        className={`text-2xl font-black font-mono ${
+                          r.wr >= 55
+                            ? 'text-emerald-400'
+                            : r.wr >= 45
+                              ? 'text-[#D6AD55]'
+                              : 'text-rose-400'
+                        }`}
+                      >
+                        {r.wr}%
+                      </div>
+                      <div className="text-[11px] font-mono text-[#A6A09A]">
+                        {r.wins}V-{r.games - r.wins}D · KDA {r.avgKda}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+
+              {/* Tus héroes más jugados (datos reales de playerHeroes) */}
+              <div className="df-card rounded-2xl p-5 sm:p-6 shadow-xl space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="df-section-title">Tus héroes más jugados</h2>
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/heroes/${accountId}`)}
+                    className="text-xs font-bold text-[#D6AD55] hover:text-[#ECCA7D] transition whitespace-nowrap"
+                  >
+                    Ver todos →
+                  </button>
+                </div>
+                <div className="grid grid-cols-3 gap-3">
+                  {[...playerHeroes]
+                    .filter((h) => h.games > 0)
+                    .sort((a, b) => b.games - a.games)
+                    .slice(0, 3)
+                    .map((h) => {
+                      const wr = h.games > 0 ? ((h.win / h.games) * 100).toFixed(1) : '0.0';
+                      const art = resolveHeroPortraitUrl(heroes, h.hero_id);
+                      return (
+                        <div key={h.hero_id} className="text-center min-w-0">
+                          <div className="relative h-20 sm:h-24 rounded-lg overflow-hidden border border-[#D6AD55]/30 bg-[#0d0b09]">
+                            {art ? (
+                              <img src={art} alt={getHeroName(h.hero_id)} className="w-full h-full object-cover object-top" loading="lazy" />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center">
+                                <HeroIcon heroId={h.hero_id} size="lg" />
+                              </div>
+                            )}
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+                          </div>
+                          <div className="text-[11px] font-bold text-[#F4F0E8] truncate mt-1.5">{getHeroName(h.hero_id)}</div>
+                          <div className={`text-sm font-black font-mono ${Number(wr) >= 50 ? 'text-emerald-400' : 'text-rose-400'}`}>{wr}%</div>
+                          <div className="text-[10px] font-mono text-[#A6A09A]">{h.games} partidas</div>
+                        </div>
+                      );
+                    })}
+                </div>
+              </div>
+              </div>
+
+              {/* Recomendación de DotaScope (solo si hay datos reales) */}
+              {(() => {
+                const best = [...rolePerf].sort((a, b) => b.wr - a.wr || b.games - a.games)[0];
+                if (!best) return null;
+                return (
+                  <div className="df-rec-bar shadow-xl flex-col sm:flex-row sm:items-center">
+                    <div>
+                      <div className="text-xs font-black uppercase tracking-wider text-[#D6AD55]">
+                        Recomendación de DotaScope
+                      </div>
+                      <p className="text-xs sm:text-sm text-[#F4F0E8]/90 mt-1">
+                        Tu mejor rendimiento reciente es en <strong>{best.label}</strong> con{' '}
+                        <strong className="text-emerald-400">{best.wr}%</strong> de victorias en{' '}
+                        <strong>{best.games}</strong> partidas (KDA {best.avgKda}).
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setMainTab('analysis')}
+                      className="df-btn-gold px-4 py-2.5 flex-shrink-0"
+                    >
+                      Ver detalles →
+                    </button>
+                  </div>
+                );
+              })()}
+            </div>
+          )}
 
           {/* Last Match Highlight Card — Screenshot Style with Floating Full-Body Render */}
           {lastMatch && (() => {
@@ -669,8 +840,8 @@ export const ProfilePage: React.FC = () => {
               <div
                 className={`relative overflow-hidden rounded-2xl p-5 shadow-xl border ${
                   lastMatchWon
-                    ? 'bg-gradient-to-br from-[#11211d] via-[#0d151b] to-[#0a0d14] border-emerald-500/25'
-                    : 'bg-gradient-to-br from-[#23131e] via-[#13121c] to-[#0b0d14] border-rose-500/25'
+                    ? 'bg-gradient-to-br from-[#1a1a12] via-[#14110c] to-[#0d0b09] border-[#D6AD55]/35'
+                    : 'bg-gradient-to-br from-[#221210] via-[#17100d] to-[#0d0b09] border-rose-500/30'
                 }`}
               >
                 {/* Header: ÚLTIMA PARTIDA · AYER HH:mm · NUEVA */}
@@ -824,7 +995,7 @@ export const ProfilePage: React.FC = () => {
           })()}
 
           {/* Daily Streak Banner */}
-          <div className="bg-gradient-to-r from-amber-500/10 via-[#111520] to-[#0c0f16] border border-amber-500/25 rounded-2xl px-5 py-3.5 flex items-center justify-between">
+          <div className="bg-gradient-to-r from-[#D6AD55]/12 via-[#171310] to-[#100d0a] border border-[#D6AD55]/30 rounded-2xl px-5 py-3.5 flex items-center justify-between">
             <div className="flex items-center gap-3">
               <span className="text-lg font-black font-mono text-amber-400">{dailyStreak}</span>
               <span className="text-sm font-bold text-slate-200">
@@ -842,7 +1013,7 @@ export const ProfilePage: React.FC = () => {
               <div className="df-card rounded-2xl p-5 shadow-xl space-y-5">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-sky-400" />
+                    <Sparkles className="w-4 h-4 text-[#D6AD55]" />
                     <h2 className="text-base font-black text-white tracking-tight">
                       Picks de Hoy &amp; Pool Personal (30 días)
                     </h2>
@@ -889,7 +1060,7 @@ export const ProfilePage: React.FC = () => {
                 )}
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
-                  <div className="bg-[#090c12]/80 border border-emerald-500/20 rounded-xl p-3.5 space-y-2.5">
+                  <div className="bg-[#0d0b09]/85 border border-emerald-500/20 rounded-xl p-3.5 space-y-2.5">
                     <div className="text-[11px] font-black text-emerald-400 uppercase tracking-wider">
                       {todaysPicks.length > 0 ? 'Otros Fuertes (≥55% WR)' : 'Seguir Jugando (≥55% WR)'}
                     </div>
@@ -902,7 +1073,7 @@ export const ProfilePage: React.FC = () => {
                     ) : (
                       <div className="flex flex-wrap gap-2">
                         {extraKeep.map((h) => (
-                          <div key={h.hero_id} className="flex items-center gap-2 bg-[#0e121a] border border-white/[0.06] rounded-lg px-2 py-1" title={getHeroName(h.hero_id)}>
+                          <div key={h.hero_id} className="flex items-center gap-2 bg-[#171310] border border-white/[0.06] rounded-lg px-2 py-1" title={getHeroName(h.hero_id)}>
                             <HeroIcon heroId={h.hero_id} size="sm" />
                             <span className="text-xs font-mono font-bold text-emerald-300">{h.wr}%</span>
                           </div>
@@ -911,7 +1082,7 @@ export const ProfilePage: React.FC = () => {
                     )}
                   </div>
 
-                  <div className="bg-[#090c12]/80 border border-amber-500/20 rounded-xl p-3.5 space-y-2.5">
+                  <div className="bg-[#0d0b09]/85 border border-amber-500/20 rounded-xl p-3.5 space-y-2.5">
                     <div className="text-[11px] font-black text-amber-400 uppercase tracking-wider">
                       Practicar Más (45–54% WR)
                     </div>
@@ -920,7 +1091,7 @@ export const ProfilePage: React.FC = () => {
                     ) : (
                       <div className="flex flex-wrap gap-2">
                         {heroPool.practice.map((h) => (
-                          <div key={h.hero_id} className="flex items-center gap-2 bg-[#0e121a] border border-white/[0.06] rounded-lg px-2 py-1" title={getHeroName(h.hero_id)}>
+                          <div key={h.hero_id} className="flex items-center gap-2 bg-[#171310] border border-white/[0.06] rounded-lg px-2 py-1" title={getHeroName(h.hero_id)}>
                             <HeroIcon heroId={h.hero_id} size="sm" />
                             <span className="text-xs font-mono font-bold text-amber-300">{h.wr}%</span>
                           </div>
@@ -929,7 +1100,7 @@ export const ProfilePage: React.FC = () => {
                     )}
                   </div>
 
-                  <div className="bg-[#090c12]/80 border border-rose-500/20 rounded-xl p-3.5 space-y-2.5">
+                  <div className="bg-[#0d0b09]/85 border border-rose-500/20 rounded-xl p-3.5 space-y-2.5">
                     <div className="flex items-center gap-1.5 text-[11px] font-black text-rose-400 uppercase tracking-wider">
                       <ShieldAlert className="w-3.5 h-3.5" />
                       <span>Evitar por Ahora (&lt;45% WR)</span>
@@ -939,7 +1110,7 @@ export const ProfilePage: React.FC = () => {
                     ) : (
                       <div className="flex flex-wrap gap-2">
                         {heroPool.avoid.map((h) => (
-                          <div key={h.hero_id} className="flex items-center gap-2 bg-[#0e121a] border border-white/[0.06] rounded-lg px-2 py-1" title={getHeroName(h.hero_id)}>
+                          <div key={h.hero_id} className="flex items-center gap-2 bg-[#171310] border border-white/[0.06] rounded-lg px-2 py-1" title={getHeroName(h.hero_id)}>
                             <HeroIcon heroId={h.hero_id} size="sm" />
                             <span className="text-xs font-mono font-bold text-rose-300">{h.wr}%</span>
                           </div>
@@ -982,7 +1153,7 @@ export const ProfilePage: React.FC = () => {
               </div>
 
               <div className="flex items-center gap-2 flex-wrap">
-                <div className="flex items-center gap-0.5 bg-[#090b10] p-1 rounded-xl border border-white/[0.08]">
+                <div className="flex items-center gap-0.5 bg-[#0d0b09] p-1 rounded-xl border border-white/[0.08]">
                   {(
                     [
                       { id: 'all', label: 'Todos' },
@@ -1005,7 +1176,7 @@ export const ProfilePage: React.FC = () => {
                   ))}
                 </div>
 
-                <div className="flex items-center gap-0.5 bg-[#090b10] p-1 rounded-xl border border-white/[0.08]">
+                <div className="flex items-center gap-0.5 bg-[#0d0b09] p-1 rounded-xl border border-white/[0.08]">
                   {([7, 14, 21, 30] as const).map((d) => (
                     <button
                       key={d}
@@ -1076,7 +1247,7 @@ export const ProfilePage: React.FC = () => {
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2.5 flex-wrap">
                   <h2 className="text-base font-black text-white tracking-tight">Racha de Resultados</h2>
-                  <div className="flex items-center gap-0.5 bg-[#090b10] p-1 rounded-xl border border-white/[0.08]">
+                  <div className="flex items-center gap-0.5 bg-[#0d0b09] p-1 rounded-xl border border-white/[0.08]">
                     {(
                       [
                         { id: 'all', label: 'Todos' },
@@ -1179,84 +1350,6 @@ export const ProfilePage: React.FC = () => {
 
           {/* Matchups: Nemesis & Prey */}
           <NemesisAndPrey accountId={accountId} />
-
-          {/* Rendimiento por Posición — Prototipo Dark Fantasy */}
-          {rolePerf.length > 0 && (
-            <div className="space-y-4">
-              <div className="df-card rounded-2xl p-5 sm:p-6 shadow-xl space-y-4">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-2">
-                    <TrendingUp className="w-4 h-4 text-[#D6AD55]" />
-                    <h2 className="text-base font-black text-[#F4F0E8] tracking-tight">
-                      Rendimiento por posición
-                    </h2>
-                    <span className="text-xs text-[#A6A09A] font-mono">(mín. 3 partidas)</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setMainTab('analysis')}
-                    className="text-xs font-bold text-[#D6AD55] hover:text-[#f0cb7a] transition"
-                  >
-                    Ver análisis completo →
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-                  {rolePerf.map((r) => (
-                    <div
-                      key={r.role}
-                      className="bg-[#090A0D] border border-[#D6AD55]/20 rounded-xl p-4 text-center flex flex-col justify-between gap-2 hover:border-[#D6AD55]/45 transition"
-                    >
-                      <div className="text-xs font-bold uppercase tracking-wider text-[#A6A09A] truncate">
-                        {r.label}
-                      </div>
-                      <div
-                        className={`text-2xl font-black font-mono ${
-                          r.wr >= 55
-                            ? 'text-emerald-400'
-                            : r.wr >= 45
-                              ? 'text-[#D6AD55]'
-                              : 'text-rose-400'
-                        }`}
-                      >
-                        {r.wr}%
-                      </div>
-                      <div className="text-[11px] font-mono text-[#A6A09A]">
-                        {r.wins}V-{r.games - r.wins}D · KDA {r.avgKda}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Recomendación de DotaScope (solo si hay datos reales) */}
-              {(() => {
-                const best = [...rolePerf].sort((a, b) => b.wr - a.wr || b.games - a.games)[0];
-                if (!best) return null;
-                return (
-                  <div className="rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-[#D6AD55]/15 via-[#1D1B19]/95 to-[#141416] border border-[#D6AD55]/35 shadow-xl">
-                    <div>
-                      <div className="text-xs font-black uppercase tracking-wider text-[#D6AD55]">
-                        Recomendación de DotaScope
-                      </div>
-                      <p className="text-xs sm:text-sm text-[#F4F0E8]/90 mt-1">
-                        Tu mejor rendimiento reciente es en <strong>{best.label}</strong> con{' '}
-                        <strong className="text-emerald-400">{best.wr}%</strong> de victorias en{' '}
-                        <strong>{best.games}</strong> partidas (KDA {best.avgKda}).
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setMainTab('analysis')}
-                      className="px-4 py-2.5 rounded-xl bg-[#D6AD55] hover:bg-[#c59c45] text-[#090A0D] text-xs font-black uppercase tracking-wider transition flex-shrink-0"
-                    >
-                      Ver detalles →
-                    </button>
-                  </div>
-                );
-              })()}
-            </div>
-          )}
 
         </div>
       )}

@@ -64,60 +64,53 @@ export const HeroesPage: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="bg-gradient-to-r from-[#171311] via-[#1c1612] to-[#141416] border border-[#D6AD55]/30 rounded-2xl p-5 shadow-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2.5">
-            <Shield className="w-6 h-6 text-[#D6AD55]" />
-            <h1 className="text-2xl font-black text-[#F4F0E8] tracking-tight uppercase">
-              Mis Héroes
-            </h1>
-          </div>
-          <p className="text-xs text-[#A6A09A] mt-1">
-            Tu rendimiento detallado con cada héroe en el historial
-          </p>
+          <h1 className="df-page-title">Mis Héroes</h1>
+          <p className="df-page-sub">Tu rendimiento con cada héroe</p>
         </div>
 
-        <div className="text-xs text-[#A6A09A] font-mono bg-[#090A0D] border border-[#D6AD55]/25 px-3.5 py-1.5 rounded-xl">
+        <div className="text-xs text-[#B3AA9C] font-mono bg-[#0d0b09] border border-[#D6AD55]/30 px-3.5 py-2 rounded-lg">
           Mostrando <strong className="text-[#D6AD55]">{filteredAndSortedHeroes.length}</strong> héroes
         </div>
       </div>
 
       {/* Control Bar: Filters & Search */}
-      <div className="df-card rounded-2xl p-4 shadow-xl flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         {/* Search Input */}
-        <div className="relative flex-1 min-w-[200px] max-w-xs">
+        <div className="relative flex-1 min-w-[200px] max-w-md">
           <input
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Buscar héroe..."
-            className="w-full bg-slate-950 border border-slate-700/80 rounded-xl pl-9 pr-3 py-2 text-xs text-gray-200 placeholder-gray-500 focus:outline-none focus:border-red-500"
+            className="df-input w-full pl-9 pr-3 py-2"
           />
-          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" />
+          <Search className="w-4 h-4 text-[#A99B7E] absolute left-3 top-3" />
         </div>
 
         {/* Min Games Filter */}
         <div className="flex items-center gap-2 text-xs text-gray-400">
-          <span>Min. Partidas:</span>
+          <span className="sr-only">Mínimo de partidas</span>
           <select
             value={minGames}
             onChange={(e) => setMinGames(Number(e.target.value))}
-            className="bg-slate-950 border border-slate-700/80 rounded-xl px-2.5 py-1.5 text-xs text-gray-200 focus:outline-none focus:border-red-500"
+            className="df-select px-3 py-2"
           >
-            <option value={1}>1+ partidas</option>
-            <option value={5}>5+ partidas</option>
-            <option value={10}>10+ partidas</option>
-            <option value={20}>20+ partidas</option>
+            <option value={1}>Mín. 1 partida</option>
+            <option value={5}>Mín. 5 partidas</option>
+            <option value={10}>Mín. 10 partidas</option>
+            <option value={20}>Mín. 20 partidas</option>
           </select>
         </div>
 
         {/* Role Filter */}
         <div className="flex items-center gap-2 text-xs text-gray-400">
-          <span>Rol:</span>
+          <span className="sr-only">Rol</span>
           <select
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
-            className="bg-slate-950 border border-slate-700/80 rounded-xl px-2.5 py-1.5 text-xs text-gray-200 focus:outline-none focus:border-red-500"
+            className="df-select px-3 py-2"
           >
             <option value="all">Todos los roles</option>
             <option value="Carry">Carry</option>
@@ -132,33 +125,33 @@ export const HeroesPage: React.FC = () => {
         </div>
 
         {/* Sort By */}
-        <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs">
+        <div className="df-tabbar ml-auto">
           <button
             onClick={() => setSortBy('games')}
-            className={`px-3 py-1.5 rounded-lg font-medium transition ${
-              sortBy === 'games' ? 'bg-slate-800 text-white shadow-sm' : 'text-gray-400 hover:text-gray-200'
+            className={`df-tab ${
+              sortBy === 'games' ? 'df-tab-active' : ''
             }`}
           >
             Partidas
           </button>
           <button
             onClick={() => setSortBy('winrate')}
-            className={`px-3 py-1.5 rounded-lg font-medium transition ${
-              sortBy === 'winrate' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'text-gray-400 hover:text-gray-200'
+            className={`df-tab ${
+              sortBy === 'winrate' ? 'df-tab-active' : ''
             }`}
           >
             Winrate %
           </button>
           <button
             onClick={() => setSortBy('win')}
-            className={`px-3 py-1.5 rounded-lg font-medium transition ${
-              sortBy === 'win' ? 'bg-slate-800 text-white' : 'text-gray-400 hover:text-gray-200'
+            className={`df-tab ${
+              sortBy === 'win' ? 'df-tab-active' : ''
             }`}
           >
             Victorias
           </button>
 
-          <div className="flex items-center gap-0.5 bg-[#090A0D] p-1 rounded-xl border border-[#D6AD55]/20 ml-2">
+          <div className="flex items-center gap-0.5 ml-1">
             <button
               type="button"
               onClick={() => setViewMode('cards')}
@@ -184,7 +177,7 @@ export const HeroesPage: React.FC = () => {
       </div>
 
       {viewMode === 'cards' ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4">
           {filteredAndSortedHeroes.map((hero: HeroStats) => {
             const heroId = Number(hero.hero_id);
             const heroName = getHeroName(heroId);
@@ -196,29 +189,29 @@ export const HeroesPage: React.FC = () => {
             return (
               <div
                 key={heroId}
-                className="df-card rounded-2xl overflow-hidden hover:border-[#D6AD55]/50 transition group flex flex-col"
+                className="df-card overflow-hidden hover:border-[#D6AD55]/60 hover:-translate-y-0.5 transition-all group flex flex-col"
               >
-                <div className="relative h-44 bg-[#090A0D] overflow-hidden">
+                <div className="relative h-28 sm:h-44 overflow-hidden bg-[radial-gradient(circle_at_50%_20%,rgba(214,173,85,0.22),transparent_65%),linear-gradient(180deg,#241c12,#0d0b09)]">
                   {artUrl && (
                     <img
                       src={artUrl}
                       alt={heroName}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-300"
                       loading="lazy"
                     />
                   )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#141416] via-[#141416]/25 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#100d0a] via-transparent to-transparent" />
                 </div>
 
-                <div className="p-4 pt-2 text-center space-y-1.5 flex-1 flex flex-col justify-between">
+                <div className="p-3 sm:p-4 pt-2 text-center space-y-1 flex-1 flex flex-col justify-between">
                   <div>
-                    <h3 className="text-sm font-black text-[#D6AD55] truncate">
+                    <h3 className="font-display text-[13px] sm:text-[15px] font-bold text-[#F4F0E8] truncate">
                       {heroName}
                     </h3>
-                    <div className="text-2xl font-black font-mono text-[#F4F0E8] mt-1">
+                    <div className="text-xl sm:text-[26px] font-black font-mono text-[#F4F0E8] mt-0.5 leading-none">
                       {wr}%
                     </div>
-                    <div className="text-xs font-mono text-emerald-400 mt-0.5">
+                    <div className="text-[11px] sm:text-xs font-mono text-[#D8D0BF] mt-1">
                       {hero.games} Partidas
                     </div>
                     <div className="text-[11px] font-mono text-[#A6A09A] mt-0.5">
@@ -245,9 +238,9 @@ export const HeroesPage: React.FC = () => {
       /* Heroes Table */
       <div className="df-card rounded-2xl overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse min-w-[700px]">
+          <table className="df-table min-w-[700px]">
             <thead>
-              <tr className="border-b border-slate-800/80 text-[11px] font-semibold text-gray-400 uppercase tracking-wider bg-slate-950/40">
+              <tr className="bg-[#0d0b09]/70">
                 <th className="py-3.5 pl-4">Héroe</th>
                 <th className="py-3.5 text-center">Partidas</th>
                 <th className="py-3.5 w-60">Winrate %</th>
@@ -255,7 +248,7 @@ export const HeroesPage: React.FC = () => {
                 <th className="py-3.5 text-right pr-4">Roles Principales</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/50">
+            <tbody >
               {filteredAndSortedHeroes.map((hero: HeroStats) => {
                 const heroId = Number(hero.hero_id);
                 const heroName = getHeroName(heroId);
@@ -265,7 +258,7 @@ export const HeroesPage: React.FC = () => {
                 const heroMeta = heroConstants[heroId];
 
                 return (
-                  <tr key={heroId} className="hover:bg-slate-800/40 transition">
+                  <tr key={heroId} >
                     {/* Hero Info */}
                     <td className="py-3.5 pl-4">
                       <div className="flex items-center gap-3">
@@ -313,7 +306,7 @@ export const HeroesPage: React.FC = () => {
                                 ? 'bg-emerald-500'
                                 : isLowWinrate
                                 ? 'bg-rose-500'
-                                : 'bg-sky-500'
+                                : 'bg-[#D6AD55]'
                             }`}
                             style={{ width: `${winRate}%` }}
                           />
@@ -334,7 +327,7 @@ export const HeroesPage: React.FC = () => {
                         {heroMeta?.roles?.slice(0, 3).map((r: string) => (
                           <span
                             key={r}
-                            className="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-gray-400"
+                            className="text-[10px] px-2 py-0.5 rounded bg-[#241d15] border border-[#D6AD55]/20 text-[#C9BFA9]"
                           >
                             {r}
                           </span>
