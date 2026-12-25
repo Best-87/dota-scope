@@ -138,16 +138,16 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
       <div className="bg-gradient-to-r from-[#171311] via-[#1c1612] to-[#12141c] border border-amber-500/30 rounded-2xl p-5 shadow-2xl space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2.5">
-              <Award className="w-5 h-5 text-amber-400" />
-              <h2 className="text-xl font-black tracking-wide text-amber-100 uppercase">
-                Battle Report
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <Award className="w-5 h-5 text-[#D6AD55]" />
+              <h2 className="text-xl sm:text-2xl font-black tracking-wide text-[#F4F0E8] uppercase">
+                Battle Report – {REPORT_TABS.find((t) => t.id === activeTab)?.label ?? 'HIGHLIGHTS'}
               </h2>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-500/15 text-amber-300 border border-amber-500/30">
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#D6AD55]/15 text-[#D6AD55] border border-[#D6AD55]/35">
                 {filteredMatches.length} partidas
               </span>
             </div>
-            <p className="text-xs text-slate-400 mt-1 font-mono">
+            <p className="text-xs text-[#A6A09A] mt-1 font-mono">
               {dateRange
                 ? `Periodo: ${dateRange.start} — ${dateRange.end}`
                 : 'Sin partidas en el periodo seleccionado'}
@@ -155,7 +155,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
-            <div className="flex items-center gap-0.5 bg-[#090b10] p-1 rounded-xl border border-white/[0.08]">
+            <div className="flex items-center gap-0.5 bg-[#090A0D] p-1 rounded-xl border border-[#D6AD55]/20">
               {(
                 [
                   { id: 'all', label: 'Todos' },
@@ -170,8 +170,8 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
                   onClick={() => setMode(m.id)}
                   className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
                     mode === m.id
-                      ? 'bg-sky-500 text-slate-950 font-black shadow-sm'
-                      : 'text-slate-400 hover:text-white'
+                      ? 'bg-[#D6AD55] text-[#090A0D] font-black shadow-sm'
+                      : 'text-[#A6A09A] hover:text-[#F4F0E8]'
                   }`}
                 >
                   {m.label}
@@ -179,7 +179,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
               ))}
             </div>
 
-            <div className="flex items-center gap-0.5 bg-[#090b10] p-1 rounded-xl border border-white/[0.08]">
+            <div className="flex items-center gap-0.5 bg-[#090A0D] p-1 rounded-xl border border-[#D6AD55]/20">
               {(
                 [
                   { id: 30, label: '30d' },
@@ -194,8 +194,8 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
                   onClick={() => setWindowDays(w.id)}
                   className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
                     windowDays === w.id
-                      ? 'bg-amber-500 text-slate-950 font-black shadow-sm'
-                      : 'text-slate-400 hover:text-white'
+                      ? 'bg-[#D6AD55] text-[#090A0D] font-black shadow-sm'
+                      : 'text-[#A6A09A] hover:text-[#F4F0E8]'
                   }`}
                 >
                   {w.label}
@@ -205,17 +205,17 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
           </div>
         </div>
 
-        {/* 6-Tab Valve Navigation */}
-        <div className="flex items-center gap-1 overflow-x-auto pb-1 border-t border-white/[0.08] pt-3">
+        {/* 6-Tab Valve Underline Navigation */}
+        <div className="flex items-center gap-2 overflow-x-auto border-t border-[#D6AD55]/15 pt-3">
           {REPORT_TABS.map((tab) => (
             <button
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-black tracking-wider uppercase transition whitespace-nowrap ${
+              className={`px-4 py-2 text-xs font-black tracking-wider uppercase transition whitespace-nowrap border-b-2 ${
                 activeTab === tab.id
-                  ? 'bg-amber-500 text-slate-950 shadow-md'
-                  : 'text-slate-400 hover:text-white hover:bg-white/[0.05]'
+                  ? 'text-[#D6AD55] border-[#D6AD55]'
+                  : 'text-[#A6A09A] border-transparent hover:text-[#F4F0E8]'
               }`}
             >
               {tab.label}
@@ -225,7 +225,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
       </div>
 
       {!analytics ? (
-        <div className="bg-[#111520]/90 border border-white/[0.08] rounded-2xl p-8 text-center text-sm text-slate-400">
+        <div className="df-card rounded-2xl p-8 text-center text-sm text-[#A6A09A]">
           No hay partidas registradas para este filtro en el historial cargado.
         </div>
       ) : (
