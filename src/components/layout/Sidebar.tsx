@@ -12,6 +12,7 @@ import {
   Package,
   Users,
   BarChart3,
+  Compass,
 } from 'lucide-react';
 import { usePlayerContext } from '../../context/PlayerContext';
 
@@ -28,6 +29,7 @@ export const Sidebar: React.FC = () => {
       items: [
         { to: activeId ? `/profile/${activeId}` : '/search', label: 'Perfil', icon: User, disabled: !activeId },
         { to: activeId ? `/heroes/${activeId}` : '/search', label: 'Mis Héroes', icon: Shield, disabled: !activeId },
+        { to: '/hub', label: 'Dota 2 Hub', icon: Compass, disabled: false },
         { to: '/search', label: 'Cambiar Jugador', icon: Search, disabled: false },
       ],
     },
@@ -50,13 +52,13 @@ export const Sidebar: React.FC = () => {
   ];
 
   return (
-    <aside className="hidden sm:flex w-16 md:w-64 bg-[#0a0d14]/70 border-r border-white/[0.06] flex-col py-5 px-2 md:px-3.5 flex-shrink-0 min-h-[calc(100vh-61px)] backdrop-blur-md">
+    <aside className="hidden sm:flex w-16 md:w-64 bg-[#090A0D] border-r border-[#D6AD55]/15 flex-col py-5 px-2 md:px-3.5 flex-shrink-0 min-h-[calc(100vh-61px)]">
       <div className="space-y-6 flex-1 overflow-y-auto pr-0.5">
         {sections.map((section) => (
           <div key={section.label}>
             {/* Section label */}
-            <div className="hidden md:flex items-center gap-2 px-3 py-1 text-[10px] font-extrabold text-slate-400 uppercase tracking-[0.18em] mb-1.5 font-mono">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-500/60" />
+            <div className="hidden md:flex items-center gap-2 px-3 py-1 text-[10px] font-extrabold text-[#8F6B30] uppercase tracking-[0.18em] mb-1.5 font-mono">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#D6AD55]/70" />
               <span>{section.label}</span>
             </div>
 
@@ -70,10 +72,10 @@ export const Sidebar: React.FC = () => {
                     className={({ isActive }) =>
                       `flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-xs md:text-sm font-semibold transition-all duration-200 group relative ${
                         item.disabled
-                          ? 'text-slate-600 cursor-not-allowed opacity-35 pointer-events-none'
+                          ? 'text-[#A6A09A]/35 cursor-not-allowed opacity-35 pointer-events-none'
                           : isActive && item.to !== '/'
-                          ? 'bg-gradient-to-r from-amber-500/15 via-red-500/10 to-transparent text-amber-300 border-l-2 border-amber-500 shadow-sm font-bold pl-3'
-                          : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.05]'
+                          ? 'bg-gradient-to-r from-[#D6AD55]/20 via-[#8F6B30]/10 to-transparent text-[#D6AD55] border-l-2 border-[#D6AD55] shadow-sm font-bold pl-3'
+                          : 'text-[#A6A09A] hover:text-[#F4F0E8] hover:bg-[#141416]'
                       }`
                     }
                     title={item.label}

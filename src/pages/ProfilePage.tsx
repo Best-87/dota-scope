@@ -441,25 +441,58 @@ export const ProfilePage: React.FC = () => {
         />
       ) : (
         <div className="space-y-6">
-          {/* Player Summary Card with Official Rank Medal */}
+          {/* Player Summary Card with Cinematic Hero Art & Official Rank Medal */}
           {(() => {
             const medal = getRankMedalIcons(player?.rank_tier ?? null);
+            const featuredHeroId = lastMatch?.hero_id ?? playerHeroes[0]?.hero_id;
+            const featuredArt = featuredHeroId
+              ? resolveHeroFullBodyUrl(heroes, featuredHeroId) || resolveHeroPortraitUrl(heroes, featuredHeroId)
+              : null;
+            const kdaVal =
+              matches.length > 0
+                ? (
+                    matches.reduce((s, m) => s + (m.kills ?? 0) + (m.assists ?? 0), 0) /
+                    Math.max(1, matches.reduce((s, m) => s + (m.deaths ?? 0), 0))
+                  ).toFixed(2)
+                : 'N/D';
+            const streakLabel =
+              resultStreak.winRun > 0
+                ? `${resultStreak.winRun}V`
+                : resultStreak.consecutiveLosses > 0
+                  ? `${resultStreak.consecutiveLosses}D`
+                  : '—';
+
             return (
-              <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-5 shadow-xl">
-                <div className="flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-3.5 min-w-0">
+              <div className="df-card-elevated relative overflow-hidden rounded-2xl p-5 sm:p-6 shadow-2xl">
+                {featuredArt && (
+                  <>
+                    <img
+                      src={featuredArt}
+                      alt=""
+                      aria-hidden="true"
+                      className="pointer-events-none select-none absolute right-0 top-0 h-full w-64 sm:w-80 object-contain object-right opacity-35 sm:opacity-45"
+                    />
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#141416] via-[#141416]/85 to-transparent" />
+                  </>
+                )}
+
+                <div className="relative z-10 flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-4 min-w-0">
                     {player?.profile?.avatarfull && (
                       <img
                         src={player.profile.avatarfull}
                         alt={player.profile.personaname}
-                        className="w-14 h-14 rounded-full border border-white/15 object-cover flex-shrink-0"
+                        className="w-16 h-16 rounded-xl border-2 border-[#D6AD55]/50 object-cover flex-shrink-0 shadow-lg"
                       />
                     )}
                     <div className="min-w-0">
-                      <h1 className="text-lg sm:text-xl font-black text-white tracking-tight truncate">
-                        {player?.profile?.personaname || `Jugador #${accountId}`}
-                      </h1>
-                      <p className="text-xs sm:text-sm font-bold text-amber-400 truncate">
+                      <div className="flex items-baseline gap-2 flex-wrap">
+                        <h1 className="text-xl sm:text-2xl font-black text-[#F4F0E8] tracking-tight truncate">
+                          {player?.profile?.personaname || `Jugador #${accountId}`}
+                        </h1>
+                        <span className="text-xs font-mono text-[#A6A09A]">#{accountId}</span>
+                      </div>
+                      <p className="text-xs sm:text-sm font-bold text-[#D6AD55] truncate mt-0.5">
                         {getRankName(player?.rank_tier ?? null)}
                         {player?.leaderboard_rank ? ` · Top #${player.leaderboard_rank}` : ''}
                       </p>
@@ -474,35 +507,49 @@ export const ProfilePage: React.FC = () => {
                     <img
                       src={medal.iconUrl}
                       alt={getRankName(player?.rank_tier ?? null)}
-                      className="w-12 h-12 object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.6)]"
+                      className="w-13 h-13 object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.75)]"
                     />
                     {medal.starUrl && (
                       <img
                         src={medal.starUrl}
                         alt=""
                         aria-hidden="true"
-                        className="absolute inset-0 m-auto w-12 h-12 object-contain pointer-events-none"
+                        className="absolute inset-0 m-auto w-13 h-13 object-contain pointer-events-none"
                       />
                     )}
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-4 pt-4 mt-4 border-t border-white/[0.06]">
+                <div className="relative z-10 grid grid-cols-3 sm:grid-cols-6 gap-3 pt-4 mt-5 border-t border-[#D6AD55]/15">
                   <div>
+                    <div className="text-[11px] text-[#A6A09A]">Partidas</div>
+                    <div className="text-lg font-black font-mono text-[#F4F0E8]">{totalMatches}</div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-[#A6A09A]">Victorias</div>
+                    <div className="text-lg font-black font-mono text-emerald-400">{winLoss?.win || 0}</div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-[#A6A09A]">Win Rate</div>
                     <div className={`text-lg font-black font-mono ${Number(overallWr) >= 50 ? 'text-emerald-400' : 'text-rose-400'}`}>
                       {overallWr}%
                     </div>
-                    <div className="text-[11px] text-slate-400">Victorias %</div>
                   </div>
                   <div>
-                    <div className="text-lg font-black font-mono text-white">{totalMatches}</div>
-                    <div className="text-[11px] text-slate-400">Partidas</div>
+                    <div className="text-[11px] text-[#A6A09A]">KDA</div>
+                    <div className="text-lg font-black font-mono text-[#F4F0E8]">{kdaVal}</div>
                   </div>
                   <div>
-                    <div className="text-lg font-black font-mono text-slate-100">
-                      {winLoss?.win || 0}-{winLoss?.lose || 0}
+                    <div className="text-[11px] text-[#A6A09A]">Última partida</div>
+                    <div className="text-sm font-black font-mono text-[#F4F0E8] mt-0.5 truncate">
+                      {lastMatch?.start_time ? formatRelativeDayTime(lastMatch.start_time) : 'N/D'}
                     </div>
-                    <div className="text-[11px] text-slate-400">W-L</div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-[#A6A09A]">Racha</div>
+                    <div className={`text-lg font-black font-mono ${resultStreak.winRun > 0 ? 'text-emerald-400' : resultStreak.consecutiveLosses > 0 ? 'text-rose-400' : 'text-[#A6A09A]'}`}>
+                      {streakLabel}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -800,7 +847,7 @@ export const ProfilePage: React.FC = () => {
             const featuredIds = new Set(todaysPicks.map((p) => p.hero.hero_id));
             const extraKeep = heroPool.keep.filter((h) => !featuredIds.has(h.hero_id));
             return (
-              <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-5 shadow-xl space-y-5">
+              <div className="df-card rounded-2xl p-5 shadow-xl space-y-5">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-sky-400" />
@@ -924,7 +971,7 @@ export const ProfilePage: React.FC = () => {
           })()}
 
           {/* Activity Chart — Dota Plus style */}
-          <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-5 shadow-xl">
+          <div className="df-card rounded-2xl p-5 shadow-xl">
             <div className="flex items-start justify-between gap-3 mb-5 flex-wrap">
               <div>
                 <div className="flex items-baseline gap-2">
@@ -1033,7 +1080,7 @@ export const ProfilePage: React.FC = () => {
           </div>
           {/* Racha de Resultados (últimas 20 partidas) + Balance V/D + Tilt Detector */}
           {matches.length > 0 && (
-            <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-5 shadow-xl space-y-3">
+            <div className="df-card rounded-2xl p-5 shadow-xl space-y-3">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2.5 flex-wrap">
                   <h2 className="text-base font-black text-white tracking-tight">Racha de Resultados</h2>
@@ -1143,7 +1190,7 @@ export const ProfilePage: React.FC = () => {
 
           {/* Rendimiento por Rol */}
           {rolePerf.length > 0 && (
-            <div className="bg-gradient-to-b from-[#111520]/90 to-[#0c0f16]/95 border border-white/[0.08] rounded-2xl p-5 shadow-xl space-y-4">
+            <div className="df-card rounded-2xl p-5 shadow-xl space-y-4">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2">
                   <TrendingUp className="w-4 h-4 text-red-400" />

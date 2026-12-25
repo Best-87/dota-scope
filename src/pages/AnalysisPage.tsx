@@ -134,7 +134,7 @@ export const AnalysisPage: React.FC<AnalysisPageProps> = ({
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-1 bg-slate-900/90 border border-slate-800 p-1 rounded-xl text-xs font-semibold">
+          <div className="flex items-center gap-1 bg-[#141416] border border-[#D6AD55]/20 p-1 rounded-xl text-xs font-semibold">
             <Filter className="w-3.5 h-3.5 text-slate-500 ml-1.5 mr-0.5" />
             {MODE_FILTER_OPTIONS.map((opt) => (
               <button
@@ -153,7 +153,7 @@ export const AnalysisPage: React.FC<AnalysisPageProps> = ({
             ))}
           </div>
 
-          <div className="flex items-center gap-1 bg-slate-900/90 border border-slate-800 p-1 rounded-xl text-xs font-semibold">
+          <div className="flex items-center gap-1 bg-[#141416] border border-[#D6AD55]/20 p-1 rounded-xl text-xs font-semibold">
             {[20, 50, 100, 200].map((lim) => (
               <button
                 key={lim}
@@ -161,7 +161,7 @@ export const AnalysisPage: React.FC<AnalysisPageProps> = ({
                 onClick={() => setMatchLimit(lim)}
                 className={`px-2.5 py-1 rounded-lg transition ${
                   matchLimit === lim
-                    ? 'bg-red-600 text-white font-bold shadow-sm'
+                    ? 'bg-[#D6AD55] text-[#090A0D] font-black font-bold shadow-sm'
                     : 'text-gray-400 hover:text-white'
                 }`}
               >

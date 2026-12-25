@@ -236,7 +236,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
               {/* Top Row: A (Duration/Streaks) + B (Radiant vs Dire) + C (Roles) */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                 {/* BLOQUE A — RÉCORDS Y DURACIÓN */}
-                <div className="bg-[#111520]/95 border border-white/[0.08] rounded-2xl p-4 space-y-3">
+                <div className="df-card rounded-2xl p-4 space-y-3">
                   <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-400">
                     <Clock className="w-4 h-4" /> Duración y Rachas
                   </div>
@@ -267,7 +267,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
                 </div>
 
                 {/* BLOQUE B — RADIANT VS DIRE */}
-                <div className="bg-[#111520]/95 border border-white/[0.08] rounded-2xl p-4 space-y-3 flex flex-col justify-between">
+                <div className="df-card rounded-2xl p-4 space-y-3 flex flex-col justify-between">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-black uppercase tracking-wider text-amber-400">
                       Radiant vs Dire
@@ -338,7 +338,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
                 </div>
 
                 {/* BLOQUE C — ROLES JUGADOS */}
-                <div className="bg-[#111520]/95 border border-white/[0.08] rounded-2xl p-4 space-y-3">
+                <div className="df-card rounded-2xl p-4 space-y-3">
                   <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-400">
                     <Shield className="w-4 h-4" /> Líneas Jugadas
                   </div>
@@ -382,7 +382,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
               </div>
 
               {/* BLOQUE D — GAME RECORDS */}
-              <div className="bg-[#111520]/95 border border-white/[0.08] rounded-2xl p-4 space-y-3">
+              <div className="df-card rounded-2xl p-4 space-y-3">
                 <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-400">
                   <Trophy className="w-4 h-4" /> Game Records
                 </div>
@@ -423,7 +423,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
               </div>
 
               {/* BLOQUE E — HERO RECORDS */}
-              <div className="bg-[#111520]/95 border border-white/[0.08] rounded-2xl p-4 space-y-3">
+              <div className="df-card rounded-2xl p-4 space-y-3">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-400">
                     <Swords className="w-4 h-4" /> Hero Records (Máximos en 1 Partida)
@@ -445,7 +445,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
               </div>
 
               {/* BLOQUE F — MAP OBJECTIVES */}
-              <div className="bg-[#111520]/95 border border-white/[0.08] rounded-2xl p-4 space-y-3">
+              <div className="df-card rounded-2xl p-4 space-y-3">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-400">
                     <MapPin className="w-4 h-4" /> Map Objectives
@@ -476,7 +476,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
           {/* ================= 2. HERO ================= */}
           {activeTab === 'hero' && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between flex-wrap gap-2 bg-[#111520]/95 border border-white/[0.08] rounded-2xl p-4">
+              <div className="flex items-center justify-between flex-wrap gap-2 df-card rounded-2xl p-4">
                 <span className="text-sm font-black text-white">Rendimiento por Héroe en el Periodo</span>
                 <label className="flex items-center gap-2 text-xs text-slate-400 font-mono">
                   Mín. partidas:
@@ -504,7 +504,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
                     return (
                       <div
                         key={h.heroId}
-                        className="flex items-center gap-3 bg-[#111520]/95 border border-white/[0.08] rounded-xl p-3.5"
+                        className="flex items-center gap-3 df-card rounded-xl p-3.5"
                       >
                         {img && (
                           <img src={img} alt={name} className="w-14 h-9 rounded-lg object-cover" />

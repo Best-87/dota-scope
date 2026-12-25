@@ -20,6 +20,7 @@ const HeroEncyclopediaPage = lazy(() => import('./pages/HeroEncyclopediaPage'));
 const ItemsDatabasePage = lazy(() => import('./pages/ItemsDatabasePage'));
 const DraftPage = lazy(() => import('./pages/DraftPage'));
 const MetaPage = lazy(() => import('./pages/MetaPage'));
+const HubPage = lazy(() => import('./pages/HubPage'));
 
 const DashboardRedirect: React.FC = () => {
   const { accountId } = useParams<{ accountId: string }>();
@@ -159,6 +160,11 @@ export const App: React.FC = () => {
         <Route path="meta" element={
           <Suspense fallback={<Loading message="Cargando meta actual..." size="lg" />}>
             <MetaPage />
+          </Suspense>
+        } />
+        <Route path="hub" element={
+          <Suspense fallback={<Loading message="Cargando Dota 2 Hub..." size="lg" />}>
+            <HubPage />
           </Suspense>
         } />
 
