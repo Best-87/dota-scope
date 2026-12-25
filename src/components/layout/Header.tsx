@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
-import { Search, User, RefreshCw, Download, Clock, ChevronDown, RefreshCcw, Sparkles } from 'lucide-react';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
+import { Search, User, UserSearch, X, RefreshCw, Download, Clock, ChevronDown, RefreshCcw, Sparkles } from 'lucide-react';
 import { usePlayerContext } from '../../context/PlayerContext';
 import { parsePlayerId } from '../../utils/steamId';
 import { getRankName } from '../../utils/formatting';
@@ -15,7 +15,21 @@ export const Header: React.FC = () => {
   const { isUpdateAvailable, updateApp, isUpdating } = usePwaUpdate();
   const [searchInput, setSearchInput] = useState('');
   const [historyOpen, setHistoryOpen] = useState(false);
+  // Mobile (<lg): search lives behind the person-search icon button and
+  // expands into a panel under the header, instead of a permanent row.
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const historyRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const location = useLocation();
+
+  useEffect(() => {
+    if (mobileSearchOpen) searchInputRef.current?.focus();
+  }, [mobileSearchOpen]);
+
+  // Navigating (e.g. selecting a result) collapses the mobile search panel.
+  useEffect(() => {
+    setMobileSearchOpen(false);
+  }, [location.pathname]);
 
   // Close history dropdown when clicking outside
   useEffect(() => {
@@ -42,11 +56,13 @@ export const Header: React.FC = () => {
       navigate(`/search?q=${encodeURIComponent(query)}`);
     }
     setSearchInput('');
+    setMobileSearchOpen(false);
   };
 
   const handleSelectHistory = (id: number) => {
     setAccountId(id);
     setHistoryOpen(false);
+    setMobileSearchOpen(false);
     navigate(`/profile/${id}`);
   };
 
@@ -63,7 +79,7 @@ export const Header: React.FC = () => {
         {/* Brand / Logo - High Polish Gaming Logo */}
         <Link
           to={accountId ? `/profile/${accountId}` : '/search'}
-          className="flex sm:hidden items-center gap-2 group flex-shrink-0"
+          className="flex lg:hidden items-center gap-2 group flex-shrink-0"
         >
           <div className="relative">
             <div className="absolute -inset-1 bg-gradient-to-r from-red-600 to-amber-500 rounded-xl blur opacity-30 group-hover:opacity-60 transition duration-300" />
@@ -83,18 +99,67 @@ export const Header: React.FC = () => {
           </div>
         </Link>
 
-        {/* Global Search Bar */}
-        <form onSubmit={handleSearch} className="order-3 basis-full sm:order-none sm:basis-auto sm:flex-1 min-w-0 sm:max-w-lg">
+        {/* Global Search Bar — permanent on desktop; on mobile it is the
+            expandable panel toggled by the person-search icon button. */}
+        <form
+          onSubmit={handleSearch}
+          className={`${mobileSearchOpen ? 'flex' : 'hidden'} lg:flex flex-col gap-2 order-3 basis-full lg:order-none lg:basis-auto lg:flex-1 min-w-0 lg:max-w-lg`}
+        >
           <div className="relative group">
             <input
+              ref={searchInputRef}
               type="text"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') setMobileSearchOpen(false);
+              }}
               placeholder="Buscar Steam ID o Nombre de Pro Player..."
               className="w-full df-input pl-9 pr-4 py-2 text-xs sm:text-sm transition-all shadow-inner"
             />
             <Search className="w-4 h-4 text-slate-400 group-focus-within:text-amber-400 absolute left-3 top-2.5 pointer-events-none transition-colors" />
           </div>
+          {/* Mobile expanded panel: full-width submit + recent players
+              (the history that used to live in the header player chip). */}
+          <button
+            type="submit"
+            className="lg:hidden w-full df-btn-gold flex items-center justify-center gap-2 py-2.5 text-[13px] font-black uppercase tracking-wide"
+          >
+            <UserSearch className="w-4 h-4" />
+            Buscar / Cambiar jugador
+          </button>
+          {otherHistory.length > 0 && (
+            <div className="lg:hidden rounded-xl border border-[#D6AD55]/25 bg-[#14100C] overflow-hidden">
+              <div className="px-3.5 py-2 border-b border-white/[0.08] flex items-center gap-1.5 text-[11px] text-amber-400/90 font-bold uppercase tracking-wider">
+                <Clock className="w-3.5 h-3.5" />
+                Historial reciente
+              </div>
+              {otherHistory.map((entry) => (
+                <button
+                  key={entry.accountId}
+                  type="button"
+                  onClick={() => handleSelectHistory(entry.accountId)}
+                  className="w-full flex items-center gap-3 px-3.5 py-2.5 hover:bg-white/[0.06] transition text-left min-h-[44px]"
+                >
+                  {entry.avatarfull ? (
+                    <img
+                      src={entry.avatarfull}
+                      alt={entry.personaname}
+                      className="w-8 h-8 rounded-lg object-cover border border-white/10 flex-shrink-0"
+                    />
+                  ) : (
+                    <div className="w-8 h-8 rounded-lg bg-slate-800 flex items-center justify-center text-slate-500 flex-shrink-0">
+                      <User className="w-4 h-4" />
+                    </div>
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <div className="text-xs font-bold text-slate-200 truncate">{entry.personaname}</div>
+                    <div className="text-[10px] text-slate-500 font-mono">ID: {entry.accountId}</div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
         </form>
 
         {/* Player Profile / Status & Actions */}
@@ -107,11 +172,11 @@ export const Header: React.FC = () => {
             <button
               onClick={updateApp}
               disabled={isUpdating}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-semibold transition shadow-sm animate-pulse"
+              className="flex items-center justify-center gap-1.5 w-[42px] h-[42px] lg:w-auto lg:h-auto lg:px-3 lg:py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-semibold transition shadow-sm animate-pulse"
               title="Nueva versión disponible"
             >
               <RefreshCcw className={`w-3.5 h-3.5 ${isUpdating ? 'animate-spin' : ''}`} />
-              <span className="hidden sm:inline">{isUpdating ? 'Actualizando...' : 'Actualizar App'}</span>
+              <span className="hidden lg:inline">{isUpdating ? 'Actualizando...' : 'Actualizar App'}</span>
             </button>
           )}
 
@@ -119,13 +184,30 @@ export const Header: React.FC = () => {
           {isInstallable && !isUpdateAvailable && (
             <button
               onClick={installApp}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-semibold transition shadow-sm"
+              className="flex items-center justify-center gap-1.5 w-[42px] h-[42px] lg:w-auto lg:h-auto lg:px-3 lg:py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-semibold transition shadow-sm"
               title="Instalar DotaScope"
             >
               <Download className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Instalar</span>
+              <span className="hidden lg:inline">Instalar</span>
             </button>
           )}
+
+          {/* Mobile search / change-player toggle (example: person-search
+              icon that becomes an X while the panel is expanded) */}
+          <button
+            type="button"
+            onClick={() => setMobileSearchOpen((v) => !v)}
+            aria-label={mobileSearchOpen ? 'Cerrar búsqueda' : 'Buscar / cambiar jugador'}
+            aria-expanded={mobileSearchOpen}
+            title="Buscar / cambiar jugador"
+            className={`lg:hidden flex items-center justify-center w-[42px] h-[42px] rounded-xl border transition ${
+              mobileSearchOpen
+                ? 'bg-[#D6AD55]/20 border-[#D6AD55]/70 text-[#ECCA7D]'
+                : 'bg-[#171310] border-[#D6AD55]/35 text-slate-300 hover:text-amber-300 hover:border-[#D6AD55]/65'
+            }`}
+          >
+            {mobileSearchOpen ? <X className="w-5 h-5" /> : <UserSearch className="w-5 h-5" />}
+          </button>
 
           {accountId && player ? (
             <div className="flex items-center gap-2" ref={historyRef}>
@@ -134,13 +216,16 @@ export const Header: React.FC = () => {
                 onClick={() => refetchPlayer()}
                 disabled={loading}
                 title="Actualizar datos"
-                className="p-2 rounded-xl text-slate-400 hover:text-amber-400 hover:bg-white/[0.05] border border-transparent hover:border-white/10 transition"
+                aria-label="Actualizar datos"
+                className="flex items-center justify-center w-[42px] h-[42px] lg:w-auto lg:h-auto lg:p-2 rounded-xl bg-[#171310] lg:bg-transparent text-slate-300 lg:text-slate-400 hover:text-amber-400 hover:bg-white/[0.05] border border-[#D6AD55]/35 lg:border-transparent hover:border-[#D6AD55]/65 lg:hover:border-white/10 transition"
               >
-                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-amber-400' : ''}`} />
+                <RefreshCw className={`w-5 h-5 lg:w-4 lg:h-4 ${loading ? 'animate-spin text-amber-400' : ''}`} />
               </button>
 
-              {/* Player card with gold edge */}
-              <div className="relative">
+              {/* Player card with gold edge — desktop only; on mobile the
+                  profile card below already shows the player, and recent
+                  players live in the expanded search panel. */}
+              <div className="relative hidden lg:block">
                 <button
                   onClick={() => setHistoryOpen((v) => !v)}
                   className="flex items-center gap-2 lg:gap-2.5 bg-[#171310] hover:bg-[#201912] border border-[#D6AD55]/35 hover:border-[#D6AD55]/65 rounded-xl p-1 pr-2.5 lg:p-1.5 lg:pr-3 transition shadow-sm group"
@@ -231,7 +316,7 @@ export const Header: React.FC = () => {
           ) : (
             <Link
               to="/search"
-              className="text-xs px-3.5 py-2 rounded-xl df-btn-gold font-bold transition shadow-lg shadow-red-950/50 flex items-center gap-1.5"
+              className="hidden lg:flex text-xs px-3.5 py-2 rounded-xl df-btn-gold font-bold transition shadow-lg shadow-red-950/50 items-center gap-1.5"
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-200" />
               <span className="hidden min-[430px]:inline">Seleccionar Jugador</span>
