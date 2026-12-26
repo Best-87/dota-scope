@@ -1,0 +1,27 @@
+name: Push check (OpenDota → FCM)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '*/15 * * * *'
+
+jobs:
+  push-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Restaurar estado
+        uses: actions/cache@v4
+        with:
+          path: .push-state.json
+          key: push-state-${{ github.run_id }}
+          restore-keys: push-state-
+      - name: Revisar partidas y enviar push
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FCM_TOKENS: ${{ secrets.FCM_TOKENS }}
+          STEAM_ACCOUNT_ID: ${{ secrets.STEAM_ACCOUNT_ID }}
+        run: node scripts/push-check.mjs
