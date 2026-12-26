@@ -4,6 +4,7 @@ import { Check, ChevronDown } from 'lucide-react';
 export interface CustomSelectOption<T extends string | number> {
   value: T;
   label: string;
+  disabled?: boolean;
 }
 
 interface Props<T extends string | number> {
@@ -74,16 +75,16 @@ export function CustomSelect<T extends string | number>({ value, options, onChan
       {open && (
         <div
           ref={panelRef} id={id} role="listbox" aria-label={ariaLabel}
-          className="fixed z-[90] max-h-[320px] overflow-y-auto rounded-xl border border-[#D6AD55]/40 bg-[#14100B]/98 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.9)] p-1.5 backdrop-blur"
+          className="fixed z-[90] max-h-[320px] overflow-y-auto rounded-xl border border-[#D6AD55]/40 bg-[#14100B]/85 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.9)] p-1.5 backdrop-blur-xl"
           style={{ left: pos.left, top: pos.top, bottom: pos.bottom, width: pos.width }}
         >
           {options.map((o) => {
             const active = o.value === value;
             return (
               <button
-                key={String(o.value)} type="button" role="option" aria-selected={active}
+                key={String(o.value)} type="button" role="option" aria-selected={active} disabled={o.disabled}
                 onClick={() => { onChange(o.value); setOpen(false); btnRef.current?.focus(); }}
-                className={`w-full flex items-center justify-between gap-2 px-3 min-h-[42px] rounded-lg text-[13px] text-left transition ${active ? 'bg-[#D6AD55]/15 text-[#ECCA7D] font-semibold' : 'text-[#EDE6D6] hover:bg-white/5'}`}
+                className={`w-full flex items-center justify-between gap-2 px-3 min-h-[42px] rounded-lg text-[13px] text-left transition ${o.disabled ? 'text-[#EDE6D6]/35 cursor-not-allowed' : active ? 'bg-[#D6AD55]/15 text-[#ECCA7D] font-semibold' : 'text-[#EDE6D6] hover:bg-white/5'}`}
               >
                 <span className="truncate">{o.label}</span>
                 {active && <Check className="w-4 h-4 shrink-0 text-[#D6AD55]" />}
@@ -95,4 +96,19 @@ export function CustomSelect<T extends string | number>({ value, options, onChan
     </>
   );
 }
+/** Mobile-only tab selector: full-width button with current tab + chevron,
+ *  opening the same semi-transparent dark/gold dropdown as Mis Héroes.
+ *  Desktop keeps its tab row (hidden below lg there, this hidden at lg+). */
+export function MobileTabSelect<T extends string | number>({ value, options, onChange, ariaLabel }: Props<T>) {
+  return (
+    <CustomSelect
+      value={value}
+      options={options}
+      onChange={onChange}
+      ariaLabel={ariaLabel}
+      className="lg:hidden w-full min-h-[48px] px-4 py-3 rounded-xl border border-[#D6AD55]/35 bg-[#14100B]/70 backdrop-blur text-sm font-semibold text-[#EDE6D6] shadow-sm"
+    />
+  );
+}
+
 export default CustomSelect;

@@ -592,37 +592,9 @@ body {
   .df-page-enter { animation: none; }
 }
 
-/* Mobile polish: elegant scroll-snap tab rows + breathing room (desktop untouched).
-   Replaces the crowded wrap grid: one calm row, fade edges hint more content,
-   active tab auto-centers (Layout effect), comfortable touch targets. */
+/* Mobile polish: breathing room (desktop untouched).
+   Tab rows are MobileTabSelect dropdowns below lg; desktop rows unchanged. */
 @media (max-width: 1023px) {
-  .mobile-wrap-tabs {
-    flex-wrap: nowrap !important;
-    overflow-x: auto !important;
-    overflow-y: hidden;
-    scroll-snap-type: x proximity;
-    scroll-padding-inline: 24px;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    gap: 8px !important;
-    padding: 4px 14px 8px !important;
-    mask-image: linear-gradient(to right, transparent, #000 22px, #000 calc(100% - 22px), transparent);
-    -webkit-mask-image: linear-gradient(to right, transparent, #000 22px, #000 calc(100% - 22px), transparent);
-  }
-  .mobile-wrap-tabs::-webkit-scrollbar { display: none; }
-  .mobile-wrap-tabs > button, .mobile-wrap-tabs > a {
-    flex: 0 0 auto !important;
-    scroll-snap-align: center;
-    min-height: 44px;
-    padding: 10px 16px !important;
-    font-size: 12.5px !important;
-    line-height: 1.2;
-    white-space: nowrap;
-    border-radius: 999px;
-    justify-content: center;
-    text-align: center;
-  }
-
   /* Breathing room: undo the over-compact density that felt crowded */
   .p-8 { padding: 22px; }
   .p-6 { padding: 20px; }

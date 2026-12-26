@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { MobileTabSelect } from '../components/common/CustomSelect';
 import {
   Flame,
   TrendingUp,
@@ -1507,7 +1508,8 @@ export const MetaPage: React.FC = () => {
           </div>
 
           {/* Attribute Filter Buttons */}
-          <div className="flex items-center gap-1.5 overflow-x-auto mobile-wrap-tabs pb-1 lg:pb-0">
+          <MobileTabSelect ariaLabel="Atributo" value={selectedAttribute} onChange={(v) => setSelectedAttribute(v as AttributeKey)} options={(Object.keys(ATTRIBUTES_MAP) as AttributeKey[]).map((attrKey) => ({ value: attrKey, label: ATTRIBUTES_MAP[attrKey].label }))} />
+          <div className="hidden lg:flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0">
             {(Object.keys(ATTRIBUTES_MAP) as AttributeKey[]).map((attrKey) => {
               const attr = ATTRIBUTES_MAP[attrKey];
               const isSelected = selectedAttribute === attrKey;

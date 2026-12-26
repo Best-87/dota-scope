@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { MobileTabSelect } from '../components/common/CustomSelect';
 import {
   BookOpen,
   Swords,
@@ -1500,7 +1501,8 @@ export const GuidesPage: React.FC = () => {
           </div>
 
           {/* Scrollable Tabs Bar */}
-          <div className="flex gap-1.5 overflow-x-auto mobile-wrap-tabs pb-1 no-scrollbar">
+          <MobileTabSelect ariaLabel="Sección de guías" value={activeTab} onChange={(v) => setActiveTab(v as typeof activeTab)} options={TABS.map((tab) => ({ value: tab.id, label: tab.label }))} />
+          <div className="hidden lg:flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
             {TABS.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;

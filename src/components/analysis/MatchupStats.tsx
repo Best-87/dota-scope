@@ -5,6 +5,7 @@ import { getHeroMatchups } from '../../api/opendota';
 import { useConstants } from '../../hooks/useConstants';
 import { usePlayerContext } from '../../context/PlayerContext';
 import HeroIcon from '../common/HeroIcon';
+import { MobileTabSelect } from '../common/CustomSelect';
 import { getAllCachedMatchesFromDb } from '../../utils/matchCacheDb';
 import { computePersonalMatchups } from '../../utils/personalMatchups';
 import { POSITION_LABELS, type DotaPosition } from '../../utils/positionDetector';
@@ -183,7 +184,9 @@ export const MatchupStats: React.FC<MatchupStatsProps> = ({ matches }) => {
         </div>
 
         {(mode === 'global' || personalHeroOnly) && topHeroes.length > 0 && (
-          <div className="flex items-center gap-2 overflow-x-auto mobile-wrap-tabs pb-1 scrollbar-thin">
+          <>
+          <MobileTabSelect ariaLabel="Héroe" value={selectedHeroId ?? topHeroes[0].heroId} onChange={(v) => setSelectedHeroId(Number(v))} options={topHeroes.map(({ heroId, games }) => ({ value: heroId, label: `${getHeroName(heroId)} · ${games} partidas` }))} />
+          <div className="hidden lg:flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin">
             {topHeroes.map(({ heroId, games }) => {
               const active = selectedHeroId === heroId;
               return (
@@ -206,6 +209,7 @@ export const MatchupStats: React.FC<MatchupStatsProps> = ({ matches }) => {
               );
             })}
           </div>
+          </>
         )}
 
         {mode === 'personal' && (

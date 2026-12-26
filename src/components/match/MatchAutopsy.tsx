@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { CustomSelect } from '../common/CustomSelect';
+import { CustomSelect, MobileTabSelect } from '../common/CustomSelect';
 import {
   AlertTriangle,
   Flame,
@@ -53,7 +53,6 @@ import { clearGeminiKey, getStoredGeminiKey, saveGeminiKey } from '../../config/
 import {
   type TeamRoleOverrides,
 } from '../../utils/positionDetector';
-import { ResourceRecommender } from './ResourceRecommender';
 
 interface MatchAutopsyProps {
   match: MatchDetail;
@@ -127,7 +126,7 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
     return analyzeMatchLoss(match, focusAccountId, teamOverrides, forceTeam);
   }, [match, focusAccountId, teamFilter, roleOverrides]);
 
-  const { isVictory, tippingPoint, findings, recommendations, executiveSummary, roles, teamScores, targetTeamIsRadiant } = autopsy;
+  const { isVictory, tippingPoint, findings, recommendations, roles, teamScores, targetTeamIsRadiant } = autopsy;
 
   // Auto-trigger Gemini when autopsy is ready (once per match+team combo)
   useEffect(() => {
@@ -204,9 +203,9 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* ── Header Banner ── */}
-      <div className={`border rounded-2xl p-6 shadow-xl ${isVictory ? 'bg-slate-900/90 border-emerald-500/30' : 'bg-slate-900/90 border-rose-500/40'}`}>
+      <div className={`border rounded-2xl p-4 sm:p-5 shadow-xl ${isVictory ? 'bg-slate-900/90 border-emerald-500/30' : 'bg-slate-900/90 border-rose-500/40'}`}>
         <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
           <div className="flex-1">
             <div className="flex items-center gap-2 mb-2 flex-wrap">
@@ -232,52 +231,14 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
               </button>
             </div>
 
-            <h2 className="text-2xl font-black text-white tracking-tight">
-              {isVictory ? '¡Partida Ganada! — Puntos fuertes y áreas a pulir' : '¿Por qué se perdió la partida? (Evaluación Pos 1–5)'}
+            <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
+              {isVictory ? 'Qué salió bien y qué pulir' : 'Por qué se perdió'}
             </h2>
-
-            <div className="mt-3 space-y-1.5">
-              {executiveSummary.map((item, idx) => (
-                <div key={idx} className="flex items-start gap-2 text-xs sm:text-sm text-gray-300">
-                  <TrendingDown className="w-4 h-4 text-rose-400 flex-shrink-0 mt-0.5" />
-                  <span>{item}</span>
-                </div>
-              ))}
-            </div>
-
-            {/* Quick action buttons to jump to Líneas, Patrimonio and Videos */}
-            {onSelectTab && (
-              <div className="flex items-center gap-2.5 mt-4 flex-wrap pt-3 border-t border-slate-800/80">
-                <button
-                  type="button"
-                  onClick={() => onSelectTab('laning')}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-200 text-xs font-bold transition shadow-sm"
-                >
-                  <Compass className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Ver Fase de Líneas (OpenDota) →</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onSelectTab('gold_xp')}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-xs font-bold transition shadow-sm"
-                >
-                  <Coins className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Ver Gráfico de Patrimonio & Curva de Oro →</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onSelectTab('learning')}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-600/20 hover:bg-red-600/30 border border-red-500/40 text-red-200 text-xs font-bold transition shadow-sm"
-                >
-                  <Zap className="w-3.5 h-3.5 text-red-400" />
-                  <span>Ver Videos de YouTube & Guías IA →</span>
-                </button>
-              </div>
-            )}
           </div>
 
-          {/* Radar chart */}
-          <div className="w-full lg:w-56 flex-shrink-0 flex flex-col items-center">
+          <details className="w-full lg:w-56 flex-shrink-0">
+            <summary className="cursor-pointer text-xs font-bold text-[#d6ad55] py-1">Índices del equipo</summary>
+          <div className="flex flex-col items-center">
             <div className="w-full h-44">
               <ResponsiveContainer width="100%" height="100%">
                 <RadarChart data={radarData} margin={{ top: 4, right: 20, bottom: 4, left: 20 }}>
@@ -299,17 +260,16 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
               </ResponsiveContainer>
             </div>
             <span className="text-[10px] font-mono text-gray-500 text-center">
-              {autopsy.hasParsedTelemetry
-                ? 'Índices heurísticos con telemetría parseada'
-                : 'Estimación parcial sin replay (Visión N/D, ±18 pts)'}
+              {autopsy.hasParsedTelemetry ? 'Con telemetría parseada' : 'Estimación sin replay (Visión N/D)'}
             </span>
           </div>
+          </details>
         </div>
       </div>
 
       {/* ── Legend (collapsible) ── */}
       {showLegend && (
-        <div className="bg-slate-900/95 border-2 border-amber-500/30 rounded-2xl p-6 shadow-2xl space-y-5">
+        <div className="bg-slate-900/95 border-2 border-amber-500/30 rounded-2xl p-4 sm:p-5 shadow-2xl space-y-5">
           <div className="flex items-center justify-between border-b border-slate-800 pb-3">
             <div className="flex items-center gap-2">
               <BookOpen className="w-5 h-5 text-amber-400" />
@@ -354,7 +314,7 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
 
       {/* ── Tipping Point ── */}
       {tippingPoint && (
-        <div className="bg-gradient-to-r from-rose-950/60 via-slate-900 to-slate-900 border-2 border-rose-500/50 rounded-2xl p-6 shadow-2xl">
+        <div className="bg-gradient-to-r from-rose-950/60 via-slate-900 to-slate-900 border-2 border-rose-500/50 rounded-2xl p-4 sm:p-5 shadow-2xl">
           <div className="flex items-start gap-4">
             <div className="w-12 h-12 rounded-xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center flex-shrink-0">
               <Flame className="w-6 h-6 text-rose-400 animate-pulse" />
@@ -369,7 +329,7 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
                   </span>
                 )}
               </div>
-              <h3 className="text-lg font-bold text-white tracking-tight">Oscilación económica máxima registrada</h3>
+              <h3 className="text-base font-bold text-white tracking-tight">El momento que inclinó la economía</h3>
               {tippingPoint.observedFact ? (
                 <div className="mt-2 space-y-1 text-sm">
                   <p className="text-gray-200">
@@ -377,10 +337,8 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
                     {tippingPoint.observedFact}
                   </p>
                   {tippingPoint.interpretation && (
-                    <p className="text-gray-400 text-xs leading-relaxed">
-                      <span className="font-bold uppercase tracking-wider text-amber-400 mr-1.5">Interpretación:</span>
-                      {tippingPoint.interpretation}
-                    </p>
+                    <details><summary className="cursor-pointer text-xs font-bold text-[#d6ad55]">Interpretación</summary>
+                    <p className="text-gray-400 text-xs leading-relaxed mt-1">{tippingPoint.interpretation}</p></details>
                   )}
                 </div>
               ) : (
@@ -396,7 +354,7 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
       )}
 
       {/* ── Role Matrix ── */}
-      <div className="bg-slate-900/80 border border-slate-800/90 rounded-2xl p-6 shadow-xl space-y-6">
+      <div className="bg-slate-900/80 border border-slate-800/90 rounded-2xl p-4 sm:p-5 shadow-xl space-y-6">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2">
             <Users className="w-5 h-5 text-red-500" />
@@ -522,7 +480,7 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
                   <span className="text-[11px] text-gray-400 block">
                     {activeRoleEval.isHeuristic ? 'Índice heurístico' : 'Puntaje orientativo'}
                   </span>
-                  <span className="text-2xl font-black font-mono text-white">{activeRoleEval.score}<span className="text-xs text-gray-500 font-normal"> /100</span></span>
+                  <span className="text-xl sm:text-2xl font-black font-mono text-white">{activeRoleEval.score}<span className="text-xs text-gray-500 font-normal"> /100</span></span>
                   <span
                     className="block text-[10px] font-mono text-gray-500"
                     title="Margen estimado según disponibilidad de replay parseado y certeza de rol"
@@ -551,7 +509,8 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
               </div>
             )}
 
-            {/* BarChart: métricas vs benchmark */}
+            <details><summary className="cursor-pointer text-sm font-bold text-[#d6ad55] py-1">Detalle del rol: métricas, alertas y aciertos</summary><div className="space-y-4 mt-2">
+            {/* BarChart */}
             {barData.length > 0 && (
               <div>
                 <h5 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">Métricas vs. Referencia Contextual</h5>
@@ -632,18 +591,20 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
                   : <ul className="space-y-1.5 text-xs text-gray-300">{activeRoleEval.keyStrengths.map((s, i) => <li key={i} className="flex items-start gap-2"><span className="text-emerald-400 font-bold">•</span><span>{s}</span></li>)}</ul>}
               </div>
             </div>
+            </div></details>
           </div>
         )}
       </div>
 
       {/* ── Findings ── */}
-      <div className="bg-slate-900/80 border border-slate-800/90 rounded-2xl p-6 shadow-xl space-y-5">
+      <div className="bg-slate-900/80 border border-slate-800/90 rounded-2xl p-4 sm:p-5 shadow-xl space-y-5">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
           <div className="flex items-center gap-2">
             <AlertTriangle className="w-5 h-5 text-amber-400" />
             <h3 className="text-base font-bold text-white">Factores Tácticos y Errores ({filteredFindings.length})</h3>
           </div>
-          <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs overflow-x-auto mobile-wrap-tabs">
+          <MobileTabSelect ariaLabel="Categoría del desglose táctico" value={filterCategory} onChange={(v) => setFilterCategory(v)} options={['all', 'macro', 'vision', 'laning', 'farming', 'items', 'objectives'].map((cat) => ({ value: cat, label: cat === 'all' ? 'Todos' : cat[0].toUpperCase() + cat.slice(1) }))} />
+          <div className="hidden lg:flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs overflow-x-auto">
             {['all', 'macro', 'vision', 'laning', 'farming', 'items', 'objectives'].map((cat) => (
               <button key={cat} onClick={() => setFilterCategory(cat)}
                 className={`px-2.5 py-1 rounded-lg capitalize transition whitespace-nowrap ${filterCategory === cat ? 'bg-slate-800 text-white shadow' : 'text-gray-400 hover:text-gray-200'}`}>
@@ -655,7 +616,7 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
         {filteredFindings.length === 0
           ? <div className="text-center py-8 text-gray-400 text-sm">No hay observaciones en esta categoría.</div>
           : <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {filteredFindings.map((f, idx) => (
+              {filteredFindings.slice(0, 4).map((f, idx) => (
                 <div key={idx} className={`rounded-xl p-4 border flex flex-col justify-between ${f.severity === 'danger' ? 'bg-rose-950/20 border-rose-500/30' : 'bg-amber-950/20 border-amber-500/30'}`}>
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-2">
@@ -664,14 +625,13 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
                     </div>
                     <h4 className="text-sm font-bold text-gray-100">{f.title}</h4>
                     <p className="text-xs text-gray-400 mt-1.5 leading-relaxed">{f.description}</p>
-                    {f.diagnostic && (
-                      <div className="mt-2.5 pt-2 border-t border-slate-800/60 space-y-1 text-[11px] text-gray-400">
+                    {f.diagnostic && (<details className="mt-2.5 pt-2 border-t border-slate-800/60 text-[11px] text-gray-400"><summary className="cursor-pointer font-bold text-[#d6ad55]">Dato y regla</summary><div className="space-y-1 mt-1">
                         <div><span className="text-sky-300 font-semibold">Dato observado:</span> {f.diagnostic.observedFact}</div>
                         <div><span className="text-amber-300 font-semibold">Interpretación:</span> {f.diagnostic.interpretation}</div>
                         <div className="text-[10px] text-gray-500 font-mono">
                           Regla: {f.diagnostic.ruleApplied} · Confianza: {f.diagnostic.confidence}
                         </div>
-                      </div>
+                      </div></details>
                     )}
                   </div>
                   {f.culpritHeroId && (
@@ -683,10 +643,16 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
                 </div>
               ))}
             </div>}
+        {filteredFindings.length > 4 && (
+          <details><summary className="cursor-pointer text-sm font-bold text-[#d6ad55] py-1">Ver {filteredFindings.length - 4} observaciones más</summary>
+          <ul className="mt-2 space-y-1.5 text-sm text-gray-300">
+            {filteredFindings.slice(4).map((f, i) => <li key={i}><strong className="text-gray-100">{f.title}.</strong> {f.description}</li>)}
+          </ul></details>
+        )}
       </div>
 
       {/* ── AI-Powered Coach ── */}
-      <div className="bg-slate-900/80 border border-slate-800/90 rounded-2xl p-6 shadow-xl space-y-5">
+      <div className="bg-slate-900/80 border border-slate-800/90 rounded-2xl p-4 sm:p-5 shadow-xl space-y-5">
         {/* Section header */}
         <div className="flex items-center justify-between border-b border-slate-800 pb-4 flex-wrap gap-3">
           <div className="flex items-center gap-2">
@@ -805,8 +771,9 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
               </div>
               <p className="text-sm text-gray-300 leading-relaxed">{aiAnalysis.summary}</p>
 
-              {(aiAnalysis.knownFacts?.length || aiAnalysis.hypotheses?.length || aiAnalysis.limitations?.length) && (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 pt-2 border-t border-slate-800/70 text-xs">
+              {(aiAnalysis.knownFacts?.length || aiAnalysis.hypotheses?.length || aiAnalysis.limitations?.length) ? (
+                <details className="pt-2 border-t border-slate-800/70"><summary className="cursor-pointer text-xs font-bold text-[#d6ad55]">Hechos, hipótesis y límites</summary>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 pt-2 text-xs">
                   {aiAnalysis.knownFacts && aiAnalysis.knownFacts.length > 0 && (
                     <div className="bg-slate-950/60 border border-sky-500/20 rounded-lg p-2.5 space-y-1">
                       <div className="text-[10px] font-bold uppercase tracking-wider text-sky-400">Qué se sabe (Hechos)</div>
@@ -831,8 +798,8 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
                       </ul>
                     </div>
                   )}
-                </div>
-              )}
+                </div></details>
+              ) : null}
             </div>
 
             {/* Key Moments (IA) */}
@@ -842,7 +809,7 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
                   <Flame className="w-3.5 h-3.5" /> Momentos Decisivos
                 </h4>
                 <div className="space-y-2">
-                  {aiAnalysis.keyMoments.map((m, i) => (
+                  {aiAnalysis.keyMoments.slice(0, 3).map((m, i) => (
                     <div key={i} className="flex items-start gap-2.5 text-sm text-gray-300">
                       <span className="w-5 h-5 rounded-full bg-amber-500/20 text-amber-400 font-bold text-xs flex items-center justify-center flex-shrink-0 mt-0.5">{i + 1}</span>
                       <span>{m}</span>
@@ -854,6 +821,7 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
 
             {/* Per-role AI advice */}
             {aiAnalysis.perRoleAdvice && aiAnalysis.perRoleAdvice.length > 0 && (
+              <details><summary className="cursor-pointer text-sm font-bold text-[#d6ad55] py-1">Consejos por rol y tips</summary><div className="space-y-4 mt-2">
               <div>
                 <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-400 mb-3 flex items-center gap-1.5">
                   <Award className="w-3.5 h-3.5" /> Consejos Personalizados por Rol
@@ -867,7 +835,6 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
                   ))}
                 </div>
               </div>
-            )}
 
             {/* General Tips (IA) */}
             {aiAnalysis.generalTips && aiAnalysis.generalTips.length > 0 && (
@@ -886,6 +853,8 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
               </div>
             )}
 
+              </div></details>
+            )}
             <p className="text-[11px] text-gray-600 italic pt-1">
               * Análisis generado por {aiAnalysis.provider || 'Coach Táctico'} basado en datos reales de la partida.
             </p>
@@ -895,7 +864,7 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
         {/* Fallback: rule-based recommendations cuando IA no está lista */}
         {(!aiAnalysis || aiStatus !== 'done') && (
           <div className="space-y-3">
-            {recommendations.map((rec, idx) => (
+            {recommendations.slice(0, 3).map((rec, idx) => (
               <div key={idx} className="bg-slate-950/60 border border-slate-800/80 rounded-xl p-4 flex items-start gap-3 hover:border-slate-700 transition">
                 <CheckCircle2 className="w-5 h-5 text-emerald-400 flex-shrink-0 mt-0.5" />
                 <p className="text-xs sm:text-sm text-gray-300 leading-relaxed">{rec}</p>
@@ -903,15 +872,6 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
             ))}
           </div>
         )}
-
-        {/* ── Recursos recomendados por IA (YouTube / Artículos) ── */}
-        <div className="border-t border-slate-800 pt-6 mt-2">
-          <ResourceRecommender
-            match={match}
-            autopsy={autopsy}
-            heroNames={heroNameMap}
-          />
-        </div>
       </div>
     </div>
   );

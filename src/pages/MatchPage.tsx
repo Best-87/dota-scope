@@ -18,6 +18,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { useMatchDetail } from '../hooks/useMatchDetail';
+import { MobileTabSelect } from '../components/common/CustomSelect';
 import MatchDetailComponent from '../components/match/MatchDetail';
 import GoldXpGraph from '../components/match/GoldXpGraph';
 import WardMap from '../components/match/WardMap';
@@ -30,7 +31,8 @@ import Loading from '../components/common/Loading';
 import { usePlayerContext } from '../context/PlayerContext';
 import { useConstants } from '../hooks/useConstants';
 import { analyzeMatchLoss } from '../utils/matchAutopsy';
-import { formatTimeAgo, isRadiant } from '../utils/formatting';
+import { formatDuration, formatMatchDateTime, formatTimeAgo, getGameModeName, isRadiant } from '../utils/formatting';
+import HeroIcon from '../components/common/HeroIcon';
 import {
   clearManualRoleOverrides,
   loadManualRoleOverrides,
@@ -135,6 +137,19 @@ export const MatchPage: React.FC = () => {
     );
   }, [match]);
 
+  const focusPlayer = match?.players?.find((pl) => accountId && pl.account_id === accountId);
+  const focusIsRadiant = focusPlayer ? isRadiant(focusPlayer.player_slot) : match?.radiant_win;
+  const focusWon = match ? focusIsRadiant === match.radiant_win : false;
+  const takeaways = (matchAutopsy?.executiveSummary ?? []).slice(0, 3);
+  const kpis = focusPlayer ? [
+    { label: 'K / D / A', value: `${focusPlayer.kills} / ${focusPlayer.deaths} / ${focusPlayer.assists}` },
+    { label: 'GPM', value: String(focusPlayer.gold_per_min ?? '—') },
+    { label: 'XPM', value: String(focusPlayer.xp_per_min ?? '—') },
+    { label: 'Last hits', value: String(focusPlayer.last_hits ?? '—') },
+    { label: 'Patrimonio', value: focusPlayer.net_worth ? `${(focusPlayer.net_worth/1000).toFixed(1)}k` : '—' },
+    { label: 'Daño héroes', value: focusPlayer.hero_damage ? `${(focusPlayer.hero_damage/1000).toFixed(1)}k` : '—' },
+  ] : [];
+
   if (!matchId || isNaN(matchId)) {
     return (
       <div className="text-center py-20">
@@ -172,7 +187,7 @@ export const MatchPage: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-5">
       {/* Top back button & cache origin status */}
       <div className="flex items-center justify-between flex-wrap gap-2">
         <button
@@ -210,6 +225,42 @@ export const MatchPage: React.FC = () => {
         )}
       </div>
 
+      {/* ── Resumen: resultado primero, detalle después ── */}
+      <section className="df-card p-4 sm:p-5 space-y-4">
+        <div className="flex items-center gap-3 sm:gap-4">
+          {focusPlayer && <HeroIcon heroId={focusPlayer.hero_id} size="lg" />}
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className={`text-lg sm:text-2xl font-black tracking-tight ${focusWon ? 'text-emerald-400' : 'text-rose-400'}`}>{focusWon ? 'Victoria' : 'Derrota'}</span>
+              <span className="text-base sm:text-xl font-black text-white font-mono">{match.radiant_score} — {match.dire_score}</span>
+              <span className="text-xs text-gray-400 font-mono">{formatDuration(match.duration)}</span>
+            </div>
+            <p className="text-xs text-gray-400 truncate mt-0.5">
+              {focusPlayer ? `${heroNameMap[focusPlayer.hero_id] ?? 'Héroe'} · ` : ''}{getGameModeName(match.game_mode)} · {formatMatchDateTime(match.start_time)}
+            </p>
+          </div>
+        </div>
+        {kpis.length > 0 && (
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+            {kpis.map((k) => (
+              <div key={k.label} className="rounded-xl bg-black/30 border border-[#d6ad55]/20 px-2 py-2 text-center">
+                <div className="text-sm sm:text-base font-black text-white font-mono truncate">{k.value}</div>
+                <div className="text-[10px] uppercase tracking-wider text-[#d6ad55]">{k.label}</div>
+              </div>
+            ))}
+          </div>
+        )}
+        {takeaways.length > 0 && (
+          <ul className="space-y-1.5">
+            {takeaways.map((t, i) => (
+              <li key={i} className="flex items-start gap-2 text-sm text-gray-200">
+                <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[#d6ad55] shrink-0" /><span>{t}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       {/* ── Parse Banner (visible en todas las tabs si la partida no está parseada) ── */}
       {!match.radiant_gold_adv || match.radiant_gold_adv.length === 0 ? (
         parseRequested ? (
@@ -241,7 +292,7 @@ export const MatchPage: React.FC = () => {
               <div>
                 <strong className="block sm:inline">Partida sin datos avanzados</strong> —{' '}
                 <span className="text-xs text-amber-200">
-                  Wards, log segundo a segundo e inventario detallado requieren parsear la repetición (~2 min).
+                  Parsea la repetición (~2 min) para wards e inventario detallado.
                 </span>
                 {parseError && (
                   <span className="block text-xs text-rose-400 mt-1">
@@ -263,7 +314,17 @@ export const MatchPage: React.FC = () => {
       ) : null}
 
       {/* Navigation Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-800 pb-3 overflow-x-auto mobile-wrap-tabs scrollbar-thin">
+      <MobileTabSelect ariaLabel="Sección de la partida" value={activeTab} onChange={(v) => setActiveTab(v as typeof activeTab)} options={[
+        { value: 'autopsy', label: 'Diagnóstico Táctico' },
+        { value: 'laning', label: 'Fase de Líneas' },
+        { value: 'learning', label: 'Videos & Guías IA' },
+        { value: 'scoreboard', label: 'Marcador General' },
+        { value: 'gold_xp', label: 'Patrimonio & Oro' },
+        { value: 'wards', label: 'Mapa de Wards' },
+        ...(hasPositionData ? [{ value: 'position', label: 'Mapa de Posición' }] : []),
+        { value: 'items', label: 'Timings de Items' },
+      ]} />
+      <div className="hidden lg:flex items-center gap-2 border-b border-slate-800 pb-3 overflow-x-auto scrollbar-thin">
         <button
           onClick={() => setActiveTab('autopsy')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition shrink-0 ${
