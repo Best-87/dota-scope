@@ -108,7 +108,7 @@ export const MatchPage: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<
     'autopsy' | 'laning' | 'learning' | 'scoreboard' | 'gold_xp' | 'wards' | 'position' | 'items'
-  >('autopsy');
+  >('scoreboard');
 
   const heroNameMap = useMemo(() => {
     const m: Record<number, string> = {};
