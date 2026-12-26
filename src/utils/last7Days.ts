@@ -1,13 +1,19 @@
 import type { RecentMatch } from '../api/types';
 import { didWin } from './formatting';
+import { filterMatches, type MatchModeFilter } from './matchAnalytics';
+
+export type ChartMode = Extract<MatchModeFilter, 'all' | 'ranked' | 'turbo'>;
+export type ChartDays = 7 | 14 | 21 | 30;
 
 export interface DayRecord {
-  /** Local calendar date (midnight) this bar represents. */
+  /** Local calendar date (midnight) this bar starts at. */
   date: Date;
-  /** Spanish weekday initial: L M X J V S D */
+  /** Bar label: weekday initial (7d), day of month (14d) or dd/mm (21d/30d). */
   label: string;
   wins: number;
   losses: number;
+  /** Calendar days covered by this bar (1 for daily, 3 for grouped). */
+  spanDays: number;
 }
 
 export interface HeroRecord {
@@ -17,44 +23,77 @@ export interface HeroRecord {
   games: number;
 }
 
-export interface Last7DaysSummary {
+export interface PeriodSummary {
   wins: number;
   losses: number;
   total: number;
   /** Win rate 0-100, rounded. */
   winRate: number;
-  /** Win-rate delta in points vs the previous 7 days; null without prior data. */
+  /** Win-rate delta in points vs the previous equal-length period; null without prior data. */
   deltaPts: number | null;
-  /** 7 days, oldest first, today last. */
+  /** Bars, oldest first, today in the last bar. */
   days: DayRecord[];
   maxDayTotal: number;
   bestHero: HeroRecord | null;
   worstHero: HeroRecord | null;
 }
 
+export type Last7DaysSummary = PeriodSummary;
+
 const DAY_LABELS = ['D', 'L', 'M', 'X', 'J', 'V', 'S']; // index = Date.getDay()
+const DAY_MS = 86400000;
 
 function startOfDay(d: Date): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate());
 }
 
-/**
- * Aggregate the last 7 calendar days (today included) plus the previous 7
- * for the delta, from already-loaded recent matches. No fake data: heroes
- * need at least `minHeroGames` games in the window to be highlighted.
- */
-export function aggregateLast7Days(
-  matches: RecentMatch[],
-  now: Date = new Date(),
-  minHeroGames = 3
-): Last7DaysSummary {
-  const today = startOfDay(now);
-  const windowStart = new Date(today.getTime() - 6 * 86400000);
-  const prevStart = new Date(today.getTime() - 13 * 86400000);
+function addDays(d: Date, n: number): Date {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+}
 
-  const days: DayRecord[] = Array.from({ length: 7 }, (_, i) => {
-    const date = new Date(windowStart.getTime() + i * 86400000);
-    return { date, label: DAY_LABELS[date.getDay()], wins: 0, losses: 0 };
+/** Days grouped per bar so the chart stays readable at every range. */
+export function bucketSpanDays(days: ChartDays): number {
+  return days <= 14 ? 1 : 3;
+}
+
+function bucketLabel(date: Date, days: ChartDays): string {
+  if (days === 7) return DAY_LABELS[date.getDay()];
+  if (days === 14) return String(date.getDate());
+  return `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}`;
+}
+
+export interface AggregatePeriodOptions {
+  days?: ChartDays;
+  mode?: ChartMode;
+  now?: Date;
+  minHeroGames?: number;
+}
+
+/**
+ * Aggregate the last `days` calendar days (today included) plus the previous
+ * equal-length period for the delta, from already-loaded recent matches,
+ * filtered by mode with the same semantics as the desktop chart / Racha de
+ * Resultados (filterMatches). No fake data: heroes need at least
+ * `minHeroGames` games in the window to be highlighted.
+ */
+export function aggregatePeriod(
+  matches: RecentMatch[],
+  options: AggregatePeriodOptions = {}
+): PeriodSummary {
+  const days = options.days ?? 7;
+  const mode = options.mode ?? 'all';
+  const now = options.now ?? new Date();
+  const minHeroGames = options.minHeroGames ?? 3;
+
+  const today = startOfDay(now);
+  const windowStart = addDays(today, -(days - 1));
+  const prevStart = addDays(windowStart, -days);
+  const span = bucketSpanDays(days);
+  const bucketCount = Math.ceil(days / span);
+
+  const buckets: DayRecord[] = Array.from({ length: bucketCount }, (_, i) => {
+    const date = addDays(windowStart, i * span);
+    return { date, label: bucketLabel(date, days), wins: 0, losses: 0, spanDays: span };
   });
 
   let wins = 0;
@@ -63,18 +102,16 @@ export function aggregateLast7Days(
   let prevLosses = 0;
   const heroes = new Map<number, HeroRecord>();
 
-  for (const m of matches) {
+  for (const m of filterMatches(matches, { mode })) {
     const playedAt = new Date(m.start_time * 1000);
     if (playedAt >= windowStart) {
       const won = didWin(m.player_slot, m.radiant_win);
       if (won) wins++;
       else losses++;
-      const dayIdx = Math.min(
-        6,
-        Math.max(0, Math.floor((startOfDay(playedAt).getTime() - windowStart.getTime()) / 86400000))
-      );
-      if (won) days[dayIdx].wins++;
-      else days[dayIdx].losses++;
+      const dayOffset = Math.round((startOfDay(playedAt).getTime() - windowStart.getTime()) / DAY_MS);
+      const bucketIdx = Math.min(bucketCount - 1, Math.max(0, Math.floor(dayOffset / span)));
+      if (won) buckets[bucketIdx].wins++;
+      else buckets[bucketIdx].losses++;
 
       const rec = heroes.get(m.hero_id) ?? { heroId: m.hero_id, wins: 0, losses: 0, games: 0 };
       if (won) rec.wins++;
@@ -113,9 +150,18 @@ export function aggregateLast7Days(
     total,
     winRate,
     deltaPts,
-    days,
-    maxDayTotal: Math.max(1, ...days.map((d) => d.wins + d.losses)),
+    days: buckets,
+    maxDayTotal: Math.max(1, ...buckets.map((d) => d.wins + d.losses)),
     bestHero,
     worstHero,
   };
+}
+
+/** Back-compat wrapper: last 7 days, all modes. */
+export function aggregateLast7Days(
+  matches: RecentMatch[],
+  now: Date = new Date(),
+  minHeroGames = 3
+): Last7DaysSummary {
+  return aggregatePeriod(matches, { days: 7, mode: 'all', now, minHeroGames });
 }

@@ -483,6 +483,10 @@ body {
    Unlayered rules win over Tailwind's layered utilities at these widths.
    ========================================================================== */
 @media (max-width: 1023px) {
+  /* Section swipe is ours: stop the browser's back/forward overscroll
+     gesture from also firing and skipping sections. */
+  html, body { overscroll-behavior-x: none; }
+
   .df-page-title { font-size: 1.4rem; line-height: 1.1; }
   .df-page-sub { font-size: 0.8rem; margin-top: 2px; }
   .df-section-title { font-size: 0.95rem; }

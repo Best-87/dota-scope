@@ -67,3 +67,35 @@ export function swipeTargetSection(
   if (nextIdx < 0 || nextIdx >= SWIPE_SECTION_ORDER.length) return null;
   return SWIPE_SECTION_ORDER[nextIdx];
 }
+
+/**
+ * After a swipe navigates, ignore further swipe navigation (and the
+ * synthetic click the browser fires after touchend) for this long. On real
+ * devices one gesture could otherwise be processed more than once — e.g.
+ * duplicate touchend delivery, or the post-touch click landing on a link in
+ * the newly rendered section — skipping sections (Perfil -> Mis Héroes).
+ */
+export const SWIPE_NAV_LOCK_MS = 700;
+
+/**
+ * Single-navigation gate for swipe gestures: the first acquire() wins,
+ * further acquires within the lock window are rejected. A deliberate second
+ * swipe after the lock expires works normally.
+ */
+export class SwipeNavGate {
+  private lastNavAt = -Infinity;
+
+  constructor(private readonly lockMs: number = SWIPE_NAV_LOCK_MS) {}
+
+  /** True (and starts the lock) when this gesture may navigate. */
+  tryAcquire(now: number): boolean {
+    if (now - this.lastNavAt < this.lockMs) return false;
+    this.lastNavAt = now;
+    return true;
+  }
+
+  /** True while the post-navigation lock is active (e.g. suppress clicks). */
+  isLocked(now: number): boolean {
+    return now - this.lastNavAt < this.lockMs;
+  }
+}

@@ -9,6 +9,7 @@ import {
   resolveSwipeDirection,
   sectionForRoute,
   sectionPath,
+  SwipeNavGate,
   swipeTargetSection,
 } from '../../utils/swipeNav';
 
@@ -55,11 +56,22 @@ export const Layout: React.FC = () => {
     }
   }, [routeAccountId, accountId, setAccountId]);
 
+  // Latest routing values for the swipe handler, which is registered once.
+  // Re-registering listeners on every route change (the previous approach)
+  // let one real-device gesture be processed again after navigating, and
+  // the synthetic click fired after touchend could land on a link in the
+  // newly rendered section — together skipping sections (Perfil -> Héroes).
+  const swipeStateRef = useRef({ location, routeAccountId, accountId, navigate });
+  swipeStateRef.current = { location, routeAccountId, accountId, navigate };
+  const swipeGateRef = useRef<SwipeNavGate | null>(null);
+  if (!swipeGateRef.current) swipeGateRef.current = new SwipeNavGate();
+
   // Mobile swipe between sections: Perfil <-> Historial <-> Battle Report
   // <-> Mis Héroes <-> Análisis Pro (see utils/swipeNav).
   useEffect(() => {
     const main = mainRef.current;
     if (!main) return;
+    const gate = swipeGateRef.current!;
 
     const onTouchStart = (e: TouchEvent) => {
       if (e.touches.length !== 1) {
@@ -76,28 +88,53 @@ export const Layout: React.FC = () => {
 
     const onTouchEnd = (e: TouchEvent) => {
       const start = touchStartRef.current;
-      touchStartRef.current = null;
+      touchStartRef.current = null; // gesture consumed, whatever happens
       if (!start || start.blocked) return;
       if (!window.matchMedia('(max-width: 1023px)').matches) return;
       const t = e.changedTouches[0];
       if (!t) return;
       const direction = resolveSwipeDirection(t.clientX - start.x, t.clientY - start.y);
-      const tab = new URLSearchParams(location.search).get('tab');
-      const current = sectionForRoute(location.pathname, tab);
+      if (!direction) return;
+      const { location: loc, routeAccountId: rid, accountId: aid, navigate: nav } =
+        swipeStateRef.current;
+      const tab = new URLSearchParams(loc.search).get('tab');
+      const current = sectionForRoute(loc.pathname, tab);
       const target = swipeTargetSection(current, direction);
-      const id = routeAccountId ? Number(routeAccountId) : accountId;
-      if (target && id && !isNaN(id)) {
-        navigate(sectionPath(target, id));
+      const id = rid ? Number(rid) : aid;
+      if (!target || !id || isNaN(id)) return;
+      // Exactly one navigation per gesture: duplicate touchend delivery or
+      // a second handler pass within the lock window is dropped.
+      if (!gate.tryAcquire(Date.now())) return;
+      nav(sectionPath(target, id));
+    };
+
+    const onTouchCancel = () => {
+      touchStartRef.current = null;
+    };
+
+    // Suppress the synthetic click the browser fires after touchend: after
+    // navigating it can land on a link/button of the new section and jump
+    // again. Only clicks inside the lock window are swallowed.
+    const onClickCapture = (e: MouseEvent) => {
+      if (gate.isLocked(Date.now())) {
+        e.preventDefault();
+        e.stopPropagation();
       }
     };
 
     main.addEventListener('touchstart', onTouchStart, { passive: true });
     main.addEventListener('touchend', onTouchEnd, { passive: true });
+    main.addEventListener('touchcancel', onTouchCancel, { passive: true });
+    // Document-level: the click-through target may sit outside <main>
+    // (bottom nav, header) in the newly rendered section.
+    document.addEventListener('click', onClickCapture, { capture: true });
     return () => {
       main.removeEventListener('touchstart', onTouchStart);
       main.removeEventListener('touchend', onTouchEnd);
+      main.removeEventListener('touchcancel', onTouchCancel);
+      document.removeEventListener('click', onClickCapture, { capture: true });
     };
-  }, [location.pathname, location.search, routeAccountId, accountId, navigate]);
+  }, []);
 
   return (
     <div className="min-h-screen bg-[#0A0908] text-[#F4F0E8] flex selection:bg-[#D6AD55]/30 selection:text-[#F4F0E8] relative">

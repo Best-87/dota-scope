@@ -45,7 +45,7 @@ import ProfileHistoryTab from '../components/profile/ProfileHistoryTab';
 import AnalysisPage from './AnalysisPage';
 import { useConstants } from '../hooks/useConstants';
 import { detectSoloMatchPosition, POSITION_LABELS } from '../utils/positionDetector';
-import { aggregateLast7Days } from '../utils/last7Days';
+import { aggregatePeriod } from '../utils/last7Days';
 
 export const ProfilePage: React.FC = () => {
   const { accountId: routeAccountId } = useParams<{ accountId: string }>();
@@ -132,9 +132,13 @@ export const ProfilePage: React.FC = () => {
     };
   }, [accountId]);
 
-  const last7 = useMemo(() => aggregateLast7Days(matches), [matches]);
   const [chartDays, setChartDays] = useState<7 | 14 | 21 | 30>(7);
   const [chartMode, setChartMode] = useState<'all' | 'ranked' | 'turbo'>('all');
+  // Mobile "Últimos N días" card shares the desktop chart's mode/range state.
+  const period = useMemo(
+    () => aggregatePeriod(matches, { days: chartDays, mode: chartMode }),
+    [matches, chartDays, chartMode]
+  );
 
   const chartData = useMemo(() => {
     const now = Math.floor(Date.now() / 1000);
@@ -1147,79 +1151,132 @@ export const ProfilePage: React.FC = () => {
             );
           })()}
 
-          {/* Últimos 7 días — mobile card (reference style) */}
+          {/* Últimos N días — mobile card (reference style, with the
+              desktop chart's Todos/Ranked/Turbo + 7/14/21/30d controls) */}
           <div className="order-6 lg:hidden">
-            <h2 className="df-section-title text-lg mb-2.5">Últimos 7 días</h2>
+            <h2 className="df-section-title text-lg mb-2.5">Últimos {chartDays} días</h2>
             <div className="df-card rounded-2xl p-4 shadow-xl">
+              <div className="flex items-center gap-2 flex-wrap mb-4" data-no-swipe>
+                <div className="flex items-center gap-0.5 bg-[#0d0b09] p-1 rounded-xl border border-white/[0.08]">
+                  {(
+                    [
+                      { id: 'all', label: 'Todos' },
+                      { id: 'ranked', label: 'Ranked' },
+                      { id: 'turbo', label: 'Turbo' },
+                    ] as const
+                  ).map((mode) => (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      onClick={() => setChartMode(mode.id)}
+                      aria-pressed={chartMode === mode.id}
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                        chartMode === mode.id
+                          ? 'bg-sky-500 text-slate-950 font-black shadow-sm'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {mode.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-0.5 bg-[#0d0b09] p-1 rounded-xl border border-white/[0.08]">
+                  {([7, 14, 21, 30] as const).map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => setChartDays(d)}
+                      aria-pressed={chartDays === d}
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                        chartDays === d
+                          ? 'bg-amber-500 text-slate-950 font-black shadow-sm'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {d}d
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="flex items-center gap-3 flex-wrap">
                 <div className="flex items-baseline gap-1.5">
-                  <span className="text-5xl font-black font-mono text-emerald-400 leading-none">{last7.wins}</span>
+                  <span className="text-5xl font-black font-mono text-emerald-400 leading-none">{period.wins}</span>
                   <span className="text-3xl font-black text-slate-500 leading-none">–</span>
-                  <span className="text-5xl font-black font-mono text-rose-400 leading-none">{last7.losses}</span>
+                  <span className="text-5xl font-black font-mono text-rose-400 leading-none">{period.losses}</span>
                 </div>
                 <div>
-                  <div className="text-base font-black text-white leading-tight">{last7.winRate}% de victorias</div>
-                  {last7.deltaPts !== null && (
-                    <div className={`text-sm font-bold leading-tight ${last7.deltaPts >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                      {last7.deltaPts >= 0 ? '+' : ''}{last7.deltaPts} pts vs semana anterior
+                  <div className="text-base font-black text-white leading-tight">{period.winRate}% de victorias</div>
+                  {period.deltaPts !== null && (
+                    <div className={`text-sm font-bold leading-tight ${period.deltaPts >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                      {period.deltaPts >= 0 ? '+' : ''}{period.deltaPts} pts vs {chartDays === 7 ? 'semana anterior' : 'período anterior'}
                     </div>
                   )}
                 </div>
               </div>
 
-              <div className="flex items-end gap-2 mt-5" style={{ height: '110px' }} data-no-swipe>
-                {last7.days.map((day) => {
-                  const total = day.wins + day.losses;
-                  const hPct = total > 0 ? Math.max(14, Math.round((total / last7.maxDayTotal) * 100)) : 4;
-                  const winPct = total > 0 ? Math.round((day.wins / total) * 100) : 0;
-                  const dateLabel = day.date.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
-                  return (
-                    <div key={day.date.toISOString()} className="flex flex-col items-center gap-1.5 flex-1 h-full justify-end">
-                      <div
-                        className="w-full rounded-lg overflow-hidden flex flex-col"
-                        style={{ height: `${hPct}%` }}
-                        role="img"
-                        aria-label={`${dateLabel}: ${day.wins} victorias, ${day.losses} derrotas`}
-                        title={`${dateLabel}: ${day.wins}V – ${day.losses}D`}
-                      >
-                        {total > 0 ? (
-                          <>
-                            <div className="w-full bg-rose-500" style={{ height: `${100 - winPct}%` }} />
-                            <div className="w-full bg-emerald-500 flex-1" style={{ height: `${winPct}%` }} />
-                          </>
-                        ) : (
-                          <div className="w-full h-full bg-slate-700/50 rounded-full" />
-                        )}
+              {period.total === 0 ? (
+                <p className="text-sm text-slate-400 mt-4">
+                  Sin partidas {chartMode === 'ranked' ? 'Ranked' : chartMode === 'turbo' ? 'Turbo' : ''} en los últimos {chartDays} días.
+                </p>
+              ) : (
+                <div className={`flex items-end mt-5 ${chartDays <= 7 ? 'gap-2' : 'gap-1'}`} style={{ height: '110px' }} data-no-swipe>
+                  {period.days.map((day) => {
+                    const total = day.wins + day.losses;
+                    const hPct = total > 0 ? Math.max(14, Math.round((total / period.maxDayTotal) * 100)) : 4;
+                    const winPct = total > 0 ? Math.round((day.wins / total) * 100) : 0;
+                    const startLabel = day.date.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+                    const dateLabel = day.spanDays > 1
+                      ? `${startLabel} a ${new Date(day.date.getFullYear(), day.date.getMonth(), day.date.getDate() + day.spanDays - 1).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}`
+                      : startLabel;
+                    return (
+                      <div key={day.date.toISOString()} className="flex flex-col items-center gap-1.5 flex-1 h-full justify-end min-w-0">
+                        <div
+                          className="w-full rounded-lg overflow-hidden flex flex-col"
+                          style={{ height: `${hPct}%` }}
+                          role="img"
+                          aria-label={`${dateLabel}: ${day.wins} victorias, ${day.losses} derrotas`}
+                          title={`${dateLabel}: ${day.wins}V – ${day.losses}D`}
+                        >
+                          {total > 0 ? (
+                            <>
+                              <div className="w-full bg-rose-500" style={{ height: `${100 - winPct}%` }} />
+                              <div className="w-full bg-emerald-500 flex-1" style={{ height: `${winPct}%` }} />
+                            </>
+                          ) : (
+                            <div className="w-full h-full bg-slate-700/50 rounded-full" />
+                          )}
+                        </div>
+                        <span className={`font-mono text-slate-400 font-bold leading-none select-none ${chartDays <= 14 ? 'text-[11px]' : 'text-[9px]'}`}>{day.label}</span>
                       </div>
-                      <span className="font-mono text-slate-400 text-[11px] font-bold leading-none select-none">{day.label}</span>
-                    </div>
-                  );
-                })}
-              </div>
+                    );
+                  })}
+                </div>
+              )}
 
-              {(last7.bestHero || last7.worstHero) && (
+              {(period.bestHero || period.worstHero) && (
                 <div className="mt-4 pt-3 border-t border-white/[0.06] space-y-2.5">
-                  {last7.bestHero && (
+                  {period.bestHero && (
                     <div className="flex items-center gap-3">
-                      {resolveHeroPortraitUrl(heroes, last7.bestHero.heroId) ? (
-                        <img src={resolveHeroPortraitUrl(heroes, last7.bestHero.heroId)} alt={getHeroName(last7.bestHero.heroId)} loading="lazy" decoding="async" className="w-14 h-9 rounded-lg object-cover border border-emerald-500/30 flex-shrink-0" />
+                      {resolveHeroPortraitUrl(heroes, period.bestHero.heroId) ? (
+                        <img src={resolveHeroPortraitUrl(heroes, period.bestHero.heroId)} alt={getHeroName(period.bestHero.heroId)} loading="lazy" decoding="async" className="w-14 h-9 rounded-lg object-cover border border-emerald-500/30 flex-shrink-0" />
                       ) : (
-                        <HeroIcon heroId={last7.bestHero.heroId} size="md" />
+                        <HeroIcon heroId={period.bestHero.heroId} size="md" />
                       )}
-                      <span className="font-bold text-sm text-white truncate flex-1">{getHeroName(last7.bestHero.heroId)}</span>
-                      <span className="font-mono text-sm text-slate-300">{last7.bestHero.wins}–{last7.bestHero.losses}</span>
+                      <span className="font-bold text-sm text-white truncate flex-1">{getHeroName(period.bestHero.heroId)}</span>
+                      <span className="font-mono text-sm text-slate-300">{period.bestHero.wins}–{period.bestHero.losses}</span>
                       <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[11px] font-black flex-shrink-0">En racha</span>
                     </div>
                   )}
-                  {last7.worstHero && (
+                  {period.worstHero && (
                     <div className="flex items-center gap-3">
-                      {resolveHeroPortraitUrl(heroes, last7.worstHero.heroId) ? (
-                        <img src={resolveHeroPortraitUrl(heroes, last7.worstHero.heroId)} alt={getHeroName(last7.worstHero.heroId)} loading="lazy" decoding="async" className="w-14 h-9 rounded-lg object-cover border border-rose-500/30 flex-shrink-0" />
+                      {resolveHeroPortraitUrl(heroes, period.worstHero.heroId) ? (
+                        <img src={resolveHeroPortraitUrl(heroes, period.worstHero.heroId)} alt={getHeroName(period.worstHero.heroId)} loading="lazy" decoding="async" className="w-14 h-9 rounded-lg object-cover border border-rose-500/30 flex-shrink-0" />
                       ) : (
-                        <HeroIcon heroId={last7.worstHero.heroId} size="md" />
+                        <HeroIcon heroId={period.worstHero.heroId} size="md" />
                       )}
-                      <span className="font-bold text-sm text-white truncate flex-1">{getHeroName(last7.worstHero.heroId)}</span>
-                      <span className="font-mono text-sm text-slate-300">{last7.worstHero.wins}–{last7.worstHero.losses}</span>
+                      <span className="font-bold text-sm text-white truncate flex-1">{getHeroName(period.worstHero.heroId)}</span>
+                      <span className="font-mono text-sm text-slate-300">{period.worstHero.wins}–{period.worstHero.losses}</span>
                       <span className="px-2.5 py-1 rounded-full bg-rose-500/15 border border-rose-500/40 text-rose-300 text-[11px] font-black flex-shrink-0">A descansar</span>
                     </div>
                   )}

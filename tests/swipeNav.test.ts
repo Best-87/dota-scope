@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   resolveSwipeDirection,
+  SwipeNavGate,
+  SWIPE_NAV_LOCK_MS,
   sectionForRoute,
   sectionPath,
   swipeTargetSection,
@@ -40,4 +42,16 @@ test('routes map to sections and back', () => {
   assert.equal(sectionForRoute('/match/999', null), null);
   assert.equal(sectionPath('historial', 123), '/profile/123?tab=history');
   assert.equal(sectionPath('heroes', 123), '/heroes/123');
+});
+
+test('gate: one navigation per gesture, lock drops duplicates, then frees', () => {
+  const gate = new SwipeNavGate();
+  assert.equal(gate.tryAcquire(1000), true); // the real swipe
+  assert.equal(gate.tryAcquire(1000), false); // duplicate touchend, same instant
+  assert.equal(gate.tryAcquire(1100), false); // second handler pass / click-through era
+  assert.equal(gate.isLocked(1500), true);
+  assert.equal(gate.tryAcquire(1000 + SWIPE_NAV_LOCK_MS - 1), false);
+  assert.equal(gate.isLocked(1000 + SWIPE_NAV_LOCK_MS), false);
+  assert.equal(gate.tryAcquire(1000 + SWIPE_NAV_LOCK_MS), true); // deliberate second swipe
+  assert.equal(gate.tryAcquire(1000 + SWIPE_NAV_LOCK_MS + 50), false);
 });
