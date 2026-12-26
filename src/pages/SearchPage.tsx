@@ -19,6 +19,8 @@ import type { SearchResult } from '../api/types';
 import { parsePlayerId, toAccountId } from '../utils/steamId';
 import { usePlayerContext } from '../context/PlayerContext';
 import Loading from '../components/common/Loading';
+import { isNativeApp } from '../native/push';
+import { onNativeSteamReturn, openNativeSteamLogin } from '../native/steamLogin';
 
 // Popular players for immediate testing
 const DEMO_PLAYERS = [
@@ -93,6 +95,12 @@ export const SearchPage: React.FC = () => {
   useEffect(() => {
     const fullUrl = window.location.href;
     if (fullUrl.includes('openid.claimed_id') || fullUrl.includes('openid.mode=id_res')) {
+      // Vuelta del login iniciado en la APK: redirigir al deep link para
+      // reabrir la app instalada con el ID ya cargado.
+      if (new URLSearchParams(window.location.search).get('native') === '1' && !isNativeApp()) {
+        window.location.href = `dotascope://auth${window.location.search}`;
+        return;
+      }
       const steamAccountId = extractSteamIdFromUrl(fullUrl);
       if (steamAccountId && !isNaN(steamAccountId) && steamAccountId > 0) {
         setAccountId(steamAccountId);
@@ -100,6 +108,16 @@ export const SearchPage: React.FC = () => {
         navigate(`/profile/${steamAccountId}`);
       }
     }
+    // Deep link de vuelta en la APK (dotascope://auth?openid.claimed_id=...)
+    let cleanup = () => {};
+    void onNativeSteamReturn((url) => {
+      const steamAccountId = extractSteamIdFromUrl(url);
+      if (steamAccountId && !isNaN(steamAccountId) && steamAccountId > 0) {
+        setAccountId(steamAccountId);
+        navigate(`/profile/${steamAccountId}`);
+      }
+    }).then((fn) => { cleanup = fn; });
+    return () => cleanup();
   }, []);
 
   const performSearch = async (searchTerm: string) => {
@@ -146,7 +164,10 @@ export const SearchPage: React.FC = () => {
     navigate(`/profile/${id}`);
   };
 
-  const handleSteamLogin = () => {
+  const handleSteamLogin = async () => {
+    // En la APK, Steam bloquea el WebView (Akamai): abrir en el navegador
+    // del sistema y volver por deep link. En web, flujo normal.
+    if (await openNativeSteamLogin().catch(() => false)) return;
     window.location.href = getSteamLoginUrl();
   };
 
@@ -261,7 +282,7 @@ export const SearchPage: React.FC = () => {
             <span>Iniciar sesión directo con Steam</span>
           </button>
           <p className="text-center text-[11px] text-slate-400 mt-2 font-mono">
-            Carga tu cuenta al instante mediante autenticación oficial de Valve
+            {isNativeApp() ? 'Se abre en tu navegador y vuelve a la app automáticamente' : 'Carga tu cuenta al instante mediante autenticación oficial de Valve'}
           </p>
         </div>
 

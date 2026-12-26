@@ -14,6 +14,8 @@
     "push:check": "node scripts/push-check.mjs"
   },
   "dependencies": {
+    "@capacitor/app": "^8.1.3",
+    "@capacitor/browser": "^8.0.6",
     "@capacitor/core": "^8.7.2",
     "@capacitor/local-notifications": "^8.3.2",
     "@capacitor/push-notifications": "^8.1.4",
