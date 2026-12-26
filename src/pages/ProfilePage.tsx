@@ -140,41 +140,6 @@ export const ProfilePage: React.FC = () => {
     [matches, chartDays, chartMode]
   );
 
-  const chartData = useMemo(() => {
-    const now = Math.floor(Date.now() / 1000);
-    const recent = filterMatches(matches, { mode: chartMode, windowDays: chartDays, nowSec: now });
-    let wins = 0;
-    let losses = 0;
-
-    const daysMap: { label: string; wins: number; losses: number }[] = [];
-    for (let i = chartDays - 1; i >= 0; i--) {
-      const d = new Date((now - i * 86400) * 1000);
-      const dayLabel =
-        chartDays === 7
-          ? d.toLocaleDateString('es-ES', { weekday: 'narrow' }).toUpperCase()
-          : `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
-      daysMap.push({ label: dayLabel, wins: 0, losses: 0 });
-    }
-
-    for (const m of recent) {
-      const won = didWin(m.player_slot, m.radiant_win);
-      if (won) wins++;
-      else losses++;
-
-      const daysAgo = Math.min(chartDays - 1, Math.max(0, Math.floor((now - m.start_time) / 86400)));
-      const idx = chartDays - 1 - daysAgo;
-      if (daysMap[idx]) {
-        if (won) daysMap[idx].wins++;
-        else daysMap[idx].losses++;
-      }
-    }
-
-    const total = wins + losses;
-    const wr = total > 0 ? Math.round((wins / total) * 100) : 0;
-    const maxDay = Math.max(1, ...daysMap.map((d) => d.wins + d.losses));
-    return { wins, losses, total, wr, daysMap, maxDay };
-  }, [matches, chartDays, chartMode]);
-
   // Daily streak: consecutive days with at least 1 match ending today/yesterday
   const dailyStreak = useMemo(() => {
     if (matches.length === 0) return 0;
@@ -396,35 +361,7 @@ export const ProfilePage: React.FC = () => {
   const lastMatchWon = lastMatch ? didWin(lastMatch.player_slot, lastMatch.radiant_win) : false;
 
   return (
-    <div className="space-y-3.5 lg:space-y-6">
-      {/* Top-level Perfil / Historial / Battle Report / Análisis Pro Switcher */}
-      <div className="df-tabbar df-profile-tabbar w-full lg:w-fit max-w-full shadow-lg" role="tablist" aria-label="Secciones del perfil">
-        {(
-          [
-            { id: 'profile', label: 'Perfil', icon: User },
-            { id: 'history', label: 'Historial', icon: History },
-            { id: 'battlereport', label: 'Battle Report', icon: Award },
-            { id: 'analysis', label: 'Análisis Pro', icon: TrendingUp },
-          ] as const
-        ).map((tab) => {
-          const Icon = tab.icon;
-          const active = mainTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setMainTab(tab.id)}
-              role="tab"
-              aria-selected={active}
-              className={`df-tab flex-1 lg:flex-none justify-center ${active ? 'df-tab-active' : ''}`}
-            >
-              <Icon className="w-4 h-4" />
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
-      </div>
-
+    <div className="space-y-3.5 lg:space-y-4">
       {mainTab === 'analysis' ? (
         <AnalysisPage initialMatches={matches} initialRankings={rankings} />
       ) : mainTab === 'battlereport' ? (
@@ -444,7 +381,7 @@ export const ProfilePage: React.FC = () => {
           onLoadMore={loadMore}
         />
       ) : (
-        <div className="flex flex-col gap-3.5 lg:gap-6">
+        <div className="flex flex-col gap-3.5 lg:gap-4">
           {/* Player Summary Card with Cinematic Hero Art & Official Rank Medal */}
           {(() => {
             const medal = getRankMedalIcons(player?.rank_tier ?? null);
@@ -472,7 +409,7 @@ export const ProfilePage: React.FC = () => {
                 : 0;
 
             return (
-              <div className="order-1 space-y-2.5 lg:space-y-5">
+              <div className="order-1 space-y-2.5 lg:space-y-3.5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h1 className="df-page-title">Perfil</h1>
@@ -516,12 +453,12 @@ export const ProfilePage: React.FC = () => {
                         <img
                           src={player.profile.avatarfull}
                           alt={player.profile.personaname}
-                          className="w-14 h-14 lg:w-[78px] lg:h-[78px] rounded-[12px] lg:rounded-[14px] border-2 border-[#D6AD55] object-cover flex-shrink-0 shadow-[0_0_24px_rgba(214,173,85,0.25)]"
+                          className="w-14 h-14 lg:w-16 lg:h-16 rounded-[12px] lg:rounded-[14px] border-2 border-[#D6AD55] object-cover flex-shrink-0 shadow-[0_0_24px_rgba(214,173,85,0.25)]"
                         />
                       )}
                       <div className="min-w-0">
                         <div className="flex items-baseline gap-2 flex-wrap">
-                          <span className="text-xl lg:text-[28px] font-black text-[#F4F0E8] tracking-tight truncate">
+                          <span className="text-xl lg:text-2xl font-black text-[#F4F0E8] tracking-tight truncate">
                             {player?.profile?.personaname || `Jugador #${accountId}`}
                           </span>
                           <span className="text-xs lg:text-sm font-mono text-[#A6A09A]">#{accountId}</span>
@@ -605,9 +542,9 @@ export const ProfilePage: React.FC = () => {
 
           {/* Rendimiento por Posición — Prototipo Dark Fantasy */}
           {rolePerf.length > 0 && (
-            <div className="order-3 lg:order-2 space-y-3 lg:space-y-4">
+            <div className="order-3 space-y-3 lg:space-y-4">
               <div className="grid grid-cols-1 xl:grid-cols-[1.55fr_1fr] gap-4 items-stretch">
-              <div className="df-card rounded-2xl p-5 sm:p-6 shadow-xl space-y-4">
+              <div className="df-card rounded-2xl p-5 sm:p-6 lg:p-4 shadow-xl space-y-4 lg:space-y-3">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-2">
                     <TrendingUp className="w-4 h-4 text-[#D6AD55]" />
@@ -667,7 +604,7 @@ export const ProfilePage: React.FC = () => {
 
 
               {/* Tus héroes más jugados (datos reales de playerHeroes) */}
-              <div className="df-card rounded-2xl p-5 sm:p-6 shadow-xl space-y-4">
+              <div className="df-card rounded-2xl p-5 sm:p-6 lg:p-4 shadow-xl space-y-4 lg:space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="df-section-title">Tus héroes más jugados</h2>
                   <button
@@ -856,7 +793,7 @@ export const ProfilePage: React.FC = () => {
 
             return (
               <div
-                className={`order-2 lg:order-3 relative overflow-hidden rounded-2xl p-4 lg:p-5 shadow-xl border ${
+                className={`order-2 relative overflow-hidden rounded-2xl p-4 lg:p-5 shadow-xl border ${
                   lastMatchWon
                     ? 'bg-gradient-to-br from-[#1a1a12] via-[#14110c] to-[#0d0b09] border-[#D6AD55]/35'
                     : 'bg-gradient-to-br from-[#221210] via-[#17100d] to-[#0d0b09] border-rose-500/30'
@@ -1151,12 +1088,14 @@ export const ProfilePage: React.FC = () => {
             );
           })()}
 
-          {/* Últimos N días — mobile card (reference style, with the
-              desktop chart's Todos/Ranked/Turbo + 7/14/21/30d controls) */}
-          <div className="order-6 lg:hidden">
-            <h2 className="df-section-title text-lg mb-2.5">Últimos {chartDays} días</h2>
-            <div className="df-card rounded-2xl p-4 shadow-xl">
-              <div className="flex items-center gap-2 flex-wrap mb-4" data-no-swipe>
+          {/* Últimos N días — shared card (reference style) at every width;
+              desktop spreads controls right and hero rows to the side. */}
+          <div className="order-6">
+            <div className="flex items-center justify-between gap-3 flex-wrap mb-2.5">
+              <h2 className="df-section-title text-lg">Últimos {chartDays} días</h2>
+            </div>
+            <div className="df-card rounded-2xl p-4 lg:p-5 shadow-xl">
+              <div className="flex items-center gap-2 flex-wrap mb-4 lg:justify-end lg:-mt-11 relative z-10" data-no-swipe>
                 <div className="flex items-center gap-0.5 bg-[#0d0b09] p-1 rounded-xl border border-white/[0.08]">
                   {(
                     [
@@ -1199,6 +1138,8 @@ export const ProfilePage: React.FC = () => {
                 </div>
               </div>
 
+              <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-7">
+              <div>
               <div className="flex items-center gap-3 flex-wrap">
                 <div className="flex items-baseline gap-1.5">
                   <span className="text-5xl font-black font-mono text-emerald-400 leading-none">{period.wins}</span>
@@ -1220,7 +1161,7 @@ export const ProfilePage: React.FC = () => {
                   Sin partidas {chartMode === 'ranked' ? 'Ranked' : chartMode === 'turbo' ? 'Turbo' : ''} en los últimos {chartDays} días.
                 </p>
               ) : (
-                <div className={`flex items-end mt-5 ${chartDays <= 7 ? 'gap-2' : 'gap-1'}`} style={{ height: '110px' }} data-no-swipe>
+                <div className={`flex items-end mt-5 h-[110px] lg:h-[148px] ${chartDays <= 7 ? 'gap-2 lg:gap-3' : 'gap-1 lg:gap-1.5'}`} data-no-swipe>
                   {period.days.map((day) => {
                     const total = day.wins + day.losses;
                     const hPct = total > 0 ? Math.max(14, Math.round((total / period.maxDayTotal) * 100)) : 4;
@@ -1254,8 +1195,9 @@ export const ProfilePage: React.FC = () => {
                 </div>
               )}
 
+              </div>
               {(period.bestHero || period.worstHero) && (
-                <div className="mt-4 pt-3 border-t border-white/[0.06] space-y-2.5">
+                <div className="mt-4 pt-3 border-t border-white/[0.06] space-y-2.5 lg:mt-0 lg:pt-0 lg:border-t-0 lg:border-l lg:border-white/[0.06] lg:pl-7 flex flex-col justify-center lg:space-y-4">
                   {period.bestHero && (
                     <div className="flex items-center gap-3">
                       {resolveHeroPortraitUrl(heroes, period.bestHero.heroId) ? (
@@ -1282,117 +1224,10 @@ export const ProfilePage: React.FC = () => {
                   )}
                 </div>
               )}
+              </div>
             </div>
           </div>
 
-          {/* Activity Chart — Dota Plus style (desktop) */}
-          <div className="order-6 df-card rounded-2xl p-4 lg:p-5 shadow-xl hidden lg:block">
-            <div className="flex items-start justify-between gap-3 mb-5 flex-wrap">
-              <div>
-                <div className="flex items-baseline gap-2">
-                  <span className="text-4xl font-black font-mono text-emerald-400 leading-none">{chartData.wins}</span>
-                  <span className="text-3xl font-black text-slate-500 leading-none">–</span>
-                  <span className="text-4xl font-black font-mono text-rose-400 leading-none">{chartData.losses}</span>
-                </div>
-                <div className="text-xs font-mono mt-1.5">
-                  <span className={chartData.wr >= 50 ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold'}>
-                    {chartData.wr}% de victorias
-                  </span>
-                  <span className="ml-2 text-slate-500">
-                    {chartMode === 'ranked' ? '· Ranked ' : chartMode === 'turbo' ? '· Turbo ' : ''}· últimos {chartDays} días
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 flex-wrap">
-                <div className="flex items-center gap-0.5 bg-[#0d0b09] p-1 rounded-xl border border-white/[0.08]">
-                  {(
-                    [
-                      { id: 'all', label: 'Todos' },
-                      { id: 'ranked', label: 'Ranked' },
-                      { id: 'turbo', label: 'Turbo' },
-                    ] as const
-                  ).map((mode) => (
-                    <button
-                      key={mode.id}
-                      type="button"
-                      onClick={() => setChartMode(mode.id)}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
-                        chartMode === mode.id
-                          ? 'bg-sky-500 text-slate-950 font-black shadow-sm'
-                          : 'text-slate-400 hover:text-white'
-                      }`}
-                    >
-                      {mode.label}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="flex items-center gap-0.5 bg-[#0d0b09] p-1 rounded-xl border border-white/[0.08]">
-                  {([7, 14, 21, 30] as const).map((d) => (
-                    <button
-                      key={d}
-                      type="button"
-                      onClick={() => setChartDays(d)}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
-                        chartDays === d
-                          ? 'bg-amber-500 text-slate-950 font-black shadow-sm'
-                          : 'text-slate-400 hover:text-white'
-                      }`}
-                    >
-                      {d}d
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-end gap-[4px] overflow-x-auto" style={{ height: '90px' }}>
-              {chartData.daysMap.map((day, idx) => {
-                const total = day.wins + day.losses;
-                const hPct = total > 0 ? Math.max(20, Math.round((total / chartData.maxDay) * 100)) : 5;
-                const winPct = total > 0 ? Math.round((day.wins / total) * 100) : 0;
-                const lossPct = 100 - winPct;
-                const minW = chartDays <= 7 ? 36 : chartDays <= 14 ? 24 : chartDays <= 21 ? 18 : 14;
-                return (
-                  <div
-                    key={idx}
-                    className="flex flex-col items-center gap-[4px] flex-1 h-full justify-end"
-                    style={{ minWidth: minW }}
-                  >
-                    <div
-                      className="w-full rounded-[6px] overflow-hidden flex flex-col"
-                      style={{ height: `${hPct}%` }}
-                      title={`${day.label}: ${day.wins}V – ${day.losses}D`}
-                    >
-                      {total > 0 ? (
-                        <>
-                          <div className="w-full bg-rose-500" style={{ height: `${lossPct}%` }} />
-                          <div className="w-full bg-emerald-500 flex-1" style={{ height: `${winPct}%` }} />
-                        </>
-                      ) : (
-                        <div className="w-full h-full bg-slate-800/40" />
-                      )}
-                    </div>
-                    <span className={`font-mono text-slate-500 leading-none select-none ${chartDays <= 7 ? 'text-[10px]' : chartDays <= 14 ? 'text-[9px]' : 'text-[8px]'}`}>
-                      {day.label}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="flex items-center gap-4 mt-3 text-[11px] font-mono text-slate-500">
-              <span className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500 inline-block" />
-                Victoria
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-sm bg-rose-500 inline-block" />
-                Derrota
-              </span>
-            </div>
-          </div>
           {/* Racha de Resultados (últimas 20 partidas) + Balance V/D + Tilt Detector */}
           {matches.length > 0 && (
             <div className="order-7 df-card rounded-2xl p-4 lg:p-5 shadow-xl space-y-3">

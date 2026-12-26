@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  resolveDragDirection,
+  resolveKeyboardDirection,
   resolveSwipeDirection,
   SwipeNavGate,
   SWIPE_NAV_LOCK_MS,
@@ -54,4 +56,21 @@ test('gate: one navigation per gesture, lock drops duplicates, then frees', () =
   assert.equal(gate.isLocked(1000 + SWIPE_NAV_LOCK_MS), false);
   assert.equal(gate.tryAcquire(1000 + SWIPE_NAV_LOCK_MS), true); // deliberate second swipe
   assert.equal(gate.tryAcquire(1000 + SWIPE_NAV_LOCK_MS + 50), false);
+});
+
+test('desktop drag: longer threshold, horizontal dominance', () => {
+  assert.equal(resolveDragDirection(-140, 20), 'next');
+  assert.equal(resolveDragDirection(140, -20), 'prev');
+  assert.equal(resolveDragDirection(-80, 0), null); // below drag threshold
+  assert.equal(resolveDragDirection(-120, 90), null); // diagonal / text selection
+  assert.equal(resolveDragDirection(0, 160), null);
+});
+
+test('desktop arrow keys navigate unless typing or modified', () => {
+  assert.equal(resolveKeyboardDirection('ArrowRight'), 'next');
+  assert.equal(resolveKeyboardDirection('ArrowLeft'), 'prev');
+  assert.equal(resolveKeyboardDirection('ArrowRight', { typing: true }), null);
+  assert.equal(resolveKeyboardDirection('ArrowLeft', { modifier: true }), null);
+  assert.equal(resolveKeyboardDirection('ArrowUp'), null);
+  assert.equal(resolveKeyboardDirection('a'), null);
 });

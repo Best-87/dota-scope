@@ -191,7 +191,7 @@ export const HeroesPage: React.FC = () => {
                 key={heroId}
                 className="df-card overflow-hidden hover:border-[#D6AD55]/60 hover:-translate-y-0.5 transition-all group flex flex-col"
               >
-                <div className="relative h-24 sm:h-36 lg:h-44 overflow-hidden bg-[radial-gradient(circle_at_50%_20%,rgba(214,173,85,0.22),transparent_65%),linear-gradient(180deg,#241c12,#0d0b09)]">
+                <div className="relative h-24 sm:h-36 lg:h-36 overflow-hidden bg-[radial-gradient(circle_at_50%_20%,rgba(214,173,85,0.22),transparent_65%),linear-gradient(180deg,#241c12,#0d0b09)]">
                   {artUrl && (
                     <img
                       src={artUrl}
