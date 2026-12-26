@@ -20,6 +20,7 @@ import {
   type NotifPermission,
   type NotificationPreferences,
 } from '../utils/notifications';
+import { getStoredFcmToken, initNativePush, isNativeApp, registerNativePush } from '../native/push';
 
 export type { NotifPermission, DotaNotification, NotificationPreferences };
 export { resolveNotificationRoute };
@@ -31,6 +32,8 @@ export interface NotificationContextValue {
   unreadCount: number;
   activeToast: DotaNotification | null;
   currentAccountId: number | null;
+  isNativeApp: boolean;
+  nativeToken: string | null;
   setCurrentAccountId: (id: number | null) => void;
   updatePreference: <K extends keyof NotificationPreferences>(
     key: K,
@@ -94,7 +97,9 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
     }
   });
 
+  const [nativeToken, setNativeToken] = useState<string | null>(() => getStoredFcmToken());
   const [permission, setPermission] = useState<NotifPermission>(() => {
+    if (isNativeApp()) return getStoredFcmToken() ? 'granted' : 'default';
     if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
     return Notification.permission as NotifPermission;
   });
@@ -235,6 +240,11 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
   );
 
   const requestPermission = useCallback(async (): Promise<NotifPermission> => {
+    if (isNativeApp()) {
+      const result = await registerNativePush();
+      setPermission(result);
+      return result;
+    }
     if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
     if (Notification.permission === 'granted') {
       setPermission('granted');
@@ -373,6 +383,48 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
     [currentAccountId, preferences, scheduleToastDismiss]
   );
 
+  const sendNotificationRef = useRef(sendNotification);
+  sendNotificationRef.current = sendNotification;
+
+  // APK (Capacitor/FCM): token, primer plano y toque que abre la partida.
+  useEffect(() => {
+    if (!isNativeApp()) return;
+    let cleanup: (() => void) | undefined;
+    let cancelled = false;
+    const routeFromData = (data: Record<string, string>) => {
+      if (data.route?.startsWith('/')) return data.route;
+      const matchId = Number(data.matchId);
+      if (Number.isFinite(matchId) && matchId > 0) return `/match/${matchId}`;
+      const accountId = Number(data.accountId);
+      if (Number.isFinite(accountId) && accountId > 0) return `/dashboard/${accountId}`;
+      return null;
+    };
+    void initNativePush({
+      onToken: (token) => {
+        setNativeToken(token);
+        setPermission('granted');
+      },
+      onForeground: ({ title, body, data }) => {
+        sendNotificationRef.current(title, body, {
+          tag: data.tag || 'push',
+          silent: true,
+          data: { ...data, matchId: data.matchId ? Number(data.matchId) : undefined },
+        });
+      },
+      onTap: ({ data }) => {
+        const route = routeFromData(data);
+        if (route) window.location.hash = `#${route}`;
+      },
+    }).then((fn) => {
+      if (cancelled) fn();
+      else cleanup = fn;
+    });
+    return () => {
+      cancelled = true;
+      cleanup?.();
+    };
+  }, []);
+
   const markRead = useCallback(
     (id: string) => {
       setNotifications((prev) => {
@@ -430,6 +482,8 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
       unreadCount,
       activeToast,
       currentAccountId,
+      isNativeApp: isNativeApp(),
+      nativeToken,
       setCurrentAccountId,
       updatePreference,
       requestPermission,
@@ -448,6 +502,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
       unreadCount,
       activeToast,
       currentAccountId,
+      nativeToken,
       updatePreference,
       requestPermission,
       sendNotification,

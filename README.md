@@ -70,3 +70,11 @@ npm run build
 - Avisos: nueva partida finalizada, análisis (parseo) listo y cambio de rango/medalla, con vibración y clic que abre la partida/perfil. Interruptores por categoría en ⚙️ del panel.
 - Iconos: se regeneran en cada build con `npm run icons` (`scripts/generate-icons.mjs`), sin dependencias.
 - Límites honestos: no hay servidor push. Con la app abierta se detecta cada ~45 s; con la app instalada, el service worker vigila en segundo plano y Periodic Background Sync (Chrome Android, si el navegador lo concede) revisa periódicamente. Si el sistema mata el proceso y no concede sync, el aviso llega al volver a abrir la app. En iOS hace falta instalar la PWA en pantalla de inicio (16.4+).
+
+## APK Android (Capacitor) + push FCM
+
+- App nativa con Capacitor: `appId com.best87.dotascope`, proyecto en `android/`.
+- `android/app/google-services.json` incluido (proyecto Firebase `dotascope-56879`); en CI puede inyectarse desde el secreto `GOOGLE_SERVICES_JSON`.
+- Push: plugin `@capacitor/push-notifications`; en la campana de la APK se ve y copia el token FCM.
+- Servidor push: `scripts/push-check.mjs` en GitHub Actions cada 15 min (`.github/workflows/push-cron.yml`). Secretos: `FIREBASE_SERVICE_ACCOUNT`, `FCM_TOKENS`, `STEAM_ACCOUNT_ID`.
+- APK debug: workflow `.github/workflows/android.yml`, artefacto `dotascope-apk`.

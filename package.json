@@ -9,9 +9,13 @@
     "test": "node scripts/run-tests.mjs",
     "build": "npm run icons && npm test && node ./node_modules/typescript/bin/tsc -b && node ./node_modules/vite/bin/vite.js build",
     "preview": "vite preview",
-    "icons": "node scripts/generate-icons.mjs"
+    "icons": "node scripts/generate-icons.mjs",
+    "cap:sync": "npm run build && cap sync android",
+    "push:check": "node scripts/push-check.mjs"
   },
   "dependencies": {
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/push-notifications": "^9.0.3",
     "@google/genai": "^2.31.0",
     "lucide-react": "^0.500.0",
     "react": "^19.1.0",
@@ -20,6 +24,8 @@
     "recharts": "^2.15.0"
   },
   "devDependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/cli": "^9.2.1",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^4.5.0",

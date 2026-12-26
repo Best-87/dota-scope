@@ -83,6 +83,8 @@ export const NotificationPanel: React.FC = () => {
     notifications,
     unreadCount,
     currentAccountId,
+    isNativeApp,
+    nativeToken,
     updatePreference,
     requestPermission,
     markRead,
@@ -95,6 +97,7 @@ export const NotificationPanel: React.FC = () => {
   const [open, setOpen] = useState(false);
   const [showPrefs, setShowPrefs] = useState(false);
   const [testFeedback, setTestFeedback] = useState<string | null>(null);
+  const [tokenCopied, setTokenCopied] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
 
   // Close on outside click
@@ -257,6 +260,31 @@ export const NotificationPanel: React.FC = () => {
               Probar Alerta
             </button>
           </div>
+
+          {isNativeApp && (
+            <div className="px-4 py-2 bg-slate-900 border-b border-slate-800 flex items-center gap-2">
+              <span className="text-[10px] text-gray-400 font-mono truncate flex-1">
+                {nativeToken ? `Token FCM: ${nativeToken.slice(0, 18)}…` : 'Token FCM: activa Push para generarlo'}
+              </span>
+              {nativeToken && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(nativeToken);
+                      setTokenCopied(true);
+                      setTimeout(() => setTokenCopied(false), 2000);
+                    } catch {
+                      setTokenCopied(false);
+                    }
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-xs font-semibold transition shrink-0"
+                >
+                  {tokenCopied ? '¡Copiado!' : 'Copiar token'}
+                </button>
+              )}
+            </div>
+          )}
 
           {testFeedback && (
             <div className="px-4 py-2 bg-amber-500/10 border-b border-amber-500/30 text-[11px] text-amber-200">
