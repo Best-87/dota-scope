@@ -1,3 +1,6 @@
+export const NOTIFICATION_ICON = 'icons/icon-192.png';
+export const NOTIFICATION_BADGE = 'icons/badge-96.png';
+
 export type NotifPermission = 'default' | 'granted' | 'denied' | 'unsupported';
 
 export interface DotaNotification {
@@ -16,6 +19,7 @@ export interface NotificationPreferences {
   newMatches: boolean;
   parsedReplays: boolean;
   systemUpdates: boolean;
+  rankChanges: boolean;
   vibration: boolean;
 }
 
@@ -23,6 +27,7 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPreferences = {
   newMatches: true,
   parsedReplays: true,
   systemUpdates: true,
+  rankChanges: true,
   vibration: true,
 };
 
@@ -38,6 +43,7 @@ export function loadNotificationPreferences(): NotificationPreferences {
       newMatches: typeof parsed.newMatches === 'boolean' ? parsed.newMatches : true,
       parsedReplays: typeof parsed.parsedReplays === 'boolean' ? parsed.parsedReplays : true,
       systemUpdates: typeof parsed.systemUpdates === 'boolean' ? parsed.systemUpdates : true,
+      rankChanges: typeof parsed.rankChanges === 'boolean' ? parsed.rankChanges : true,
       vibration: typeof parsed.vibration === 'boolean' ? parsed.vibration : true,
     };
   } catch {
@@ -65,6 +71,7 @@ export function shouldSendNotificationByPrefs(
   const t = tag ?? '';
   if (t === 'test') return true;
   if (t.includes('new_match')) return prefs.newMatches;
+  if (t.includes('rank_change')) return prefs.rankChanges;
   if (t.includes('parsed') || t.includes('parse_requested')) return prefs.parsedReplays;
   if (t.includes('update') || t.includes('goal') || t.includes('system')) {
     return prefs.systemUpdates;
@@ -113,7 +120,7 @@ export function resolveNotificationRoute(notif: DotaNotification): string | null
   const t = notif.tag ?? '';
   const accountId = notif.data?.accountId ?? notif.accountId;
   if (typeof accountId === 'number' && Number.isFinite(accountId) && accountId > 0) {
-    if (t.includes('profile') || t.includes('goal')) {
+    if (t.includes('profile') || t.includes('goal') || t.includes('rank_change')) {
       return `/profile/${accountId}`;
     }
     if (t.includes('dashboard') || t.includes('test')) {

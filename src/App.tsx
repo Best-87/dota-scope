@@ -9,6 +9,7 @@ import { usePushNotifications } from './hooks/usePushNotifications';
 import { useMatchPoller } from './hooks/useMatchPoller';
 import type { RecentMatch } from './api/types';
 import { getHeroNameById } from './utils/constants';
+import { getRankName } from './utils/formatting';
 
 // Lazy-load heavier routes to make initial bundle tiny & startup instant
 const HeroesPage = lazy(() => import('./pages/HeroesPage'));
@@ -71,12 +72,22 @@ const MatchNotificationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     );
   }, [sendNotification, accountId]);
 
+  const onRankChange = useCallback((previous: number, current: number) => {
+    const up = current > previous;
+    sendNotification(
+      up ? `🏅 ¡Subiste de rango: ${getRankName(current)}!` : `🏅 Cambio de rango: ${getRankName(current)}`,
+      `Tu medalla pasó de ${getRankName(previous)} a ${getRankName(current)}.`,
+      { tag: `rank_change_${current}`, accountId, data: { accountId } }
+    );
+  }, [sendNotification, accountId]);
+
   useMatchPoller({
     accountId,
     enabled: Boolean(accountId),
     intervalMs: 45 * 1000, // Every 45s for faster mobile response
     onNewMatch,
     onMatchParsed,
+    onRankChange,
   });
 
   return <>{children}</>;

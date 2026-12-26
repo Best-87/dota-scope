@@ -72,6 +72,7 @@ test('shouldSendNotificationByPrefs filtra categorías según preferencias y per
       newMatches: false,
       parsedReplays: false,
       systemUpdates: false,
+      rankChanges: false,
       vibration: false,
     }),
     true
@@ -150,4 +151,16 @@ test('countStandingTowers cuenta las torres en pie sobre 11 bits', () => {
   assert.equal(countStandingTowers(0), 0);
   assert.equal(countStandingTowers(0b00000000111), 3);
   assert.equal(countStandingTowers(null), null);
+});
+
+test('shouldSendNotificationByPrefs respeta el interruptor de cambios de rango', () => {
+  assert.equal(shouldSendNotificationByPrefs('rank_change_63', DEFAULT_NOTIFICATION_PREFS), true);
+  assert.equal(
+    shouldSendNotificationByPrefs('rank_change_63', { ...DEFAULT_NOTIFICATION_PREFS, rankChanges: false }),
+    false
+  );
+  assert.equal(
+    resolveNotificationRoute(makeNotif({ tag: 'rank_change_63', accountId: 555 })),
+    '/profile/555'
+  );
 });

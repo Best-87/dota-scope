@@ -10,6 +10,8 @@ import React, {
 } from 'react';
 import {
   loadNotificationPreferences,
+  NOTIFICATION_BADGE,
+  NOTIFICATION_ICON,
   mergeNotificationWithDedup,
   resolveNotificationRoute,
   saveNotificationPreferences,
@@ -51,7 +53,7 @@ export interface NotificationContextValue {
   markAllRead: () => void;
   removeNotification: (id: string) => void;
   clearAll: () => void;
-  testNotification: () => void;
+  testNotification: () => Promise<NotifPermission>;
 }
 
 const NOTIF_STORE_PREFIX = 'dotascope_notifications_u_';
@@ -196,7 +198,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
         accountId: targetUser,
         title: p.title || 'DotaScope',
         body: p.body || '',
-        icon: './icons/icon-192.png',
+        icon: NOTIFICATION_ICON,
         tag: p.tag,
         data: p.data,
         timestamp: p.timestamp || Date.now(),
@@ -278,7 +280,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
         accountId: targetUser,
         title,
         body,
-        icon: options?.icon ?? './icons/icon-192.png',
+        icon: options?.icon ?? NOTIFICATION_ICON,
         tag: options?.tag,
         data: options?.data,
         timestamp: Date.now(),
@@ -321,18 +323,22 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
         ...(options?.data || {}),
       };
 
+      const assetUrl = (rel: string) =>
+        typeof window !== 'undefined' ? new URL(rel, appBase).href : rel;
       if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
         navigator.serviceWorker.ready
           .then((reg) => {
             if (reg.showNotification && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
               reg.showNotification(title, {
                 body,
-                icon: notif.icon,
-                badge: './icons/badge-96.png',
+                icon: assetUrl(notif.icon ?? NOTIFICATION_ICON),
+                badge: assetUrl(NOTIFICATION_BADGE),
+                vibrate: preferences.vibration && !options?.silent ? [200, 100, 200] : undefined,
+                actions: [{ action: 'open', title: 'Abrir DotaScope' }],
                 tag: options?.tag || `dota_${targetUser || 'general'}_${Date.now()}`,
                 renotify: true,
                 requireInteraction: false,
-                silent: options?.silent ?? !preferences.vibration,
+                silent: options?.silent ?? false,
                 data: swData,
                 timestamp: Date.now(),
               } as NotificationOptions);
@@ -347,7 +353,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
         try {
           const n = new Notification(title, {
             body,
-            icon: notif.icon,
+            icon: assetUrl(notif.icon ?? NOTIFICATION_ICON),
             tag: options?.tag,
             silent: options?.silent ?? false,
             data: swData,
@@ -404,13 +410,17 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
     dismissToast();
   }, [currentAccountId, dismissToast]);
 
-  const testNotification = useCallback(() => {
+  const testNotification = useCallback(async (): Promise<NotifPermission> => {
+    const perm = await requestPermission();
     sendNotification(
-      '🧪 Alerta de Prueba Activa',
-      'Notificaciones operativas: recibirás avisos cuando termine una partida o se complete el parseo en OpenDota.',
+      'DotaScope — Notificaciones activas',
+      perm === 'granted'
+        ? 'Así se verán los avisos de nuevas partidas, análisis listos y cambios de rango.'
+        : 'Sin permiso del sistema solo verás alertas dentro de la app. Actívalas en los ajustes del sitio.',
       { tag: 'test', accountId: currentAccountId }
     );
-  }, [sendNotification, currentAccountId]);
+    return perm;
+  }, [sendNotification, currentAccountId, requestPermission]);
 
   const value = useMemo(
     () => ({

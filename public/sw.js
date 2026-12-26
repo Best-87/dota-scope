@@ -12,6 +12,8 @@ const STATIC_ASSETS = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/badge-96.png',
+  './icons/icon-maskable-192.png',
+  './icons/icon-maskable-512.png',
   './icons/apple-touch-icon.png'
 ];
 
@@ -35,7 +37,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) => {
       return Promise.all(
         keys.map((key) => {
-          if (key !== CACHE_NAME) {
+          if (key !== CACHE_NAME && key !== 'dotascope-sw-state') {
             console.log('[SW] Purging outdated cache:', key);
             return caches.delete(key);
           }
@@ -58,6 +60,31 @@ self.addEventListener('activate', (event) => {
 let monitoredAccountId = null;
 let lastKnownMatchId = null;
 let knownParsedMatches = [];
+
+// El SW puede reiniciarse: el estado de monitoreo se persiste en Cache Storage
+// para que Periodic Background Sync sepa qué cuenta vigilar sin abrir la app.
+const STATE_CACHE = 'dotascope-sw-state';
+const STATE_URL = new URL('__sw_state__', self.registration.scope).href;
+async function persistSwState() {
+  try {
+    const cache = await caches.open(STATE_CACHE);
+    await cache.put(STATE_URL, new Response(JSON.stringify({
+      monitoredAccountId, lastKnownMatchId, knownParsedMatches,
+    }), { headers: { 'Content-Type': 'application/json' } }));
+  } catch { /* ignore */ }
+}
+async function restoreSwState() {
+  if (monitoredAccountId) return;
+  try {
+    const cache = await caches.open(STATE_CACHE);
+    const res = await cache.match(STATE_URL);
+    if (!res) return;
+    const st = await res.json();
+    monitoredAccountId = st.monitoredAccountId ?? null;
+    lastKnownMatchId = st.lastKnownMatchId ?? null;
+    knownParsedMatches = Array.isArray(st.knownParsedMatches) ? st.knownParsedMatches : [];
+  } catch { /* ignore */ }
+}
 
 const HERO_NAMES = {
   1: "Anti-Mage", 2: "Axe", 3: "Bane", 4: "Bloodseeker", 5: "Crystal Maiden", 6: "Drow Ranger",
@@ -120,6 +147,7 @@ async function notifyClientsOfEmission(payload) {
 }
 
 async function checkMatchesInBackground() {
+  await restoreSwState();
   if (!monitoredAccountId) return;
 
   // Si hay una pestaña visible en primer plano, useMatchPoller ya consulta y notifica sin duplicar
@@ -177,8 +205,8 @@ async function checkMatchesInBackground() {
           const appUrl = new URL(`#/match/${m.match_id}`, self.registration.scope).href;
           await self.registration.showNotification(title, {
             body,
-            icon: './icons/icon-192.png',
-            badge: './icons/badge-96.png',
+            icon: new URL('icons/icon-192.png', self.registration.scope).href,
+            badge: new URL('icons/badge-96.png', self.registration.scope).href,
             tag,
             renotify: true,
             data: { url: appUrl, matchId: m.match_id, accountId: monitoredAccountId },
@@ -196,6 +224,7 @@ async function checkMatchesInBackground() {
           });
         }
         lastKnownMatchId = newest.match_id;
+        void persistSwState();
       }
 
       for (const m of matches.slice(0, 8)) {
@@ -209,8 +238,8 @@ async function checkMatchesInBackground() {
 
           await self.registration.showNotification(title, {
             body,
-            icon: './icons/icon-192.png',
-            badge: './icons/badge-96.png',
+            icon: new URL('icons/icon-192.png', self.registration.scope).href,
+            badge: new URL('icons/badge-96.png', self.registration.scope).href,
             tag,
             renotify: true,
             data: { url: appUrl, matchId: m.match_id, accountId: monitoredAccountId },
@@ -229,6 +258,7 @@ async function checkMatchesInBackground() {
         }
       }
       knownParsedMatches = knownParsedMatches.slice(-50);
+      void persistSwState();
     } catch (e) {
       // Silent fail in background network glitches
     } finally {
@@ -263,6 +293,7 @@ self.addEventListener('message', (event) => {
     } else if (event.data.lastMatchId) {
       lastKnownMatchId = event.data.lastMatchId;
     }
+    void persistSwState();
     if (monitoredAccountId) {
       startSwPolling();
       checkMatchesInBackground();
@@ -283,6 +314,7 @@ self.addEventListener('message', (event) => {
         const merged = new Set([...knownParsedMatches, ...knownParsed]);
         knownParsedMatches = Array.from(merged).slice(-50);
       }
+      void persistSwState();
     }
   }
 });
@@ -315,8 +347,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title || 'DotaScope', {
       body: data.body,
-      icon: './icons/icon-192.png',
-      badge: './icons/badge-96.png',
+      icon: new URL('icons/icon-192.png', self.registration.scope).href,
+      badge: new URL('icons/badge-96.png', self.registration.scope).href,
       tag: data.tag || `dotascope-${Date.now()}`,
       renotify: true,
       data: { url: targetUrl, matchId: data.matchId, accountId: data.accountId },
@@ -340,10 +372,8 @@ self.addEventListener('notificationclick', (event) => {
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
         if ('focus' in client) {
-          if ('navigate' in client) {
-            client.navigate(targetUrl);
-          }
-          return client.focus();
+          const nav = 'navigate' in client ? client.navigate(targetUrl).catch(() => client) : Promise.resolve(client);
+          return nav.then((c) => (c || client).focus());
         }
       }
       if (self.clients.openWindow) {

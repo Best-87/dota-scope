@@ -1,5 +1,5 @@
 import { useEffect, useRef, useCallback } from 'react';
-import { getRecentMatches } from '../api/opendota';
+import { getPlayer, getRecentMatches } from '../api/opendota';
 import type { RecentMatch } from '../api/types';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -10,6 +10,7 @@ export interface MatchPollerOptions {
   intervalMs?: number; // default 1 min
   onNewMatch: (match: RecentMatch) => void;
   onMatchParsed: (match: RecentMatch) => void;
+  onRankChange?: (previous: number, current: number) => void;
 }
 
 const POLL_PREFIX = 'dotascope_poller_state_u_';
@@ -18,6 +19,7 @@ interface PollerState {
   lastMatchId: number | null;
   lastChecked: number;
   knownParsed: number[]; // match IDs already seen as parsed
+  lastRankTier?: number | null;
 }
 
 function loadState(accountId: number | null): PollerState {
@@ -66,12 +68,14 @@ export function useMatchPoller({
   intervalMs = 60 * 1000,
   onNewMatch,
   onMatchParsed,
+  onRankChange,
 }: MatchPollerOptions) {
   const stateRef = useRef<PollerState>(loadState(accountId));
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const catchupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onNewMatchRef = useRef(onNewMatch);
   const onMatchParsedRef = useRef(onMatchParsed);
+  const onRankChangeRef = useRef(onRankChange);
   const initialized = useRef(false);
 
   // Reload state whenever accountId changes
@@ -86,6 +90,10 @@ export function useMatchPoller({
   useEffect(() => {
     onMatchParsedRef.current = onMatchParsed;
   }, [onMatchParsed]);
+
+  useEffect(() => {
+    onRankChangeRef.current = onRankChange;
+  }, [onRankChange]);
 
   const poll = useCallback(async () => {
     if (!accountId) return;
@@ -113,6 +121,20 @@ export function useMatchPoller({
           onMatchParsedRef.current(m);
         }
       });
+
+      // Cambio de rango/medalla (rank_tier de OpenDota)
+      try {
+        const player = await getPlayer(accountId);
+        const rank = typeof player.rank_tier === 'number' && player.rank_tier > 0 ? player.rank_tier : null;
+        if (rank !== null) {
+          if (state.lastRankTier != null && rank !== state.lastRankTier) {
+            onRankChangeRef.current?.(state.lastRankTier, rank);
+          }
+          state.lastRankTier = rank;
+        }
+      } catch {
+        // Sin dato de rango en este ciclo
+      }
 
       state.lastMatchId = newest.match_id;
       state.lastChecked = Date.now();
