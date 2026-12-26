@@ -12,6 +12,7 @@ import {
   BarChart3,
   Compass,
   History,
+  Award,
 } from 'lucide-react';
 import { usePlayerContext } from '../../context/PlayerContext';
 
@@ -40,6 +41,13 @@ export const Sidebar: React.FC = () => {
       icon: History,
       disabled: !activeId,
       active: onProfile && tab === 'history',
+    },
+    {
+      to: activeId ? `/profile/${activeId}?tab=battlereport` : '/search',
+      label: 'Battle Report',
+      icon: Award,
+      disabled: !activeId,
+      active: onProfile && tab === 'battlereport',
     },
     {
       to: activeId ? `/heroes/${activeId}` : '/search',
@@ -75,7 +83,7 @@ export const Sidebar: React.FC = () => {
   ];
 
   const itemClass = (active: boolean, disabled: boolean) =>
-    `flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[13px] font-semibold transition-all duration-200 group relative min-h-[42px] ${
+    `flex items-center gap-3 px-3.5 py-2 rounded-lg text-[13px] font-semibold transition-all duration-200 group relative min-h-[38px] ${
       disabled
         ? 'text-[#A6A09A]/35 cursor-not-allowed opacity-40 pointer-events-none'
         : active
@@ -84,11 +92,11 @@ export const Sidebar: React.FC = () => {
     }`;
 
   return (
-    <aside className="hidden sm:flex w-[68px] lg:w-56 bg-[#0B0A08]/97 border-r border-[#D6AD55]/22 flex-col py-5 px-2.5 lg:px-3.5 flex-shrink-0 sticky top-0 h-screen overflow-y-auto">
+    <aside className="hidden sm:flex w-[68px] lg:w-56 bg-[#0B0A08]/97 border-r border-[#D6AD55]/22 flex-col py-4 px-2.5 lg:px-3.5 flex-shrink-0 sticky top-0 h-screen overflow-y-auto">
       {/* Brand */}
       <Link
         to={activeId ? `/profile/${activeId}` : '/search'}
-        className="flex flex-col items-center lg:items-start gap-2 px-1.5 pb-5 mb-4 border-b border-[#D6AD55]/15 group"
+        className="flex flex-col items-center lg:items-start gap-2 px-1.5 pb-4 mb-3 border-b border-[#D6AD55]/15 group"
         title="DotaScope"
       >
         <img
@@ -119,7 +127,7 @@ export const Sidebar: React.FC = () => {
         })}
       </nav>
 
-      <div className="mt-7">
+      <div className="mt-5">
         <div className="hidden lg:block px-3.5 pb-2 text-[10px] font-extrabold text-[#8F6B30] uppercase tracking-[0.2em]">
           Herramientas
         </div>
@@ -143,7 +151,10 @@ export const Sidebar: React.FC = () => {
         </nav>
       </div>
 
-      <div className="mt-auto pt-6">
+      <div className="mt-auto pt-5">
+        <p className="hidden lg:block px-3.5 pb-2.5 text-[10px] leading-relaxed text-[#8F6B30] font-semibold">
+          Usa las flechas ← → o arrastra para cambiar de apartado
+        </p>
         <Link
           to="/search"
           className={itemClass(location.pathname === '/search', false)}

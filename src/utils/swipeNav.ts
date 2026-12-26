@@ -56,6 +56,30 @@ export function resolveSwipeDirection(dx: number, dy: number): 'next' | 'prev' |
   return dx < 0 ? 'next' : 'prev';
 }
 
+/** Desktop mouse-drag adaptation: a longer, clearly horizontal drag. */
+export const DRAG_MIN_DISTANCE_PX = 90;
+
+export function resolveDragDirection(dx: number, dy: number): 'next' | 'prev' | null {
+  if (Math.abs(dx) < DRAG_MIN_DISTANCE_PX) return null;
+  if (Math.abs(dx) <= SWIPE_DOMINANCE_RATIO * Math.abs(dy)) return null;
+  return dx < 0 ? 'next' : 'prev';
+}
+
+/**
+ * Desktop arrow-key adaptation: ArrowRight = next section, ArrowLeft =
+ * previous. Ignored while typing in a field or with modifier keys held
+ * (browser/OS shortcuts keep working).
+ */
+export function resolveKeyboardDirection(
+  key: string,
+  opts: { typing?: boolean; modifier?: boolean } = {}
+): 'next' | 'prev' | null {
+  if (opts.typing || opts.modifier) return null;
+  if (key === 'ArrowRight') return 'next';
+  if (key === 'ArrowLeft') return 'prev';
+  return null;
+}
+
 /** Target section for a swipe from `current`, or null when clamped / unknown. */
 export function swipeTargetSection(
   current: SwipeSectionId | null,

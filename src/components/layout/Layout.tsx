@@ -6,6 +6,8 @@ import MobileNav from './MobileNav';
 import { usePlayerContext } from '../../context/PlayerContext';
 import { NotificationToast } from '../notifications/NotificationToast';
 import {
+  resolveDragDirection,
+  resolveKeyboardDirection,
   resolveSwipeDirection,
   sectionForRoute,
   sectionPath,
@@ -18,7 +20,7 @@ function isSwipeBlockedTarget(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return true;
   if (
     target.closest(
-      'input, select, textarea, button, a, [data-no-swipe], [role="dialog"], [aria-modal="true"]'
+      'input, select, textarea, button, a, [data-no-swipe], [role="dialog"], [aria-modal="true"], [role="slider"], [contenteditable="true"], .recharts-wrapper, canvas'
     )
   ) {
     return true;
@@ -66,12 +68,28 @@ export const Layout: React.FC = () => {
   const swipeGateRef = useRef<SwipeNavGate | null>(null);
   if (!swipeGateRef.current) swipeGateRef.current = new SwipeNavGate();
 
-  // Mobile swipe between sections: Perfil <-> Historial <-> Battle Report
-  // <-> Mis Héroes <-> Análisis Pro (see utils/swipeNav).
+  // Section navigation gestures: mobile touch swipe, desktop mouse drag
+  // and desktop arrow keys — all in the order Perfil <-> Historial <->
+  // Battle Report <-> Mis Héroes <-> Análisis Pro (see utils/swipeNav).
   useEffect(() => {
     const main = mainRef.current;
     if (!main) return;
     const gate = swipeGateRef.current!;
+    const isDesktop = () => window.matchMedia('(min-width: 1024px)').matches;
+
+    const navigateSection = (direction: 'next' | 'prev') => {
+      const { location: loc, routeAccountId: rid, accountId: aid, navigate: nav } =
+        swipeStateRef.current;
+      const tab = new URLSearchParams(loc.search).get('tab');
+      const current = sectionForRoute(loc.pathname, tab);
+      const target = swipeTargetSection(current, direction);
+      const id = rid ? Number(rid) : aid;
+      if (!target || !id || isNaN(id)) return;
+      // Exactly one navigation per gesture: duplicate event delivery or a
+      // second handler pass within the lock window is dropped.
+      if (!gate.tryAcquire(Date.now())) return;
+      nav(sectionPath(target, id));
+    };
 
     const onTouchStart = (e: TouchEvent) => {
       if (e.touches.length !== 1) {
@@ -89,32 +107,62 @@ export const Layout: React.FC = () => {
     const onTouchEnd = (e: TouchEvent) => {
       const start = touchStartRef.current;
       touchStartRef.current = null; // gesture consumed, whatever happens
-      if (!start || start.blocked) return;
-      if (!window.matchMedia('(max-width: 1023px)').matches) return;
+      if (!start || start.blocked || isDesktop()) return;
       const t = e.changedTouches[0];
       if (!t) return;
       const direction = resolveSwipeDirection(t.clientX - start.x, t.clientY - start.y);
-      if (!direction) return;
-      const { location: loc, routeAccountId: rid, accountId: aid, navigate: nav } =
-        swipeStateRef.current;
-      const tab = new URLSearchParams(loc.search).get('tab');
-      const current = sectionForRoute(loc.pathname, tab);
-      const target = swipeTargetSection(current, direction);
-      const id = rid ? Number(rid) : aid;
-      if (!target || !id || isNaN(id)) return;
-      // Exactly one navigation per gesture: duplicate touchend delivery or
-      // a second handler pass within the lock window is dropped.
-      if (!gate.tryAcquire(Date.now())) return;
-      nav(sectionPath(target, id));
+      if (direction) navigateSection(direction);
     };
 
     const onTouchCancel = () => {
       touchStartRef.current = null;
     };
 
-    // Suppress the synthetic click the browser fires after touchend: after
-    // navigating it can land on a link/button of the new section and jump
-    // again. Only clicks inside the lock window are swallowed.
+    // Desktop: horizontal mouse drag on non-interactive content.
+    let dragStart: { x: number; y: number; blocked: boolean } | null = null;
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse' || e.button !== 0 || !isDesktop()) return;
+      dragStart = { x: e.clientX, y: e.clientY, blocked: isSwipeBlockedTarget(e.target) };
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      if (!dragStart || dragStart.blocked) return;
+      const dx = e.clientX - dragStart.x;
+      const dy = e.clientY - dragStart.y;
+      // Clear horizontal drag: stop text selection from fighting the gesture.
+      if (Math.abs(dx) > 12 && Math.abs(dx) > 1.8 * Math.abs(dy)) {
+        main.style.userSelect = 'none';
+        window.getSelection()?.removeAllRanges();
+      }
+    };
+    const endDrag = (e: PointerEvent) => {
+      const start = dragStart;
+      dragStart = null;
+      main.style.userSelect = '';
+      if (!start || start.blocked || !isDesktop()) return;
+      const direction = resolveDragDirection(e.clientX - start.x, e.clientY - start.y);
+      if (direction) navigateSection(direction);
+    };
+    const onPointerCancel = () => {
+      dragStart = null;
+      main.style.userSelect = '';
+    };
+
+    // Desktop: arrow keys, unless typing or a panel/modal is open.
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!isDesktop()) return;
+      const target = e.target as Element | null;
+      const typing = !!target?.closest?.('input, textarea, select, [contenteditable="true"]');
+      if (document.querySelector('[role="dialog"], [aria-modal="true"], [data-swipe-block-open]')) return;
+      const direction = resolveKeyboardDirection(e.key, {
+        typing,
+        modifier: e.ctrlKey || e.metaKey || e.altKey,
+      });
+      if (direction) navigateSection(direction);
+    };
+
+    // Suppress the synthetic click fired after touchend / drag release:
+    // after navigating it can land on a link/button of the new section and
+    // jump again. Only clicks inside the lock window are swallowed.
     const onClickCapture = (e: MouseEvent) => {
       if (gate.isLocked(Date.now())) {
         e.preventDefault();
@@ -125,6 +173,11 @@ export const Layout: React.FC = () => {
     main.addEventListener('touchstart', onTouchStart, { passive: true });
     main.addEventListener('touchend', onTouchEnd, { passive: true });
     main.addEventListener('touchcancel', onTouchCancel, { passive: true });
+    main.addEventListener('pointerdown', onPointerDown);
+    main.addEventListener('pointermove', onPointerMove);
+    main.addEventListener('pointerup', endDrag);
+    main.addEventListener('pointercancel', onPointerCancel);
+    document.addEventListener('keydown', onKeyDown);
     // Document-level: the click-through target may sit outside <main>
     // (bottom nav, header) in the newly rendered section.
     document.addEventListener('click', onClickCapture, { capture: true });
@@ -132,6 +185,11 @@ export const Layout: React.FC = () => {
       main.removeEventListener('touchstart', onTouchStart);
       main.removeEventListener('touchend', onTouchEnd);
       main.removeEventListener('touchcancel', onTouchCancel);
+      main.removeEventListener('pointerdown', onPointerDown);
+      main.removeEventListener('pointermove', onPointerMove);
+      main.removeEventListener('pointerup', endDrag);
+      main.removeEventListener('pointercancel', onPointerCancel);
+      document.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('click', onClickCapture, { capture: true });
     };
   }, []);
@@ -149,7 +207,7 @@ export const Layout: React.FC = () => {
         <Header />
         <main
           ref={mainRef}
-          className="flex-1 w-full max-w-[1500px] mx-auto p-3 sm:p-5 lg:p-8 overflow-x-hidden pb-[76px] sm:pb-10"
+          className="flex-1 w-full max-w-[1500px] mx-auto p-3 sm:p-5 lg:p-6 overflow-x-hidden pb-[76px] sm:pb-10"
         >
           <div key={`${location.pathname}${location.search}`} className="df-page-enter">
             <Outlet />

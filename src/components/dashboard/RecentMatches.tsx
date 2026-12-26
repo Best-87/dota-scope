@@ -43,10 +43,9 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
 }) => {
   const { getHeroName } = useConstants();
   const [filter, setFilter] = useState<'all' | 'win' | 'loss'>('all');
-  // Historial perf: render matches incrementally on mobile/tablet instead of
-  // mounting all ~200 cards (+ the desktop table) at once.
-  const PAGE_SIZE = 30;
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  // Historial perf: render matches incrementally instead of mounting all
+  // ~200 rows at once — 30 on mobile/tablet, 50 on desktop.
+  const [visibleCount, setVisibleCount] = useState(30);
   const [viewportWidth, setViewportWidth] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth : 1280
   );
@@ -57,6 +56,10 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
   }, []);
   const isCardLayout = viewportWidth < 768;
   const isDesktop = viewportWidth >= 1024;
+  const pageSize = isDesktop ? 50 : 30;
+  useEffect(() => {
+    setVisibleCount(pageSize);
+  }, [pageSize]);
   const [parseStates, setParseStates] = useState<
     Record<number, 'idle' | 'requesting' | 'polling' | 'parsed' | 'error'>
   >({});
@@ -182,17 +185,17 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
       }),
     [matches, filter]
   );
-  const visibleMatches = isDesktop ? filteredMatches : filteredMatches.slice(0, visibleCount);
+  const visibleMatches = filteredMatches.slice(0, visibleCount);
   const hasHiddenMatches = visibleMatches.length < filteredMatches.length;
 
   const changeFilter = (next: 'all' | 'win' | 'loss') => {
     setFilter(next);
-    setVisibleCount(PAGE_SIZE);
+    setVisibleCount(pageSize);
   };
 
   return (
     <div className="df-card p-4 sm:p-6 shadow-xl transition-all duration-300">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 lg:gap-4 mb-3 lg:mb-6">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 lg:gap-4 mb-3 lg:mb-4">
         <div className="flex items-center gap-3">
           <div className="p-2 rounded-lg bg-[#D6AD55]/12 border border-[#D6AD55]/35">
             <Swords className="w-5 h-5 text-amber-400" />
@@ -483,11 +486,11 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
 
           )}
 
-          {/* Reveal more already-loaded matches (mobile/tablet) */}
+          {/* Reveal more already-loaded matches */}
           {hasHiddenMatches && (
             <div className="mt-5 pt-4 border-t border-[#D6AD55]/18 text-center">
               <button
-                onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
+                onClick={() => setVisibleCount((c) => c + pageSize)}
                 className="px-6 py-2.5 min-h-[44px] rounded-xl bg-[#171310] hover:bg-[#201912] border border-[#D6AD55]/35 hover:border-[#D6AD55]/65 text-[#E3C078] font-bold text-xs transition-all shadow-md inline-flex items-center gap-2 cursor-pointer"
               >
                 <span>

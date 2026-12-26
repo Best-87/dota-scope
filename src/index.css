@@ -543,13 +543,50 @@ body {
   .df-tab svg { display: none; }
 }
 
-/* Section enter transition (mobile swipe navigation) */
-@media (max-width: 1023px) {
-  @keyframes df-page-enter {
-    from { opacity: 0; transform: translateX(14px); }
-    to { opacity: 1; transform: translateX(0); }
-  }
-  .df-page-enter { animation: df-page-enter 180ms ease-out; }
+/* Section enter transition (swipe / drag / arrow-key navigation) */
+@keyframes df-page-enter {
+  from { opacity: 0; transform: translateX(14px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.df-page-enter { animation: df-page-enter 180ms ease-out; }
+
+/* ==========================================================================
+   Compact desktop density (>=1024px): the mobile compact pass adapted to
+   wide screens — moderately tighter padding/gaps/titles/banner/KPIs while
+   keeping multi-column layouts and desktop readability. Mobile rules above
+   are untouched.
+   ========================================================================== */
+@media (min-width: 1024px) {
+  .df-page-title { font-size: 1.65rem; }
+  .df-page-sub { margin-top: 2px; }
+  .df-section-title { font-size: 0.98rem; }
+
+  .df-hero-banner { min-height: 196px; padding: 20px 22px; }
+  .df-kpi-grid-5 { gap: 10px; margin-top: 14px; }
+  .df-kpi-box { padding: 10px 8px; gap: 1px; }
+  .df-kpi-icon { margin-bottom: 1px; }
+  .df-kpi-val { font-size: 1.32rem; }
+
+  .df-table th { padding: 8px 10px; }
+  .df-table td { padding: 8px 10px; }
+  .df-rec-bar { padding: 13px 18px; }
+
+  .p-8 { padding: 24px; }
+  .p-6 { padding: 18px; }
+  .sm\:p-6 { padding: 18px; }
+  .p-5 { padding: 16px; }
+  .lg\:p-8 { padding: 24px; }
+  .lg\:p-6 { padding: 18px; }
+  .lg\:p-5 { padding: 16px; }
+  .space-y-6 > :not([hidden]) ~ :not([hidden]) { margin-top: 18px; }
+  .space-y-5 > :not([hidden]) ~ :not([hidden]) { margin-top: 16px; }
+  .space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top: 12px; }
+  .lg\:space-y-6 > :not([hidden]) ~ :not([hidden]) { margin-top: 18px; }
+  .lg\:space-y-5 > :not([hidden]) ~ :not([hidden]) { margin-top: 16px; }
+  .gap-6 { gap: 18px; }
+  .gap-4 { gap: 12px; }
+  .lg\:gap-6 { gap: 18px; }
+  .lg\:gap-4 { gap: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .df-page-enter { animation: none; }
