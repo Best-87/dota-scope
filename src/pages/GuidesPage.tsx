@@ -1500,7 +1500,7 @@ export const GuidesPage: React.FC = () => {
           </div>
 
           {/* Scrollable Tabs Bar */}
-          <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+          <div className="flex gap-1.5 overflow-x-auto mobile-wrap-tabs pb-1 no-scrollbar">
             {TABS.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;

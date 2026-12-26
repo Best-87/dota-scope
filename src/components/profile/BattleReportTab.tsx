@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { CustomSelect } from '../common/CustomSelect';
 import {
   Award,
   Clock,
@@ -491,17 +492,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
                 <span className="text-sm font-black text-white">Rendimiento por Héroe en el Periodo</span>
                 <label className="flex items-center gap-2 text-xs text-slate-400 font-mono">
                   Mín. partidas:
-                  <select
-                    value={minHeroGames}
-                    onChange={(e) => setMinHeroGames(Number(e.target.value))}
-                    className="bg-[#090b10] border border-white/10 rounded-lg px-2 py-1 text-white"
-                  >
-                    {[1, 2, 3, 5, 10].map((n) => (
-                      <option key={n} value={n}>
-                        {n}+
-                      </option>
-                    ))}
-                  </select>
+                  <CustomSelect value={minHeroGames} onChange={(v) => setMinHeroGames(Number(v))} options={[...[1, 2, 3, 5, 10].map((n) => ({ value: n, label: `${n}+` }))]} className="bg-[#090b10] border border-white/10 rounded-lg px-2 py-1 text-white" />
                 </label>
               </div>
 

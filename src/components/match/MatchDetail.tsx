@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { CustomSelect } from '../common/CustomSelect';
 import {
   Trophy,
   Swords,
@@ -202,25 +203,13 @@ export const MatchDetailComponent: React.FC<MatchDetailProps> = ({
                               </span>
                             )}
                             {onChangePlayerRole && rolePos ? (
-                              <select
-                                aria-label={`Cambiar posición de ${playerName}`}
-                                title={roleTag.title}
-                                value={rolePos.pos}
-                                onChange={(e) =>
+                              <CustomSelect value={rolePos.pos} onChange={(v) =>
                                   onChangePlayerRole(
                                     isRadiantTeam,
                                     player.player_slot,
-                                    Number(e.target.value) as DotaPosition
+                                    Number(v) as DotaPosition
                                   )
-                                }
-                                className={`text-[9px] font-mono font-bold px-1 py-0.2 rounded border outline-none cursor-pointer ${roleTag.color}`}
-                              >
-                                <option value={1} className="bg-slate-900 text-white">Pos 1</option>
-                                <option value={2} className="bg-slate-900 text-white">Pos 2</option>
-                                <option value={3} className="bg-slate-900 text-white">Pos 3</option>
-                                <option value={4} className="bg-slate-900 text-white">Pos 4</option>
-                                <option value={5} className="bg-slate-900 text-white">Pos 5</option>
-                              </select>
+                                } options={[{ value: 1, label: "Pos 1" }, { value: 2, label: "Pos 2" }, { value: 3, label: "Pos 3" }, { value: 4, label: "Pos 4" }, { value: 5, label: "Pos 5" }]} className={`text-[9px] font-mono font-bold px-1 py-0.2 rounded border outline-none cursor-pointer ${roleTag.color}`} ariaLabel={`Cambiar posición de ${playerName}`} title={roleTag.title} />
                             ) : (
                               roleTag && (
                                 <span

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { CustomSelect } from '../common/CustomSelect';
 import {
   AlertTriangle,
   Flame,
@@ -500,21 +501,11 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
                     {onChangePlayerRole && (
                       <label className="inline-flex items-center gap-1.5 ml-2 text-[11px] text-gray-400">
                         <span>Reasignar rol:</span>
-                        <select
-                          value={activeRoleEval.position}
-                          onChange={(e) => {
-                            const nextPos = Number(e.target.value) as DotaPosition;
+                        <CustomSelect value={activeRoleEval.position} onChange={(v) => {
+                            const nextPos = Number(v) as DotaPosition;
                             onChangePlayerRole(targetTeamIsRadiant, activeRoleEval.playerSlot, nextPos);
                             setSelectedRole(nextPos);
-                          }}
-                          className="bg-slate-900 border border-slate-700 rounded-md px-1.5 py-0.5 text-[11px] font-mono text-white outline-none focus:border-blue-500"
-                        >
-                          <option value={1}>Pos 1 · Carry</option>
-                          <option value={2}>Pos 2 · Mid</option>
-                          <option value={3}>Pos 3 · Offlane</option>
-                          <option value={4}>Pos 4 · Soft Supp</option>
-                          <option value={5}>Pos 5 · Hard Supp</option>
-                        </select>
+                          }} options={[{ value: 1, label: "Pos 1 · Carry" }, { value: 2, label: "Pos 2 · Mid" }, { value: 3, label: "Pos 3 · Offlane" }, { value: 4, label: "Pos 4 · Soft Supp" }, { value: 5, label: "Pos 5 · Hard Supp" }]} className="bg-slate-900 border border-slate-700 rounded-md px-1.5 py-0.5 text-[11px] font-mono text-white outline-none focus:border-blue-500" />
                       </label>
                     )}
                   </div>
@@ -652,7 +643,7 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
             <AlertTriangle className="w-5 h-5 text-amber-400" />
             <h3 className="text-base font-bold text-white">Factores Tácticos y Errores ({filteredFindings.length})</h3>
           </div>
-          <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs overflow-x-auto">
+          <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs overflow-x-auto mobile-wrap-tabs">
             {['all', 'macro', 'vision', 'laning', 'farming', 'items', 'objectives'].map((cat) => (
               <button key={cat} onClick={() => setFilterCategory(cat)}
                 className={`px-2.5 py-1 rounded-lg capitalize transition whitespace-nowrap ${filterCategory === cat ? 'bg-slate-800 text-white shadow' : 'text-gray-400 hover:text-gray-200'}`}>

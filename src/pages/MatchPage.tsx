@@ -263,7 +263,7 @@ export const MatchPage: React.FC = () => {
       ) : null}
 
       {/* Navigation Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-800 pb-3 overflow-x-auto scrollbar-thin">
+      <div className="flex items-center gap-2 border-b border-slate-800 pb-3 overflow-x-auto mobile-wrap-tabs scrollbar-thin">
         <button
           onClick={() => setActiveTab('autopsy')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition shrink-0 ${

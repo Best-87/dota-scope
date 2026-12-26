@@ -591,3 +591,9 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .df-page-enter { animation: none; }
 }
+
+/* Mobile: tab/chip rows wrap into compact grid, no horizontal scroll (desktop untouched) */
+@media (max-width: 1023px) {
+  .mobile-wrap-tabs { flex-wrap: wrap !important; overflow-x: visible !important; }
+  .mobile-wrap-tabs > button, .mobile-wrap-tabs > a { flex: 1 1 30%; min-width: 0; justify-content: center; text-align: center; white-space: normal; }
+}
