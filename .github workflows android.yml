@@ -1,0 +1,44 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, feat/capacitor-apk]
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - run: npm run build
+      - name: Inyectar google-services.json desde secreto (si existe)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+            echo "google-services.json inyectado desde secreto"
+          elif [ -f android/app/google-services.json ]; then
+            echo "google-services.json ya está en el repo"
+          else
+            echo "Sin google-services.json: la APK compila pero push no funcionará"
+          fi
+      - run: npx cap sync android
+      - name: Compilar APK debug
+        working-directory: android
+        run: gradle assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dotascope-apk
+          if-no-files-found: error
+          path: android/app/build/outputs/apk/debug/app-debug.apk
