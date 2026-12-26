@@ -259,7 +259,7 @@ export const PlayerBreakdownStats: React.FC<PlayerBreakdownStatsProps> = ({
           </div>
 
           {/* ── Period Filter Pills ── */}
-          <div className="flex items-center gap-1 bg-[#0d0b09] p-1 rounded-xl border border-[#D6AD55]/18 overflow-x-auto max-w-full">
+          <div className="flex items-center gap-1 bg-[#0d0b09] p-1 rounded-xl border border-[#D6AD55]/18 overflow-x-auto mobile-wrap-tabs max-w-full">
             {FILTER_OPTIONS.map((opt) => {
               const isActive = activeFilterKey === opt.key;
               return (
@@ -307,7 +307,7 @@ export const PlayerBreakdownStats: React.FC<PlayerBreakdownStatsProps> = ({
         )}
 
         {/* ── Category Tab Switchers ── */}
-        <div className="flex items-center gap-1.5 bg-[#0d0b09] p-1.5 rounded-xl border border-[#D6AD55]/18 overflow-x-auto max-w-full">
+        <div className="flex items-center gap-1.5 bg-[#0d0b09] p-1.5 rounded-xl border border-[#D6AD55]/18 overflow-x-auto mobile-wrap-tabs max-w-full">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const count = getList(displayCounts, tab.key).length;

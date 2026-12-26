@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { CustomSelect } from '../components/common/CustomSelect';
 import {
   Shield,
   Search,
@@ -92,36 +93,13 @@ export const HeroesPage: React.FC = () => {
         {/* Min Games Filter */}
         <div className="flex items-center gap-2 text-xs text-gray-400">
           <span className="sr-only">Mínimo de partidas</span>
-          <select
-            value={minGames}
-            onChange={(e) => setMinGames(Number(e.target.value))}
-            className="df-select px-3 py-2"
-          >
-            <option value={1}>Mín. 1 partida</option>
-            <option value={5}>Mín. 5 partidas</option>
-            <option value={10}>Mín. 10 partidas</option>
-            <option value={20}>Mín. 20 partidas</option>
-          </select>
+          <CustomSelect value={minGames} onChange={(v) => setMinGames(Number(v))} options={[{ value: 1, label: "Mín. 1 partida" }, { value: 5, label: "Mín. 5 partidas" }, { value: 10, label: "Mín. 10 partidas" }, { value: 20, label: "Mín. 20 partidas" }]} className="df-select px-3 py-2" />
         </div>
 
         {/* Role Filter */}
         <div className="flex items-center gap-2 text-xs text-gray-400">
           <span className="sr-only">Rol</span>
-          <select
-            value={roleFilter}
-            onChange={(e) => setRoleFilter(e.target.value)}
-            className="df-select px-3 py-2"
-          >
-            <option value="all">Todos los roles</option>
-            <option value="Carry">Carry</option>
-            <option value="Support">Support</option>
-            <option value="Nuker">Nuker</option>
-            <option value="Disabler">Disabler</option>
-            <option value="Initiator">Initiator</option>
-            <option value="Durable">Durable / Tank</option>
-            <option value="Escape">Escape</option>
-            <option value="Pusher">Pusher</option>
-          </select>
+          <CustomSelect value={roleFilter} onChange={(v) => setRoleFilter(v)} options={[{ value: "all", label: "Todos los roles" }, { value: "Carry", label: "Carry" }, { value: "Support", label: "Support" }, { value: "Nuker", label: "Nuker" }, { value: "Disabler", label: "Disabler" }, { value: "Initiator", label: "Initiator" }, { value: "Durable", label: "Durable / Tank" }, { value: "Escape", label: "Escape" }, { value: "Pusher", label: "Pusher" }]} className="df-select px-3 py-2" />
         </div>
 
         {/* Sort By */}

@@ -183,7 +183,7 @@ export const MatchupStats: React.FC<MatchupStatsProps> = ({ matches }) => {
         </div>
 
         {(mode === 'global' || personalHeroOnly) && topHeroes.length > 0 && (
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin">
+          <div className="flex items-center gap-2 overflow-x-auto mobile-wrap-tabs pb-1 scrollbar-thin">
             {topHeroes.map(({ heroId, games }) => {
               const active = selectedHeroId === heroId;
               return (

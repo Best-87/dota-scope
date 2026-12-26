@@ -1162,7 +1162,7 @@ export const HeroCountersSection: React.FC = () => {
             <Search className="w-4 h-4 text-gray-400 absolute left-3 top-2.5 pointer-events-none" />
           </div>
 
-          <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+          <div className="flex gap-1.5 overflow-x-auto mobile-wrap-tabs pb-1 no-scrollbar">
             {attrPills.map((pill) => (
               <button
                 key={pill.id}

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { CustomSelect } from '../components/common/CustomSelect';
 import {
   Search,
   Shield,
@@ -2182,50 +2183,19 @@ export const HeroEncyclopediaPage: React.FC = () => {
               {/* Role Filter Dropdown */}
               <div className="flex items-center gap-2 text-xs text-gray-400">
                 <span>Rol:</span>
-                <select
-                  value={roleFilter}
-                  onChange={(e) => setRoleFilter(e.target.value)}
-                  className="bg-slate-950 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-red-500"
-                >
-                  <option value="all">Todos los Roles</option>
-                  <option value="Carry">Carry</option>
-                  <option value="Support">Support (Apoyo)</option>
-                  <option value="Nuker">Nuker (Daño Mágico)</option>
-                  <option value="Disabler">Disabler (Incapacitador)</option>
-                  <option value="Initiator">Initiator (Iniciador)</option>
-                  <option value="Durable">Durable (Tanque)</option>
-                  <option value="Escape">Escape (Evasivo)</option>
-                  <option value="Pusher">Pusher (Presionador)</option>
-                </select>
+                <CustomSelect value={roleFilter} onChange={(v) => setRoleFilter(v)} options={[{ value: "all", label: "Todos los Roles" }, { value: "Carry", label: "Carry" }, { value: "Support", label: "Support (Apoyo)" }, { value: "Nuker", label: "Nuker (Daño Mágico)" }, { value: "Disabler", label: "Disabler (Incapacitador)" }, { value: "Initiator", label: "Initiator (Iniciador)" }, { value: "Durable", label: "Durable (Tanque)" }, { value: "Escape", label: "Escape (Evasivo)" }, { value: "Pusher", label: "Pusher (Presionador)" }]} className="bg-slate-950 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-red-500" />
               </div>
 
               {/* Attack Type Filter */}
               <div className="flex items-center gap-2 text-xs text-gray-400">
                 <span>Ataque:</span>
-                <select
-                  value={attackFilter}
-                  onChange={(e) => setAttackFilter(e.target.value as any)}
-                  className="bg-slate-950 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-red-500"
-                >
-                  <option value="all">Melee & Distancia</option>
-                  <option value="Melee">Cuerpo a cuerpo (Melee)</option>
-                  <option value="Ranged">A distancia (Ranged)</option>
-                </select>
+                <CustomSelect value={attackFilter} onChange={(v) => setAttackFilter(v as any)} options={[{ value: "all", label: "Melee & Distancia" }, { value: "Melee", label: "Cuerpo a cuerpo (Melee)" }, { value: "Ranged", label: "A distancia (Ranged)" }]} className="bg-slate-950 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-red-500" />
               </div>
 
               {/* Sort By Dropdown */}
               <div className="flex items-center gap-2 text-xs text-gray-400">
                 <span>Orden:</span>
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as any)}
-                  className="bg-slate-950 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-red-500"
-                >
-                  <option value="name">Alfabético (A-Z)</option>
-                  <option value="hp">Mayor Salud (HP)</option>
-                  <option value="speed">Velocidad de Movimiento</option>
-                  <option value="damage">Daño de Ataque Máx.</option>
-                </select>
+                <CustomSelect value={sortBy} onChange={(v) => setSortBy(v as any)} options={[{ value: "name", label: "Alfabético (A-Z)" }, { value: "hp", label: "Mayor Salud (HP)" }, { value: "speed", label: "Velocidad de Movimiento" }, { value: "damage", label: "Daño de Ataque Máx." }]} className="bg-slate-950 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-red-500" />
               </div>
             </div>
 

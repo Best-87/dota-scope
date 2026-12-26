@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { CustomSelect } from '../components/common/CustomSelect';
 import {
   Search,
   X,
@@ -1538,22 +1539,13 @@ export const ItemsDatabasePage: React.FC = () => {
               <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none">
                 <ArrowUpDown className="w-4 h-4" />
               </div>
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as any)}
-                className="w-full pl-9 pr-8 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-sm text-gray-200 focus:outline-none focus:border-red-500 appearance-none font-medium transition cursor-pointer"
-              >
-                <option value="cost_desc">Costo: Mayor a Menor</option>
-                <option value="cost_asc">Costo: Menor a Mayor</option>
-                <option value="name_asc">Nombre: A → Z</option>
-                <option value="name_desc">Nombre: Z → A</option>
-              </select>
+              <CustomSelect value={sortBy} onChange={(v) => setSortBy(v as any)} options={[{ value: "cost_desc", label: "Costo: Mayor a Menor" }, { value: "cost_asc", label: "Costo: Menor a Mayor" }, { value: "name_asc", label: "Nombre: A → Z" }, { value: "name_desc", label: "Nombre: Z → A" }]} className="w-full pl-9 pr-8 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-sm text-gray-200 focus:outline-none focus:border-red-500 appearance-none font-medium transition cursor-pointer" />
             </div>
           </div>
         </div>
 
         {/* Category Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-slate-800">
+        <div className="flex items-center gap-1.5 overflow-x-auto mobile-wrap-tabs pb-2 scrollbar-thin scrollbar-thumb-slate-800">
           {CATEGORIES.map((cat) => {
             const Icon = cat.icon;
             const isSelected = selectedCategory === cat.id;
