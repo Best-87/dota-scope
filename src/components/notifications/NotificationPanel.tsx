@@ -122,7 +122,7 @@ export const NotificationPanel: React.FC = () => {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="relative flex items-center justify-center w-9 h-9 rounded-xl bg-slate-800/60 hover:bg-slate-700/80 border border-slate-700/50 hover:border-slate-600 transition"
+        className="relative flex items-center justify-center w-[42px] h-[42px] lg:w-9 lg:h-9 rounded-xl bg-[#171310] lg:bg-slate-800/60 hover:bg-[#201912] lg:hover:bg-slate-700/80 border border-[#D6AD55]/35 lg:border-slate-700/50 hover:border-[#D6AD55]/65 lg:hover:border-slate-600 transition"
         title="Notificaciones"
         aria-label="Notificaciones"
         aria-expanded={open}

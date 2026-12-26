@@ -40,6 +40,7 @@ export const HeroIcon: React.FC<HeroIconProps> = ({
             onError={() => setHasError(true)}
             className="w-full h-full object-cover"
             loading="lazy"
+            decoding="async"
           />
         ) : (
           <span className="text-gray-400 font-semibold uppercase">

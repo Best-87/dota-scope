@@ -45,6 +45,7 @@ import ProfileHistoryTab from '../components/profile/ProfileHistoryTab';
 import AnalysisPage from './AnalysisPage';
 import { useConstants } from '../hooks/useConstants';
 import { detectSoloMatchPosition, POSITION_LABELS } from '../utils/positionDetector';
+import { aggregatePeriod } from '../utils/last7Days';
 
 export const ProfilePage: React.FC = () => {
   const { accountId: routeAccountId } = useParams<{ accountId: string }>();
@@ -133,6 +134,11 @@ export const ProfilePage: React.FC = () => {
 
   const [chartDays, setChartDays] = useState<7 | 14 | 21 | 30>(7);
   const [chartMode, setChartMode] = useState<'all' | 'ranked' | 'turbo'>('all');
+  // Mobile "Últimos N días" card shares the desktop chart's mode/range state.
+  const period = useMemo(
+    () => aggregatePeriod(matches, { days: chartDays, mode: chartMode }),
+    [matches, chartDays, chartMode]
+  );
 
   const chartData = useMemo(() => {
     const now = Math.floor(Date.now() / 1000);
@@ -390,9 +396,9 @@ export const ProfilePage: React.FC = () => {
   const lastMatchWon = lastMatch ? didWin(lastMatch.player_slot, lastMatch.radiant_win) : false;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3.5 lg:space-y-6">
       {/* Top-level Perfil / Historial / Battle Report / Análisis Pro Switcher */}
-      <div className="df-tabbar w-fit max-w-full shadow-lg" role="tablist" aria-label="Secciones del perfil">
+      <div className="df-tabbar df-profile-tabbar w-full lg:w-fit max-w-full shadow-lg" role="tablist" aria-label="Secciones del perfil">
         {(
           [
             { id: 'profile', label: 'Perfil', icon: User },
@@ -410,7 +416,7 @@ export const ProfilePage: React.FC = () => {
               onClick={() => setMainTab(tab.id)}
               role="tab"
               aria-selected={active}
-              className={`df-tab ${active ? 'df-tab-active' : ''}`}
+              className={`df-tab flex-1 lg:flex-none justify-center ${active ? 'df-tab-active' : ''}`}
             >
               <Icon className="w-4 h-4" />
               <span>{tab.label}</span>
@@ -438,7 +444,7 @@ export const ProfilePage: React.FC = () => {
           onLoadMore={loadMore}
         />
       ) : (
-        <div className="space-y-6">
+        <div className="flex flex-col gap-3.5 lg:gap-6">
           {/* Player Summary Card with Cinematic Hero Art & Official Rank Medal */}
           {(() => {
             const medal = getRankMedalIcons(player?.rank_tier ?? null);
@@ -466,10 +472,22 @@ export const ProfilePage: React.FC = () => {
                 : 0;
 
             return (
-              <div className="space-y-5">
-                <div>
-                  <h1 className="df-page-title">Perfil</h1>
-                  <p className="df-page-sub">Tu rendimiento en Dota 2</p>
+              <div className="order-1 space-y-2.5 lg:space-y-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h1 className="df-page-title">Perfil</h1>
+                    <p className="df-page-sub">Tu rendimiento en Dota 2</p>
+                  </div>
+                  {/* Mobile only: top tab bar is hidden (bottom nav covers Perfil/Historial/Análisis),
+                      so Battle Report gets its own compact entry point here. */}
+                  <button
+                    type="button"
+                    onClick={() => setMainTab('battlereport')}
+                    className="lg:hidden inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-full border border-[#D6AD55]/60 bg-[#D6AD55]/10 text-[#ECCA7D] text-[11px] font-extrabold uppercase tracking-wide whitespace-nowrap flex-shrink-0 active:bg-[#D6AD55]/20 transition"
+                  >
+                    <Award className="w-4 h-4" aria-hidden="true" />
+                    Battle Report
+                  </button>
                 </div>
 
                 <div className="df-hero-banner">
@@ -492,23 +510,23 @@ export const ProfilePage: React.FC = () => {
                     </>
                   )}
 
-                  <div className="relative z-10 flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-4 min-w-0">
+                  <div className="relative z-10 flex items-center justify-between gap-3 lg:gap-4">
+                    <div className="flex items-center gap-3 lg:gap-4 min-w-0">
                       {player?.profile?.avatarfull && (
                         <img
                           src={player.profile.avatarfull}
                           alt={player.profile.personaname}
-                          className="w-[78px] h-[78px] rounded-[14px] border-2 border-[#D6AD55] object-cover flex-shrink-0 shadow-[0_0_24px_rgba(214,173,85,0.25)]"
+                          className="w-14 h-14 lg:w-[78px] lg:h-[78px] rounded-[12px] lg:rounded-[14px] border-2 border-[#D6AD55] object-cover flex-shrink-0 shadow-[0_0_24px_rgba(214,173,85,0.25)]"
                         />
                       )}
                       <div className="min-w-0">
                         <div className="flex items-baseline gap-2 flex-wrap">
-                          <span className="text-2xl sm:text-[28px] font-black text-[#F4F0E8] tracking-tight truncate">
+                          <span className="text-xl lg:text-[28px] font-black text-[#F4F0E8] tracking-tight truncate">
                             {player?.profile?.personaname || `Jugador #${accountId}`}
                           </span>
-                          <span className="text-sm font-mono text-[#A6A09A]">#{accountId}</span>
+                          <span className="text-xs lg:text-sm font-mono text-[#A6A09A]">#{accountId}</span>
                         </div>
-                        <div className="flex items-center gap-2 text-sm font-extrabold text-[#D6AD55] mt-1">
+                        <div className="flex items-center gap-2 text-[13px] lg:text-sm font-extrabold text-[#D6AD55] mt-0.5 lg:mt-1">
                           <span>★ {getRankName(player?.rank_tier ?? null)}</span>
                           {player?.leaderboard_rank ? (
                             <span className="text-xs font-mono text-[#A6A09A]">
@@ -521,20 +539,20 @@ export const ProfilePage: React.FC = () => {
 
                     {/* Official Valve Rank Medal Emblem */}
                     <div
-                      className="relative w-16 h-16 flex-shrink-0 flex items-center justify-center"
+                      className="relative w-12 h-12 lg:w-16 lg:h-16 flex-shrink-0 flex items-center justify-center"
                       title={getRankName(player?.rank_tier ?? null)}
                     >
                       <img
                         src={medal.iconUrl}
                         alt={getRankName(player?.rank_tier ?? null)}
-                        className="w-14 h-14 object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)]"
+                        className="w-11 h-11 lg:w-14 lg:h-14 object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)]"
                       />
                       {medal.starUrl && (
                         <img
                           src={medal.starUrl}
                           alt=""
                           aria-hidden="true"
-                          className="absolute inset-0 m-auto w-14 h-14 object-contain pointer-events-none"
+                          className="absolute inset-0 m-auto w-11 h-11 lg:w-14 lg:h-14 object-contain pointer-events-none"
                         />
                       )}
                     </div>
@@ -552,7 +570,7 @@ export const ProfilePage: React.FC = () => {
                       <div className="df-kpi-lbl">Victorias</div>
                     </div>
                     <div className="df-kpi-box">
-                      <div className="relative w-14 h-14" role="img" aria-label={`Win rate ${overallWr}%`}>
+                      <div className="relative w-[42px] h-[42px] lg:w-14 lg:h-14" role="img" aria-label={`Win rate ${overallWr}%`}>
                         <svg viewBox="0 0 40 40" className="w-full h-full -rotate-90">
                           <circle cx="20" cy="20" r="16" fill="none" stroke="rgba(214,173,85,0.18)" strokeWidth="4" />
                           <circle
@@ -587,7 +605,7 @@ export const ProfilePage: React.FC = () => {
 
           {/* Rendimiento por Posición — Prototipo Dark Fantasy */}
           {rolePerf.length > 0 && (
-            <div className="space-y-4">
+            <div className="order-3 lg:order-2 space-y-3 lg:space-y-4">
               <div className="grid grid-cols-1 xl:grid-cols-[1.55fr_1fr] gap-4 items-stretch">
               <div className="df-card rounded-2xl p-5 sm:p-6 shadow-xl space-y-4">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -607,14 +625,14 @@ export const ProfilePage: React.FC = () => {
                   </button>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                <div className="grid grid-cols-5 gap-1.5 lg:gap-3">
                   {[...rolePerf].sort((a, b) => a.role - b.role).map((r) => (
                     <div
                       key={r.role}
-                      className="bg-[#090A0D] border border-[#D6AD55]/20 rounded-xl p-4 text-center flex flex-col justify-between gap-2 hover:border-[#D6AD55]/45 transition"
+                      className="bg-[#090A0D] border border-[#D6AD55]/20 rounded-xl p-2 lg:p-4 text-center flex flex-col justify-between gap-1 lg:gap-2 hover:border-[#D6AD55]/45 transition min-w-0"
                     >
                       <div
-                        className="mx-auto w-9 h-11 flex flex-col items-center justify-center rounded-md border font-black leading-none"
+                        className="mx-auto w-7 h-9 lg:w-9 lg:h-11 flex flex-col items-center justify-center rounded-md border font-black leading-none"
                         style={{
                           color: POSITION_LABELS[r.role]?.color || '#D6AD55',
                           borderColor: `${POSITION_LABELS[r.role]?.color || '#D6AD55'}66`,
@@ -625,11 +643,11 @@ export const ProfilePage: React.FC = () => {
                         <span className="text-base">{r.role}</span>
                         <span className="text-[8px] uppercase tracking-wider opacity-80">Pos</span>
                       </div>
-                      <div className="text-[11px] font-bold uppercase tracking-wider text-[#A6A09A] truncate">
+                      <div className="text-[9px] lg:text-[11px] font-bold uppercase tracking-wide lg:tracking-wider text-[#A6A09A] truncate">
                         {POSITION_LABELS[r.role]?.shortName || r.label}
                       </div>
                       <div
-                        className={`text-2xl font-black font-mono ${
+                        className={`text-base lg:text-2xl font-black font-mono ${
                           r.wr >= 55
                             ? 'text-emerald-400'
                             : r.wr >= 45
@@ -639,7 +657,7 @@ export const ProfilePage: React.FC = () => {
                       >
                         {r.wr}%
                       </div>
-                      <div className="text-[11px] font-mono text-[#A6A09A]">
+                      <div className="text-[9px] lg:text-[11px] font-mono text-[#A6A09A] leading-tight">
                         {r.wins}V-{r.games - r.wins}D · KDA {r.avgKda}
                       </div>
                     </div>
@@ -670,7 +688,7 @@ export const ProfilePage: React.FC = () => {
                       const art = resolveHeroPortraitUrl(heroes, h.hero_id);
                       return (
                         <div key={h.hero_id} className="text-center min-w-0">
-                          <div className="relative h-20 sm:h-24 rounded-lg overflow-hidden border border-[#D6AD55]/30 bg-[#0d0b09]">
+                          <div className="relative h-16 lg:h-24 rounded-lg overflow-hidden border border-[#D6AD55]/30 bg-[#0d0b09]">
                             {art ? (
                               <img src={art} alt={getHeroName(h.hero_id)} className="w-full h-full object-cover object-top" loading="lazy" />
                             ) : (
@@ -838,14 +856,14 @@ export const ProfilePage: React.FC = () => {
 
             return (
               <div
-                className={`relative overflow-hidden rounded-2xl p-5 shadow-xl border ${
+                className={`order-2 lg:order-3 relative overflow-hidden rounded-2xl p-4 lg:p-5 shadow-xl border ${
                   lastMatchWon
                     ? 'bg-gradient-to-br from-[#1a1a12] via-[#14110c] to-[#0d0b09] border-[#D6AD55]/35'
                     : 'bg-gradient-to-br from-[#221210] via-[#17100d] to-[#0d0b09] border-rose-500/30'
                 }`}
               >
                 {/* Header: ÚLTIMA PARTIDA · AYER HH:mm · NUEVA */}
-                <div className="flex items-center gap-2 text-[11px] font-mono text-slate-400 uppercase tracking-wider mb-3 flex-wrap">
+                <div className="flex items-center gap-2 text-[11px] font-mono text-slate-400 uppercase tracking-wider mb-2 lg:mb-3 flex-wrap">
                   <span>Última partida</span>
                   {lastMatch.start_time > 0 && (
                     <>
@@ -862,7 +880,7 @@ export const ProfilePage: React.FC = () => {
 
                 {/* Main side-by-side row: Left Match Info + Right Floating Full-Body Hero */}
                 <div className="flex items-center justify-between gap-2 sm:gap-4">
-                  <div className="space-y-2 flex-1 min-w-0">
+                  <div className="space-y-1.5 lg:space-y-2 flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span
                         className={`px-2 py-0.5 rounded-full font-black text-[10px] tracking-wider ${
@@ -884,7 +902,7 @@ export const ProfilePage: React.FC = () => {
                       )}
                     </div>
 
-                    <h2 className="text-2xl font-black text-white tracking-tight leading-tight">
+                    <h2 className="text-[22px] lg:text-2xl font-black text-white tracking-tight leading-tight">
                       {headline}
                     </h2>
 
@@ -896,7 +914,7 @@ export const ProfilePage: React.FC = () => {
                   </div>
 
                   {/* Floating Unobstructed Full-Body Hero Render */}
-                  <div className="relative flex-shrink-0 w-32 h-36 sm:w-48 sm:h-48 flex items-center justify-center">
+                  <div className="relative flex-shrink-0 w-24 h-28 lg:w-48 lg:h-48 flex items-center justify-center">
                     <div
                       className={`pointer-events-none absolute inset-4 rounded-full blur-2xl opacity-35 ${
                         lastMatchWon ? 'bg-emerald-500/30' : 'bg-rose-500/30'
@@ -924,33 +942,33 @@ export const ProfilePage: React.FC = () => {
                 </div>
 
                 {/* 4-Column Match Stats */}
-                <div className="grid grid-cols-4 gap-3 pt-4 mt-2 border-t border-white/[0.06]">
+                <div className="grid grid-cols-4 gap-2 lg:gap-3 pt-3 lg:pt-4 mt-1 lg:mt-2 border-t border-white/[0.06]">
                   <div>
                     <div className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Bajas</div>
-                    <div className="text-lg font-black font-mono text-white">{lastMatch.kills}</div>
+                    <div className="text-base lg:text-lg font-black font-mono text-white">{lastMatch.kills}</div>
                   </div>
                   <div>
                     <div className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Muertes</div>
-                    <div className="text-lg font-black font-mono text-rose-400">{lastMatch.deaths}</div>
+                    <div className="text-base lg:text-lg font-black font-mono text-rose-400">{lastMatch.deaths}</div>
                   </div>
                   <div>
                     <div className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Asistencias</div>
-                    <div className="text-lg font-black font-mono text-white">{lastMatch.assists}</div>
+                    <div className="text-base lg:text-lg font-black font-mono text-white">{lastMatch.assists}</div>
                   </div>
                   <div>
                     <div className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Duración</div>
-                    <div className="text-lg font-black font-mono text-slate-100">
+                    <div className="text-base lg:text-lg font-black font-mono text-slate-100">
                       {formatDuration(lastMatch.duration)}
                     </div>
                   </div>
                 </div>
 
                 {/* Primary CTA + Share */}
-                <div className="mt-4 flex items-center gap-2.5">
+                <div className="mt-3 lg:mt-4 flex items-center gap-2.5">
                   <button
                     type="button"
                     onClick={() => navigate(`/match/${lastMatch.match_id}`)}
-                    className="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-black text-sm transition shadow-md"
+                    className="flex-1 flex items-center justify-center gap-2 min-h-[44px] py-2.5 px-4 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-black text-sm transition shadow-md"
                   >
                     <span>{lastMatchWon ? 'Ver análisis de la victoria' : 'Ver por qué perdiste'}</span>
                     <ArrowRight className="w-4 h-4" />
@@ -960,7 +978,7 @@ export const ProfilePage: React.FC = () => {
                     onClick={handleShareMatch}
                     title="Compartir partida"
                     aria-label="Compartir partida"
-                    className="w-11 h-10 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-slate-200 flex items-center justify-center transition flex-shrink-0"
+                    className="w-11 h-11 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-slate-200 flex items-center justify-center transition flex-shrink-0"
                   >
                     {shareCopied ? <Check className="w-4 h-4 text-emerald-400" /> : <Share2 className="w-4 h-4" />}
                   </button>
@@ -995,7 +1013,7 @@ export const ProfilePage: React.FC = () => {
           })()}
 
           {/* Daily Streak Banner */}
-          <div className="bg-gradient-to-r from-[#D6AD55]/12 via-[#171310] to-[#100d0a] border border-[#D6AD55]/30 rounded-2xl px-5 py-3.5 flex items-center justify-between">
+          <div className="order-4 bg-gradient-to-r from-[#D6AD55]/12 via-[#171310] to-[#100d0a] border border-[#D6AD55]/30 rounded-2xl px-4 py-2.5 lg:px-5 lg:py-3.5 flex items-center justify-between">
             <div className="flex items-center gap-3">
               <span className="text-lg font-black font-mono text-amber-400">{dailyStreak}</span>
               <span className="text-sm font-bold text-slate-200">
@@ -1010,7 +1028,7 @@ export const ProfilePage: React.FC = () => {
             const featuredIds = new Set(todaysPicks.map((p) => p.hero.hero_id));
             const extraKeep = heroPool.keep.filter((h) => !featuredIds.has(h.hero_id));
             return (
-              <div className="df-card rounded-2xl p-5 shadow-xl space-y-5">
+              <div className="order-5 df-card rounded-2xl p-4 lg:p-5 shadow-xl space-y-4 lg:space-y-5">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-[#D6AD55]" />
@@ -1133,8 +1151,142 @@ export const ProfilePage: React.FC = () => {
             );
           })()}
 
-          {/* Activity Chart — Dota Plus style */}
-          <div className="df-card rounded-2xl p-5 shadow-xl">
+          {/* Últimos N días — mobile card (reference style, with the
+              desktop chart's Todos/Ranked/Turbo + 7/14/21/30d controls) */}
+          <div className="order-6 lg:hidden">
+            <h2 className="df-section-title text-lg mb-2.5">Últimos {chartDays} días</h2>
+            <div className="df-card rounded-2xl p-4 shadow-xl">
+              <div className="flex items-center gap-2 flex-wrap mb-4" data-no-swipe>
+                <div className="flex items-center gap-0.5 bg-[#0d0b09] p-1 rounded-xl border border-white/[0.08]">
+                  {(
+                    [
+                      { id: 'all', label: 'Todos' },
+                      { id: 'ranked', label: 'Ranked' },
+                      { id: 'turbo', label: 'Turbo' },
+                    ] as const
+                  ).map((mode) => (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      onClick={() => setChartMode(mode.id)}
+                      aria-pressed={chartMode === mode.id}
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                        chartMode === mode.id
+                          ? 'bg-sky-500 text-slate-950 font-black shadow-sm'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {mode.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-0.5 bg-[#0d0b09] p-1 rounded-xl border border-white/[0.08]">
+                  {([7, 14, 21, 30] as const).map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => setChartDays(d)}
+                      aria-pressed={chartDays === d}
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                        chartDays === d
+                          ? 'bg-amber-500 text-slate-950 font-black shadow-sm'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {d}d
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 flex-wrap">
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-5xl font-black font-mono text-emerald-400 leading-none">{period.wins}</span>
+                  <span className="text-3xl font-black text-slate-500 leading-none">–</span>
+                  <span className="text-5xl font-black font-mono text-rose-400 leading-none">{period.losses}</span>
+                </div>
+                <div>
+                  <div className="text-base font-black text-white leading-tight">{period.winRate}% de victorias</div>
+                  {period.deltaPts !== null && (
+                    <div className={`text-sm font-bold leading-tight ${period.deltaPts >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                      {period.deltaPts >= 0 ? '+' : ''}{period.deltaPts} pts vs {chartDays === 7 ? 'semana anterior' : 'período anterior'}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {period.total === 0 ? (
+                <p className="text-sm text-slate-400 mt-4">
+                  Sin partidas {chartMode === 'ranked' ? 'Ranked' : chartMode === 'turbo' ? 'Turbo' : ''} en los últimos {chartDays} días.
+                </p>
+              ) : (
+                <div className={`flex items-end mt-5 ${chartDays <= 7 ? 'gap-2' : 'gap-1'}`} style={{ height: '110px' }} data-no-swipe>
+                  {period.days.map((day) => {
+                    const total = day.wins + day.losses;
+                    const hPct = total > 0 ? Math.max(14, Math.round((total / period.maxDayTotal) * 100)) : 4;
+                    const winPct = total > 0 ? Math.round((day.wins / total) * 100) : 0;
+                    const startLabel = day.date.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+                    const dateLabel = day.spanDays > 1
+                      ? `${startLabel} a ${new Date(day.date.getFullYear(), day.date.getMonth(), day.date.getDate() + day.spanDays - 1).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}`
+                      : startLabel;
+                    return (
+                      <div key={day.date.toISOString()} className="flex flex-col items-center gap-1.5 flex-1 h-full justify-end min-w-0">
+                        <div
+                          className="w-full rounded-lg overflow-hidden flex flex-col"
+                          style={{ height: `${hPct}%` }}
+                          role="img"
+                          aria-label={`${dateLabel}: ${day.wins} victorias, ${day.losses} derrotas`}
+                          title={`${dateLabel}: ${day.wins}V – ${day.losses}D`}
+                        >
+                          {total > 0 ? (
+                            <>
+                              <div className="w-full bg-rose-500" style={{ height: `${100 - winPct}%` }} />
+                              <div className="w-full bg-emerald-500 flex-1" style={{ height: `${winPct}%` }} />
+                            </>
+                          ) : (
+                            <div className="w-full h-full bg-slate-700/50 rounded-full" />
+                          )}
+                        </div>
+                        <span className={`font-mono text-slate-400 font-bold leading-none select-none ${chartDays <= 14 ? 'text-[11px]' : 'text-[9px]'}`}>{day.label}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {(period.bestHero || period.worstHero) && (
+                <div className="mt-4 pt-3 border-t border-white/[0.06] space-y-2.5">
+                  {period.bestHero && (
+                    <div className="flex items-center gap-3">
+                      {resolveHeroPortraitUrl(heroes, period.bestHero.heroId) ? (
+                        <img src={resolveHeroPortraitUrl(heroes, period.bestHero.heroId)} alt={getHeroName(period.bestHero.heroId)} loading="lazy" decoding="async" className="w-14 h-9 rounded-lg object-cover border border-emerald-500/30 flex-shrink-0" />
+                      ) : (
+                        <HeroIcon heroId={period.bestHero.heroId} size="md" />
+                      )}
+                      <span className="font-bold text-sm text-white truncate flex-1">{getHeroName(period.bestHero.heroId)}</span>
+                      <span className="font-mono text-sm text-slate-300">{period.bestHero.wins}–{period.bestHero.losses}</span>
+                      <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[11px] font-black flex-shrink-0">En racha</span>
+                    </div>
+                  )}
+                  {period.worstHero && (
+                    <div className="flex items-center gap-3">
+                      {resolveHeroPortraitUrl(heroes, period.worstHero.heroId) ? (
+                        <img src={resolveHeroPortraitUrl(heroes, period.worstHero.heroId)} alt={getHeroName(period.worstHero.heroId)} loading="lazy" decoding="async" className="w-14 h-9 rounded-lg object-cover border border-rose-500/30 flex-shrink-0" />
+                      ) : (
+                        <HeroIcon heroId={period.worstHero.heroId} size="md" />
+                      )}
+                      <span className="font-bold text-sm text-white truncate flex-1">{getHeroName(period.worstHero.heroId)}</span>
+                      <span className="font-mono text-sm text-slate-300">{period.worstHero.wins}–{period.worstHero.losses}</span>
+                      <span className="px-2.5 py-1 rounded-full bg-rose-500/15 border border-rose-500/40 text-rose-300 text-[11px] font-black flex-shrink-0">A descansar</span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Activity Chart — Dota Plus style (desktop) */}
+          <div className="order-6 df-card rounded-2xl p-4 lg:p-5 shadow-xl hidden lg:block">
             <div className="flex items-start justify-between gap-3 mb-5 flex-wrap">
               <div>
                 <div className="flex items-baseline gap-2">
@@ -1243,7 +1395,7 @@ export const ProfilePage: React.FC = () => {
           </div>
           {/* Racha de Resultados (últimas 20 partidas) + Balance V/D + Tilt Detector */}
           {matches.length > 0 && (
-            <div className="df-card rounded-2xl p-5 shadow-xl space-y-3">
+            <div className="order-7 df-card rounded-2xl p-4 lg:p-5 shadow-xl space-y-3">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2.5 flex-wrap">
                   <h2 className="text-base font-black text-white tracking-tight">Racha de Resultados</h2>
@@ -1349,7 +1501,7 @@ export const ProfilePage: React.FC = () => {
           )}
 
           {/* Matchups: Nemesis & Prey */}
-          <NemesisAndPrey accountId={accountId} />
+          <div className="order-8"><NemesisAndPrey accountId={accountId} /></div>
 
         </div>
       )}

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Clock,
@@ -43,6 +43,20 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
 }) => {
   const { getHeroName } = useConstants();
   const [filter, setFilter] = useState<'all' | 'win' | 'loss'>('all');
+  // Historial perf: render matches incrementally on mobile/tablet instead of
+  // mounting all ~200 cards (+ the desktop table) at once.
+  const PAGE_SIZE = 30;
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [viewportWidth, setViewportWidth] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth : 1280
+  );
+  useEffect(() => {
+    const onResize = () => setViewportWidth(window.innerWidth);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  const isCardLayout = viewportWidth < 768;
+  const isDesktop = viewportWidth >= 1024;
   const [parseStates, setParseStates] = useState<
     Record<number, 'idle' | 'requesting' | 'polling' | 'parsed' | 'error'>
   >({});
@@ -61,7 +75,7 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
     const checkCachedJmv = async () => {
       const next: Record<number, boolean> = {};
       await Promise.all(
-        matches.slice(0, 50).map(async (m) => {
+        matches.slice(0, 30).map(async (m) => {
           try {
             const cached = await getCachedMatchFromDb(m.match_id);
             if (cached?.data && detectMatchMvp(cached.data)?.player_slot === m.player_slot) {
@@ -74,11 +88,14 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
       );
       if (active) setJmvMatchIds(next);
     };
+    let timer: ReturnType<typeof setTimeout> | undefined;
     if (matches.length > 0) {
-      void checkCachedJmv();
+      // Defer the IndexedDB scan so first paint of the list is not competing.
+      timer = setTimeout(() => void checkCachedJmv(), 250);
     }
     return () => {
       active = false;
+      if (timer) clearTimeout(timer);
     };
   }, [matches]);
 
@@ -155,16 +172,27 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
     );
   };
 
-  const filteredMatches = matches.filter((m) => {
-    const won = didWin(m.player_slot, m.radiant_win);
-    if (filter === 'win') return won;
-    if (filter === 'loss') return !won;
-    return true;
-  });
+  const filteredMatches = useMemo(
+    () =>
+      matches.filter((m) => {
+        const won = didWin(m.player_slot, m.radiant_win);
+        if (filter === 'win') return won;
+        if (filter === 'loss') return !won;
+        return true;
+      }),
+    [matches, filter]
+  );
+  const visibleMatches = isDesktop ? filteredMatches : filteredMatches.slice(0, visibleCount);
+  const hasHiddenMatches = visibleMatches.length < filteredMatches.length;
+
+  const changeFilter = (next: 'all' | 'win' | 'loss') => {
+    setFilter(next);
+    setVisibleCount(PAGE_SIZE);
+  };
 
   return (
     <div className="df-card p-4 sm:p-6 shadow-xl transition-all duration-300">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 lg:gap-4 mb-3 lg:mb-6">
         <div className="flex items-center gap-3">
           <div className="p-2 rounded-lg bg-[#D6AD55]/12 border border-[#D6AD55]/35">
             <Swords className="w-5 h-5 text-amber-400" />
@@ -183,8 +211,8 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
         {/* Filters */}
         <div className="flex items-center gap-1 bg-[#090A0D] p-1.5 rounded-xl border border-[#D6AD55]/25 text-xs font-semibold">
           <button
-            onClick={() => setFilter('all')}
-            className={`px-3.5 py-1.5 rounded-lg transition-all ${
+            onClick={() => changeFilter('all')}
+            className={`px-3 py-2 lg:px-3.5 lg:py-1.5 rounded-lg transition-all ${
               filter === 'all'
                 ? 'bg-[#D6AD55] text-[#090A0D] font-black shadow-sm'
                 : 'text-[#A6A09A] hover:text-[#F4F0E8]'
@@ -193,8 +221,8 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
             Todas
           </button>
           <button
-            onClick={() => setFilter('win')}
-            className={`px-3.5 py-1.5 rounded-lg transition-all ${
+            onClick={() => changeFilter('win')}
+            className={`px-3 py-2 lg:px-3.5 lg:py-1.5 rounded-lg transition-all ${
               filter === 'win'
                 ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 font-bold'
                 : 'text-[#A6A09A] hover:text-emerald-400'
@@ -203,8 +231,8 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
             Victorias
           </button>
           <button
-            onClick={() => setFilter('loss')}
-            className={`px-3.5 py-1.5 rounded-lg transition-all ${
+            onClick={() => changeFilter('loss')}
+            className={`px-3 py-2 lg:px-3.5 lg:py-1.5 rounded-lg transition-all ${
               filter === 'loss'
                 ? 'bg-rose-500/25 text-rose-300 border border-rose-500/40 font-bold'
                 : 'text-[#A6A09A] hover:text-rose-400'
@@ -221,9 +249,10 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
         </div>
       ) : (
         <>
-          {/* Mobile Card View (< md) */}
-          <div className="md:hidden space-y-3">
-            {filteredMatches.map((match) => {
+          {/* Mobile Card View (< md) — only this list mounts on phones */}
+          {isCardLayout && (
+          <div className="space-y-2.5">
+            {visibleMatches.map((match) => {
               const won = didWin(match.player_slot, match.radiant_win);
               const radiant = isRadiant(match.player_slot);
               const heroName = getHeroName(match.hero_id);
@@ -321,8 +350,11 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
             })}
           </div>
 
-          {/* Desktop Table View (>= md) */}
-          <div className="hidden md:block overflow-x-auto -mx-4 px-4 sm:-mx-6 sm:px-6">
+          )}
+
+          {/* Desktop Table View (>= md) — only this list mounts on larger screens */}
+          {!isCardLayout && (
+          <div className="overflow-x-auto -mx-4 px-4 sm:-mx-6 sm:px-6" data-no-swipe>
             <table className="df-table min-w-[760px]">
               <thead>
                 <tr className="bg-[#0d0b09]/70">
@@ -335,7 +367,7 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
                 </tr>
               </thead>
               <tbody>
-                {filteredMatches.map((match) => {
+                {visibleMatches.map((match) => {
                   const won = didWin(match.player_slot, match.radiant_win);
                   const radiant = isRadiant(match.player_slot);
                   const heroName = getHeroName(match.hero_id);
@@ -449,8 +481,25 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
             </table>
           </div>
 
-          {/* Load More Button */}
-          {hasMore && onLoadMore && (
+          )}
+
+          {/* Reveal more already-loaded matches (mobile/tablet) */}
+          {hasHiddenMatches && (
+            <div className="mt-5 pt-4 border-t border-[#D6AD55]/18 text-center">
+              <button
+                onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
+                className="px-6 py-2.5 min-h-[44px] rounded-xl bg-[#171310] hover:bg-[#201912] border border-[#D6AD55]/35 hover:border-[#D6AD55]/65 text-[#E3C078] font-bold text-xs transition-all shadow-md inline-flex items-center gap-2 cursor-pointer"
+              >
+                <span>
+                  Mostrar más ({visibleMatches.length} de {filteredMatches.length})
+                </span>
+                <ChevronRight className="w-4 h-4 text-amber-400" />
+              </button>
+            </div>
+          )}
+
+          {/* Load More Button (fetch older matches from OpenDota) */}
+          {!hasHiddenMatches && hasMore && onLoadMore && (
             <div className="mt-5 pt-4 border-t border-[#D6AD55]/18 text-center">
               <button
                 onClick={onLoadMore}

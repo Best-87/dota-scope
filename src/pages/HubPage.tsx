@@ -66,10 +66,10 @@ export const HubPage: React.FC = () => {
             <Link
               key={item.to}
               to={item.to}
-              className="df-card p-5 sm:p-6 min-h-[148px] flex flex-col items-center justify-center text-center gap-3 hover:border-[#D6AD55]/60 hover:-translate-y-0.5 transition-all group last:col-span-2 lg:last:col-span-1"
+              className="df-card p-4 lg:p-6 min-h-[118px] lg:min-h-[148px] flex flex-col items-center justify-center text-center gap-2 lg:gap-3 hover:border-[#D6AD55]/60 hover:-translate-y-0.5 transition-all group last:col-span-2 lg:last:col-span-1"
             >
-              <div className="w-14 h-14 rounded-full bg-[#D6AD55]/10 border border-[#D6AD55]/35 flex items-center justify-center group-hover:border-[#D6AD55]/70 group-hover:shadow-[0_0_20px_rgba(214,173,85,0.25)] transition">
-                <Icon className={`w-7 h-7 ${item.accent}`} />
+              <div className="w-11 h-11 lg:w-14 lg:h-14 rounded-full bg-[#D6AD55]/10 border border-[#D6AD55]/35 flex items-center justify-center group-hover:border-[#D6AD55]/70 group-hover:shadow-[0_0_20px_rgba(214,173,85,0.25)] transition">
+                <Icon className={`w-6 h-6 lg:w-7 lg:h-7 ${item.accent}`} />
               </div>
               <div>
                 <h2 className="font-display text-sm sm:text-[15px] font-bold text-[#F4F0E8] group-hover:text-[#ECCA7D] transition">
@@ -92,7 +92,7 @@ export const HubPage: React.FC = () => {
           onError={(e) => { e.currentTarget.style.display = 'none'; }}
         />
         <div className="relative z-10 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-[#D6AD55]/15 border border-[#D6AD55]/40 flex items-center justify-center flex-shrink-0">
+          <div className="w-10 h-10 lg:w-12 lg:h-12 rounded-xl bg-[#D6AD55]/15 border border-[#D6AD55]/40 flex items-center justify-center flex-shrink-0">
             <Sparkles className="w-6 h-6 text-[#D6AD55]" />
           </div>
           <div>
