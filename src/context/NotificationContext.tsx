@@ -21,6 +21,7 @@ import {
   type NotificationPreferences,
 } from '../utils/notifications';
 import { getStoredFcmToken, initNativePush, isNativeApp, registerNativePush } from '../native/push';
+import { scheduleNativeTestNotification } from '../native/localTest';
 
 export type { NotifPermission, DotaNotification, NotificationPreferences };
 export { resolveNotificationRoute };
@@ -463,6 +464,18 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
   }, [currentAccountId, dismissToast]);
 
   const testNotification = useCallback(async (): Promise<NotifPermission> => {
+    if (isNativeApp()) {
+      const perm = await scheduleNativeTestNotification();
+      if (perm === 'granted') setPermission('granted');
+      sendNotification(
+        'DotaScope — Notificación de prueba',
+        perm === 'granted'
+          ? 'Llega en 3 segundos: sal de la app y mira tu barra de notificaciones.'
+          : 'Sin permiso del sistema solo verás alertas dentro de la app. Actívalas en Ajustes → Apps → DotaScope → Notificaciones.',
+        { tag: 'test', accountId: currentAccountId, silent: true }
+      );
+      return perm === 'unsupported' ? 'unsupported' : perm;
+    }
     const perm = await requestPermission();
     sendNotification(
       'DotaScope — Notificaciones activas',

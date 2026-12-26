@@ -78,12 +78,21 @@ function render(size, mode) {
           if (mode === 'badge') {
             // Monocromo blanco sobre transparente: Android lo tiñe en la barra.
             if (scopeMask(nx, ny, 1.18)) { pr = pg = pb = 1; pa = 1; }
+          } else if (mode === 'foreground') {
+            // Foreground adaptativo: transparente, mira dentro de la zona segura.
+            if (scopeMask(nx, ny, 0.72)) {
+              const t = Math.min(1, Math.max(0, (0.7 - ny) / 1.4));
+              pr = GOLD[0] + (GOLD_LIGHT[0] - GOLD[0]) * t;
+              pg = GOLD[1] + (GOLD_LIGHT[1] - GOLD[1]) * t;
+              pb = GOLD[2] + (GOLD_LIGHT[2] - GOLD[2]) * t;
+              pa = 1;
+            }
           } else {
-            const maskable = mode === 'maskable';
+            const maskable = mode === 'maskable' || mode === 'round';
             const corner = 0.22;
             const qx = Math.max(Math.abs(nx) - (1 - corner), 0);
             const qy = Math.max(Math.abs(ny) - (1 - corner), 0);
-            const inside = maskable || Math.hypot(qx, qy) <= corner;
+            const inside = mode === 'round' ? Math.hypot(nx, ny) <= 1 : maskable || Math.hypot(qx, qy) <= corner;
             if (inside) {
               // Fondo oscuro con leve viñeta cálida
               const glow = Math.max(0, 1 - Math.hypot(nx, ny)) * 0.05;
@@ -132,3 +141,27 @@ for (const [name, size, mode] of files) {
   writeFileSync(path.join(outDir, name), render(size, mode));
   console.log('[icons]', name, size);
 }
+
+// ─── Android launcher icons (todas las densidades) ───────────────────────────
+// Se generan en cada build (CI corre `npm run build` antes de Gradle), así
+// los PNG no necesitan subirse como binarios al repo.
+const densities = [
+  ['mdpi', 48, 108],
+  ['hdpi', 72, 162],
+  ['xhdpi', 96, 216],
+  ['xxhdpi', 144, 324],
+  ['xxxhdpi', 192, 432],
+];
+for (const [density, legacy, fg] of densities) {
+  const dir = path.join(root, 'android', 'app', 'src', 'main', 'res', `mipmap-${density}`);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(path.join(dir, 'ic_launcher.png'), render(legacy, 'maskable'));
+  writeFileSync(path.join(dir, 'ic_launcher_round.png'), render(legacy, 'round'));
+  writeFileSync(path.join(dir, 'ic_launcher_foreground.png'), render(fg, 'foreground'));
+  console.log('[icons] android', density, legacy, fg);
+}
+// Icono grande para notificaciones locales.
+const drawableDir = path.join(root, 'android', 'app', 'src', 'main', 'res', 'drawable-xxxhdpi');
+mkdirSync(drawableDir, { recursive: true });
+writeFileSync(path.join(drawableDir, 'ic_notification_large.png'), render(192, 'maskable'));
+console.log('[icons] android notification large 192');

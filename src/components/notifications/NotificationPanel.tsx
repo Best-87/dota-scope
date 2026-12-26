@@ -249,7 +249,7 @@ export const NotificationPanel: React.FC = () => {
                 const perm = await testNotification();
                 setTestFeedback(
                   perm === 'granted'
-                    ? 'Revisa tu barra de notificaciones 🔔'
+                    ? 'Llega en 3s: sal de la app y mira tu barra 🔔'
                     : perm === 'denied'
                       ? 'Bloqueadas: actívalas en Ajustes del sitio → Notificaciones'
                       : 'Este navegador no soporta notificaciones del sistema'
@@ -257,7 +257,7 @@ export const NotificationPanel: React.FC = () => {
               }}
               className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-gray-300 hover:text-white text-xs font-medium transition ml-auto"
             >
-              Probar Alerta
+              Probar notificación
             </button>
           </div>
 
