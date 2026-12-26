@@ -264,7 +264,7 @@ export const NotificationPanel: React.FC = () => {
           {isNativeApp && (
             <div className="px-4 py-2 bg-slate-900 border-b border-slate-800 flex items-center gap-2">
               <span className="text-[10px] text-gray-400 font-mono truncate flex-1">
-                {nativeToken ? `Token FCM: ${nativeToken.slice(0, 18)}…${typeof localStorage!=='undefined' && localStorage.getItem('dotascope_fcm_token_copied')!==nativeToken ? ' ⚠️ cambió (reinstalaste): actualiza el secreto FCM_TOKENS en GitHub' : ''}` : 'Token FCM: activa Push para generarlo'}
+                {nativeToken ? `Push registrado automáticamente · token ${nativeToken.slice(0, 12)}…` : 'Activa Push para registrar este dispositivo'}
               </span>
               {nativeToken && (
                 <button

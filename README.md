@@ -75,8 +75,22 @@ npm run build
 
 - App nativa con Capacitor: `appId com.best87.dotascope`, proyecto en `android/`.
 - `android/app/google-services.json` incluido (proyecto Firebase `dotascope-56879`); en CI puede inyectarse desde el secreto `GOOGLE_SERVICES_JSON`.
-- Push: plugin `@capacitor/push-notifications`; en la campana de la APK se ve y copia el token FCM.
-- Servidor push: `scripts/push-check.mjs` en GitHub Actions cada 15 min (`.github/workflows/push-cron.yml`). Secretos: `FIREBASE_SERVICE_ACCOUNT`, `FCM_TOKENS`, `STEAM_ACCOUNT_ID`.
+- Push: plugin `@capacitor/push-notifications`. **Registro automático**: al
+  aceptar notificaciones y entrar con tu Steam ID, la APK escribe su token en
+  Firestore (`devices/{sha256(token)}`), así compartir la app no requiere tocar
+  secretos: cada amigo se registra solo y recibe avisos de sus partidas.
+- Servidor push: `scripts/push-check.mjs` en GitHub Actions cada 15 min
+  (`.github/workflows/push-cron.yml`). Lee los dispositivos de Firestore,
+  agrupa por Steam ID y revisa OpenDota por jugador. Secreto necesario:
+  `FIREBASE_SERVICE_ACCOUNT`. `FCM_TOKENS` + `STEAM_ACCOUNT_ID` quedan solo
+  como fallback si Firestore está vacío.
+
+### Activar Firestore (una vez, dueño del proyecto Firebase)
+1. Consola Firebase → **Firestore Database** → **Crear base de datos** →
+   modo **producción** → ubicación `southamerica-east1` (São Paulo).
+2. Pestaña **Reglas**: pega el contenido de `firestore.rules` y **Publicar**.
+   Las reglas dejan que la APK cree/actualice su dispositivo con campos
+   validados, pero nadie puede leer/listar/borrar desde el cliente.
 - APK debug: workflow `.github/workflows/android.yml`, artefacto `dotascope-apk`.
 
 
@@ -87,5 +101,5 @@ Secretos en GitHub Actions: `ANDROID_KEYSTORE_BASE64` (base64 del archivo),
 `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (=dotascope), `ANDROID_KEY_PASSWORD`.
 Pega el workflow `android.yml` actualizado. La primera APK firmada así exige
 desinstalar la debug anterior una última vez; después actualiza encima.
-Si reinstalas, el token FCM cambia: copia el nuevo desde la campana y
-actualiza el secreto `FCM_TOKENS`.
+Si reinstalas, el token FCM cambia pero la APK se re-registra sola en
+Firestore al abrirla con tu Steam ID: no hay que tocar secretos.

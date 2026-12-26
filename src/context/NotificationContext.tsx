@@ -22,6 +22,7 @@ import {
 } from '../utils/notifications';
 import { getStoredFcmToken, initNativePush, isNativeApp, registerNativePush } from '../native/push';
 import { scheduleNativeNotification, scheduleNativeTestNotification } from '../native/localTest';
+import { registerDevice } from '../native/deviceRegistry';
 
 export type { NotifPermission, DotaNotification, NotificationPreferences };
 export { resolveNotificationRoute };
@@ -427,6 +428,13 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
       cleanup?.();
     };
   }, []);
+
+  // Registro automático en Firestore: token + Steam ID, sin tocar secretos.
+  // Se repite solo si cambia el token (reinstalación) o el jugador activo.
+  useEffect(() => {
+    if (!isNativeApp() || !nativeToken || !currentAccountId) return;
+    void registerDevice(nativeToken, currentAccountId);
+  }, [nativeToken, currentAccountId]);
 
   const markRead = useCallback(
     (id: string) => {
