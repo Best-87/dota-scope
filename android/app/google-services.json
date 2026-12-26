@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "637861457781",
+    "project_id": "dotascope-56879",
+    "storage_bucket": "dotascope-56879.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:637861457781:android:6b3207c72ed1002c8b6d3c",
+        "android_client_info": {
+          "package_name": "com.best87.dotascope"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDuGfLrYPkOgFYJ2trfOk9oXdcyZwu2S2s"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
