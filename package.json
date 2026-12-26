@@ -7,8 +7,9 @@
     "dev": "vite",
     "typecheck": "node ./node_modules/typescript/bin/tsc -b --noEmit",
     "test": "node scripts/run-tests.mjs",
-    "build": "npm test && node ./node_modules/typescript/bin/tsc -b && node ./node_modules/vite/bin/vite.js build",
-    "preview": "vite preview"
+    "build": "npm run icons && npm test && node ./node_modules/typescript/bin/tsc -b && node ./node_modules/vite/bin/vite.js build",
+    "preview": "vite preview",
+    "icons": "node scripts/generate-icons.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.31.0",
