@@ -49,6 +49,23 @@ export const Layout: React.FC = () => {
   const mainRef = useRef<HTMLElement>(null);
   const touchStartRef = useRef<{ x: number; y: number; blocked: boolean } | null>(null);
 
+  // Mobile tab rows: keep the tapped/active tab centered in its scroll-snap row
+  useEffect(() => {
+    const center = (el: Element | null) => {
+      if (el instanceof HTMLElement && window.innerWidth < 1024) {
+        el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      }
+    };
+    const onClick = (e: MouseEvent) => {
+      const t = e.target instanceof Element ? e.target.closest('.mobile-wrap-tabs > button, .mobile-wrap-tabs > a') : null;
+      if (t) requestAnimationFrame(() => center(t));
+    };
+    document.addEventListener('click', onClick);
+    const active = document.querySelector('.mobile-wrap-tabs > [aria-selected="true"]');
+    if (active) requestAnimationFrame(() => center(active));
+    return () => document.removeEventListener('click', onClick);
+  }, [location.pathname]);
+
   useEffect(() => {
     if (routeAccountId) {
       const num = Number(routeAccountId);
