@@ -6,6 +6,12 @@ import { PlayerProvider } from './context/PlayerContext'
 import { NotificationProvider } from './context/NotificationContext'
 import './index.css'
 
+// Retorno Steam iniciado en APK: la web vuelve a la raíz (SearchPage no está
+// montada ahí), así que redirigimos al deep link antes de renderizar.
+if (window.location.search.includes('native=1') && window.location.search.includes('openid.')) {
+  window.location.replace(`dotascope://auth${window.location.search}`);
+}
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <HashRouter>

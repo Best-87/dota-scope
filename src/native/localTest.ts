@@ -49,3 +49,14 @@ export async function scheduleNativeTestNotification(): Promise<
     return 'denied';
   }
 }
+
+/** Notificación local inmediata (partida nueva/parseada/rango) en la APK. */
+export async function scheduleNativeNotification(title: string, body: string, tag?: string): Promise<void> {
+  if (!isNativeApp()) return;
+  try {
+    const perm = await LocalNotifications.checkPermissions();
+    if (perm.display !== 'granted') return;
+    await LocalNotifications.createChannel({ id:'dotascope_alerts', name:'Alertas DotaScope', description:'Nuevas partidas, análisis listos y cambios de rango', importance:5, visibility:1, vibration:true }).catch(()=>{});
+    await LocalNotifications.schedule({ notifications:[{ id: Math.floor(Date.now()/1000)%2147483647, title, body, channelId:'dotascope_alerts', smallIcon:'ic_stat_icon', largeIcon:'ic_notification_large', iconColor:'#D6AD55', schedule:{ at:new Date(Date.now()+500), allowWhileIdle:true }, extra:{ tag } }] });
+  } catch {}
+}

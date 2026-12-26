@@ -21,7 +21,7 @@ import {
   type NotificationPreferences,
 } from '../utils/notifications';
 import { getStoredFcmToken, initNativePush, isNativeApp, registerNativePush } from '../native/push';
-import { scheduleNativeTestNotification } from '../native/localTest';
+import { scheduleNativeNotification, scheduleNativeTestNotification } from '../native/localTest';
 
 export type { NotifPermission, DotaNotification, NotificationPreferences };
 export { resolveNotificationRoute };
@@ -318,6 +318,8 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
         }
       }
 
+      // 3a. En la APK: notificación local nativa (parseada/nueva/rango)
+      if (isNativeApp()) void scheduleNativeNotification(title, body, options?.tag);
       // 3. Notificación nativa del sistema (Service Worker o Web Notification fallback)
       const resolvedRoute = resolveNotificationRoute(notif);
       const appBase =

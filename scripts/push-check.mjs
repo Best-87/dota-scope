@@ -76,7 +76,9 @@ const latest = Array.isArray(matches) ? matches[0] : null;
 const rankTier = player?.rank_tier ?? null;
 
 const state = existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, 'utf8')) : null;
-const next = { lastMatchId: latest?.match_id ?? null, rankTier };
+const parsedIds = (Array.isArray(matches)?matches:[]).slice(0,10).filter(m=>typeof m.version==='number'&&m.version>0).map(m=>m.match_id);
+const next = { lastMatchId: latest?.match_id ?? null, rankTier, knownParsed: parsedIds };
+console.log('Diagnóstico push:', { accountId, tokens: tokens.length, latestMatch: latest?.match_id ?? null, parsedIds, state: state ? 'previo' : 'línea base' });
 
 if (!state) {
   console.log('Primera corrida: guardo línea base sin notificar.', next);
@@ -92,6 +94,11 @@ if (latest && state.lastMatchId && latest.match_id !== state.lastMatchId) {
     body: `K/D/A ${latest.kills}/${latest.deaths}/${latest.assists} · Toca para ver el análisis.`,
     data: { tag: `new_match_${latest.match_id}`, matchId: String(latest.match_id), accountId: String(accountId), route: `/match/${latest.match_id}` },
   });
+}
+for (const m of (Array.isArray(matches)?matches:[]).slice(0,10)) {
+  if (typeof m.version==='number' && m.version>0 && !(state.knownParsed||[]).includes(m.match_id) && state.knownParsed) {
+    alerts.push({ title:'🔬 ¡Análisis listo!', body:`La partida #${m.match_id} ya fue parseada. Toca para verla.`, data:{ tag:`parsed_${m.match_id}`, matchId:String(m.match_id), accountId:String(accountId), route:`/match/${m.match_id}` } });
+  }
 }
 if (rankTier && state.rankTier && rankTier !== state.rankTier) {
   alerts.push({

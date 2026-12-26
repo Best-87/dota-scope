@@ -78,3 +78,14 @@ npm run build
 - Push: plugin `@capacitor/push-notifications`; en la campana de la APK se ve y copia el token FCM.
 - Servidor push: `scripts/push-check.mjs` en GitHub Actions cada 15 min (`.github/workflows/push-cron.yml`). Secretos: `FIREBASE_SERVICE_ACCOUNT`, `FCM_TOKENS`, `STEAM_ACCOUNT_ID`.
 - APK debug: workflow `.github/workflows/android.yml`, artefacto `dotascope-apk`.
+
+
+## APK: firma estable (actualizar sin desinstalar)
+Genera una vez tu keystore y guárdalo bien:
+`keytool -genkeypair -v -keystore dotascope.keystore -alias dotascope -keyalg RSA -keysize 2048 -validity 10000`
+Secretos en GitHub Actions: `ANDROID_KEYSTORE_BASE64` (base64 del archivo),
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (=dotascope), `ANDROID_KEY_PASSWORD`.
+Pega el workflow `android.yml` actualizado. La primera APK firmada así exige
+desinstalar la debug anterior una última vez; después actualiza encima.
+Si reinstalas, el token FCM cambia: copia el nuevo desde la campana y
+actualiza el secreto `FCM_TOKENS`.
