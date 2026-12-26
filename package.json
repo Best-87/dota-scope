@@ -14,8 +14,8 @@
     "push:check": "node scripts/push-check.mjs"
   },
   "dependencies": {
-    "@capacitor/core": "^9.2.1",
-    "@capacitor/push-notifications": "^9.0.3",
+    "@capacitor/core": "^8.7.2",
+    "@capacitor/push-notifications": "^8.1.4",
     "@google/genai": "^2.31.0",
     "lucide-react": "^0.500.0",
     "react": "^19.1.0",
@@ -24,8 +24,8 @@
     "recharts": "^2.15.0"
   },
   "devDependencies": {
-    "@capacitor/android": "^9.2.1",
-    "@capacitor/cli": "^9.2.1",
+    "@capacitor/android": "^8.7.2",
+    "@capacitor/cli": "^8.7.2",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^4.5.0",
