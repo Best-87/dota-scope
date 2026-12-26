@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { MobileTabSelect } from '../common/CustomSelect';
 import {
   ResponsiveContainer,
   LineChart,
@@ -336,7 +337,12 @@ export const GoldXpGraph: React.FC<GoldXpGraphProps> = ({ match, focusAccountId 
           </div>
 
           {/* View Mode Switcher */}
-          <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs w-full sm:w-auto overflow-x-auto mobile-wrap-tabs">
+          <MobileTabSelect ariaLabel="Vista de patrimonio" value={effectiveViewMode} onChange={(v) => setViewMode(v as typeof effectiveViewMode)} options={[
+            { value: 'networth_lines', label: `Curva de Patrimonio${!hasTimeSeries ? ' (Parsear)' : ''}`, disabled: !hasTimeSeries },
+            { value: 'ranking_bars', label: 'Ranking Final' },
+            { value: 'advantage_area', label: 'Ventaja de Equipo' },
+          ]} />
+          <div className="hidden lg:flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs w-full sm:w-auto overflow-x-auto">
             <button
               onClick={() => setViewMode('networth_lines')}
               disabled={!hasTimeSeries}

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { CustomSelect } from '../common/CustomSelect';
+import { CustomSelect, MobileTabSelect } from '../common/CustomSelect';
 import {
   AlertTriangle,
   Flame,
@@ -643,7 +643,8 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
             <AlertTriangle className="w-5 h-5 text-amber-400" />
             <h3 className="text-base font-bold text-white">Factores Tácticos y Errores ({filteredFindings.length})</h3>
           </div>
-          <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs overflow-x-auto mobile-wrap-tabs">
+          <MobileTabSelect ariaLabel="Categoría del desglose táctico" value={filterCategory} onChange={(v) => setFilterCategory(v)} options={['all', 'macro', 'vision', 'laning', 'farming', 'items', 'objectives'].map((cat) => ({ value: cat, label: cat === 'all' ? 'Todos' : cat[0].toUpperCase() + cat.slice(1) }))} />
+          <div className="hidden lg:flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs overflow-x-auto">
             {['all', 'macro', 'vision', 'laning', 'farming', 'items', 'objectives'].map((cat) => (
               <button key={cat} onClick={() => setFilterCategory(cat)}
                 className={`px-2.5 py-1 rounded-lg capitalize transition whitespace-nowrap ${filterCategory === cat ? 'bg-slate-800 text-white shadow' : 'text-gray-400 hover:text-gray-200'}`}>

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { MobileTabSelect } from '../components/common/CustomSelect';
 import {
   Swords,
   Shield,
@@ -2091,7 +2092,15 @@ export const DraftPage: React.FC = () => {
               </div>
 
               {/* Attribute Filter Tabs */}
-              <div className="flex items-center gap-1.5 w-full sm:w-auto overflow-x-auto mobile-wrap-tabs pb-1 sm:pb-0">
+              <MobileTabSelect ariaLabel="Atributo" value={attrFilter} onChange={(v) => setAttrFilter(v as typeof attrFilter)} options={[
+                { value: 'all', label: 'Todos' },
+                ...(accountId ? [{ value: 'mypool', label: 'Mi Pool' }] : []),
+                { value: 'str', label: 'STR' },
+                { value: 'agi', label: 'AGI' },
+                { value: 'int', label: 'INT' },
+                { value: 'uni', label: 'UNI' },
+              ]} />
+              <div className="hidden lg:flex items-center gap-1.5 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0">
                 <button
                   onClick={() => setAttrFilter('all')}
                   className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${

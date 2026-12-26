@@ -11,6 +11,7 @@ import {
   TrendingDown,
 } from 'lucide-react';
 import { useConstants } from '../../hooks/useConstants';
+import { MobileTabSelect } from '../common/CustomSelect';
 import { getHeroMatchups } from '../../api/opendota';
 
 // ─── VISUAL IMAGE HELPERS (STEAM CDN) ─────────────────────────────────────────
@@ -1162,7 +1163,8 @@ export const HeroCountersSection: React.FC = () => {
             <Search className="w-4 h-4 text-gray-400 absolute left-3 top-2.5 pointer-events-none" />
           </div>
 
-          <div className="flex gap-1.5 overflow-x-auto mobile-wrap-tabs pb-1 no-scrollbar">
+          <MobileTabSelect ariaLabel="Atributo" value={attrFilter} onChange={(v) => setAttrFilter(v as any)} options={attrPills.map((pill) => ({ value: pill.id, label: pill.label }))} />
+          <div className="hidden lg:flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
             {attrPills.map((pill) => (
               <button
                 key={pill.id}

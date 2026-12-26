@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { CustomSelect } from '../components/common/CustomSelect';
+import { CustomSelect, MobileTabSelect } from '../components/common/CustomSelect';
 import {
   Search,
   X,
@@ -1545,7 +1545,8 @@ export const ItemsDatabasePage: React.FC = () => {
         </div>
 
         {/* Category Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto mobile-wrap-tabs pb-2 scrollbar-thin scrollbar-thumb-slate-800">
+        <MobileTabSelect ariaLabel="Categoría de objetos" value={selectedCategory} onChange={(v) => setSelectedCategory(v as typeof selectedCategory)} options={CATEGORIES.map((cat) => ({ value: cat.id, label: `${cat.label} (${categoryCounts[cat.id] || 0})` }))} />
+        <div className="hidden lg:flex items-center gap-1.5 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-slate-800">
           {CATEGORIES.map((cat) => {
             const Icon = cat.icon;
             const isSelected = selectedCategory === cat.id;

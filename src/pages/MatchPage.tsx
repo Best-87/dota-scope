@@ -18,6 +18,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { useMatchDetail } from '../hooks/useMatchDetail';
+import { MobileTabSelect } from '../components/common/CustomSelect';
 import MatchDetailComponent from '../components/match/MatchDetail';
 import GoldXpGraph from '../components/match/GoldXpGraph';
 import WardMap from '../components/match/WardMap';
@@ -263,7 +264,17 @@ export const MatchPage: React.FC = () => {
       ) : null}
 
       {/* Navigation Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-800 pb-3 overflow-x-auto mobile-wrap-tabs scrollbar-thin">
+      <MobileTabSelect ariaLabel="Sección de la partida" value={activeTab} onChange={(v) => setActiveTab(v as typeof activeTab)} options={[
+        { value: 'autopsy', label: 'Diagnóstico Táctico' },
+        { value: 'laning', label: 'Fase de Líneas' },
+        { value: 'learning', label: 'Videos & Guías IA' },
+        { value: 'scoreboard', label: 'Marcador General' },
+        { value: 'gold_xp', label: 'Patrimonio & Oro' },
+        { value: 'wards', label: 'Mapa de Wards' },
+        ...(hasPositionData ? [{ value: 'position', label: 'Mapa de Posición' }] : []),
+        { value: 'items', label: 'Timings de Items' },
+      ]} />
+      <div className="hidden lg:flex items-center gap-2 border-b border-slate-800 pb-3 overflow-x-auto scrollbar-thin">
         <button
           onClick={() => setActiveTab('autopsy')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition shrink-0 ${

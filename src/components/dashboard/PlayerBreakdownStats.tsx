@@ -19,6 +19,7 @@ import {
 import type { PlayerCount } from '../../api/types';
 import { getCounts } from '../../api/opendota';
 import { GAME_MODES, LOBBY_TYPES, LANE_ROLES, DOTA_REGIONS } from '../../utils/constants';
+import { MobileTabSelect } from '../common/CustomSelect';
 
 // ─── Filter definitions (time-based only) ────────────────────────────────────
 
@@ -259,7 +260,8 @@ export const PlayerBreakdownStats: React.FC<PlayerBreakdownStatsProps> = ({
           </div>
 
           {/* ── Period Filter Pills ── */}
-          <div className="flex items-center gap-1 bg-[#0d0b09] p-1 rounded-xl border border-[#D6AD55]/18 overflow-x-auto mobile-wrap-tabs max-w-full">
+          <MobileTabSelect ariaLabel="Período" value={activeFilterKey} onChange={(v) => applyFilter(v)} options={FILTER_OPTIONS.map((opt) => ({ value: opt.key, label: opt.label, disabled: filterLoading }))} />
+          <div className="hidden lg:flex items-center gap-1 bg-[#0d0b09] p-1 rounded-xl border border-[#D6AD55]/18 overflow-x-auto max-w-full">
             {FILTER_OPTIONS.map((opt) => {
               const isActive = activeFilterKey === opt.key;
               return (
@@ -307,7 +309,8 @@ export const PlayerBreakdownStats: React.FC<PlayerBreakdownStatsProps> = ({
         )}
 
         {/* ── Category Tab Switchers ── */}
-        <div className="flex items-center gap-1.5 bg-[#0d0b09] p-1.5 rounded-xl border border-[#D6AD55]/18 overflow-x-auto mobile-wrap-tabs max-w-full">
+        <MobileTabSelect ariaLabel="Categoría" value={activeTab} onChange={(v) => setActiveTab(v as TabKey)} options={tabs.map((tab) => ({ value: tab.key, label: `${tab.label} (${getList(displayCounts, tab.key).length})` }))} />
+        <div className="hidden lg:flex items-center gap-1.5 bg-[#0d0b09] p-1.5 rounded-xl border border-[#D6AD55]/18 overflow-x-auto max-w-full">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const count = getList(displayCounts, tab.key).length;
