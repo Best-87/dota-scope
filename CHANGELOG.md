@@ -2,6 +2,10 @@
 
 Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más reciente en `ota/latest.json` y la app la muestra antes de actualizar.
 
+## 1.8.38 — 2026-12-27
+
+- «Instalar app» instala directamente: un clic abre el diálogo nativo de Chrome, sin ventana de explicación. Causa del fallo: Chrome exige ~30 s de uso + interacción antes de entregar el prompt y el botón mostraba instrucciones si se tocaba antes; además cada botón guardaba su propio prompt y podían quedar eventos muertos. Ahora el prompt es compartido, el clic queda pendiente y el diálogo se abre solo en cuanto Chrome lo ofrece, el service worker se registra desde el primer instante y, si la PWA ya está instalada, el botón dice «App instalada». Las instrucciones solo aparecen en navegadores sin instalación nativa (Safari/Firefox) o si Chrome no ofrece el prompt tras la espera.
+
 ## 1.8.37 — 2026-12-27
 
 - Instalación PWA corregida: el aviso de instalación se captura desde el primer instante, botón «Instalar app» visible en PC (barra lateral y cabecera) y en Más en móvil web, con instrucciones según navegador si el prompt nativo aún no aparece; service worker registrado sin esperar a la carga completa.

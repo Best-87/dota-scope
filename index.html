@@ -2,6 +2,28 @@
 <html lang="es" class="dark">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // Capturar el prompt de instalación en el primer instante, antes de
+      // fuentes y de React: si nadie escucha cuando Chrome lo dispara, se
+      // pierde y el botón no puede abrir el diálogo nativo.
+      window.__dotascopeInstallPrompt = null;
+      window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
+        window.__dotascopeInstallPrompt = e;
+        window.dispatchEvent(new Event('dotascope-install-available'));
+      });
+      window.addEventListener('appinstalled', function () {
+        window.__dotascopeInstallPrompt = null;
+        window.dispatchEvent(new Event('dotascope-installed'));
+      });
+      // Registrar el service worker cuanto antes (requisito de
+      // instalabilidad): esperar al bundle de React retrasa que Chrome
+      // considere la app instalable. Solo web real, no dentro del APK.
+      if ('serviceWorker' in navigator && location.protocol === 'https:' &&
+          location.hostname !== 'localhost' && !window.Capacitor) {
+        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function () {});
+      }
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
     
     <!-- Title & SEO -->
@@ -24,20 +46,6 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-      <script>
-      // Capturar el prompt de instalación antes de que React monte: Chrome
-      // puede dispararlo muy temprano y si nadie escucha, se pierde.
-      window.__dotascopeInstallPrompt = null;
-      window.addEventListener('beforeinstallprompt', function (e) {
-        e.preventDefault();
-        window.__dotascopeInstallPrompt = e;
-        window.dispatchEvent(new Event('dotascope-install-available'));
-      });
-      window.addEventListener('appinstalled', function () {
-        window.__dotascopeInstallPrompt = null;
-        window.dispatchEvent(new Event('dotascope-installed'));
-      });
-    </script>
   </head>
   <body class="bg-[#0a0908] text-[#f4f0e8] font-sans">
     <div id="root"></div>
