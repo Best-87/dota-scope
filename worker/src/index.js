@@ -126,11 +126,14 @@ async function sendPush(sa, token, devices, title, body, data) {
 }
 
 async function checkAccount(sa, token, accountId, devices, prev) {
+  const odHeaders = { headers: { 'User-Agent': 'DotaScope-Push/1.8 (+https://best-87.github.io/dota-scope/)', Accept: 'application/json' } };
   const [matchesRes, playerRes] = await Promise.all([
-    fetch(`https://api.opendota.com/api/players/${accountId}/recentMatches`),
-    fetch(`https://api.opendota.com/api/players/${accountId}`),
+    fetch(`https://api.opendota.com/api/players/${accountId}/recentMatches`, odHeaders),
+    fetch(`https://api.opendota.com/api/players/${accountId}`, odHeaders),
   ]);
-  if (!matchesRes.ok || !playerRes.ok) return prev ?? null;
+  if (!matchesRes.ok || !playerRes.ok) {
+    return { ...(prev || {}), _error: `OpenDota matches=${matchesRes.status} player=${playerRes.status}` };
+  }
   const list = await matchesRes.json();
   const player = await playerRes.json();
   const matches = Array.isArray(list) ? list : [];
@@ -190,10 +193,10 @@ async function run(env) {
     try {
       const next = await checkAccount(sa, token, accountId, devices, state.accounts[accountId]);
       if (next) {
-        const { _alerts, _baseline, ...clean } = next;
-        state.accounts[accountId] = clean;
+        const { _alerts, _baseline, _error, ...clean } = next;
+        if (!_error || clean.lastMatchId) state.accounts[accountId] = clean;
         accountsDiag[accountId] = { lastMatchId: clean.lastMatchId, rankTier: clean.rankTier,
-          knownParsed: (clean.knownParsed || []).length, baseline: !!_baseline, alertsSent: _alerts || [] };
+          knownParsed: (clean.knownParsed || []).length, baseline: !!_baseline, alertsSent: _alerts || [], ...(_error ? { error: _error } : {}) };
       }
     } catch (err) { console.log(`Error ${accountId}:`, err.message); accountsDiag[accountId] = { error: safeError(err) }; }
   }
