@@ -38,6 +38,7 @@ import {
 } from '../utils/formatting';
 import { getCachedMatchFromDb, saveCachedMatchToDb } from '../utils/matchCacheDb';
 import HeroIcon from '../components/common/HeroIcon';
+import { MobileTabSelect } from '../components/common/CustomSelect';
 import Loading from '../components/common/Loading';
 import NemesisAndPrey from '../components/dashboard/NemesisAndPrey';
 import ProfileHistoryTab from '../components/profile/ProfileHistoryTab';
@@ -131,6 +132,7 @@ export const ProfilePage: React.FC = () => {
     };
   }, [accountId]);
 
+  const [picksPoolView, setPicksPoolView] = useState<'picks' | 'pool'>('picks');
   const [chartDays, setChartDays] = useState<7 | 14 | 21 | 30>(7);
   const [chartMode, setChartMode] = useState<'all' | 'ranked' | 'turbo'>('all');
   // Mobile "Últimos N días" card shares the desktop chart's mode/range state.
@@ -950,131 +952,106 @@ export const ProfilePage: React.FC = () => {
             <Flame className="w-5 h-5 text-amber-400" />
           </div>
 
-          {/* Unified Today's Picks & Personal Hero Pool (30 days) */}
+          {/* Picks de Hoy & Pool Personal (30 días): una tarjeta, selector en móvil, dos columnas en PC */}
           {(todaysPicks.length > 0 || heroPool.keep.length > 0 || heroPool.practice.length > 0 || heroPool.avoid.length > 0) && (() => {
-            const featuredIds = new Set(todaysPicks.map((p) => p.hero.hero_id));
-            const extraKeep = heroPool.keep.filter((h) => !featuredIds.has(h.hero_id));
+            const cutoff = Date.now() / 1000 - 30 * 86400;
+            const kdaByHero = new Map<number, { k: number; d: number; a: number }>();
+            for (const m of statsMatches) {
+              if (m.start_time < cutoff) continue;
+              const e = kdaByHero.get(m.hero_id) ?? { k: 0, d: 0, a: 0 };
+              e.k += m.kills; e.d += m.deaths; e.a += m.assists;
+              kdaByHero.set(m.hero_id, e);
+            }
+            const kdaLabel = (heroId: number) => {
+              const e = kdaByHero.get(heroId);
+              if (!e) return '—';
+              return (e.d === 0 ? e.k + e.a : (e.k + e.a) / e.d).toFixed(2);
+            };
+            const poolRows = [
+              ...heroPool.keep.map((h) => ({ ...h, group: 'Seguir', tone: 'text-emerald-300 border-emerald-500/30 bg-emerald-500/10' })),
+              ...heroPool.practice.map((h) => ({ ...h, group: 'Practicar', tone: 'text-amber-300 border-amber-500/30 bg-amber-500/10' })),
+              ...heroPool.avoid.map((h) => ({ ...h, group: 'Evitar', tone: 'text-rose-300 border-rose-500/30 bg-rose-500/10' })),
+            ].sort((a, b) => b.wr - a.wr || b.games - a.games);
             return (
-              <div className="order-5 df-card rounded-2xl p-4 lg:p-5 shadow-xl space-y-4 lg:space-y-5">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
+              <section className="order-5 df-card rounded-2xl p-4 lg:p-5 shadow-xl space-y-4">
+                <div className="flex items-center justify-between gap-3 flex-wrap">
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-[#D6AD55]" />
-                    <h2 className="text-base font-black text-white tracking-tight">
-                      Picks de Hoy &amp; Pool Personal (30 días)
-                    </h2>
+                    <h2 className="text-base font-black text-white tracking-tight">Picks de Hoy &amp; Pool Personal</h2>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#D6AD55] border border-[#D6AD55]/30 rounded-md px-1.5 py-0.5">30 días</span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => navigate(`/heroes/${accountId}`)}
-                    className="text-[11px] font-bold text-amber-400 hover:text-amber-300 transition"
-                  >
+                  <button type="button" onClick={() => navigate(`/heroes/${accountId}`)} className="text-[11px] font-bold text-amber-400 hover:text-amber-300 transition">
                     Ver todos mis héroes →
                   </button>
                 </div>
 
-                {todaysPicks.length > 0 && (
-                  <div className="divide-y divide-white/[0.05]">
-                    {todaysPicks.map(({ hero, tag, tagColor, desc }) => {
+                <MobileTabSelect
+                  value={picksPoolView}
+                  onChange={(v) => setPicksPoolView(v as 'picks' | 'pool')}
+                  ariaLabel="Picks de Hoy o Pool Personal"
+                  options={[
+                    { value: 'picks', label: 'Picks de Hoy' },
+                    { value: 'pool', label: 'Pool Personal (30 días)' },
+                  ]}
+                />
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 lg:gap-6 items-start">
+                  <div className={`${picksPoolView === 'picks' ? '' : 'hidden'} lg:block space-y-3`}>
+                    <h3 className="hidden lg:block text-[11px] font-black uppercase tracking-wider text-[#D6AD55]">Picks de Hoy</h3>
+                    {todaysPicks.length === 0 ? (
+                      <p className="text-xs text-slate-500">Sin picks todavía (mín. 3 partidas por héroe).</p>
+                    ) : todaysPicks.map(({ hero, tag, tagColor, desc }) => {
                       const wr = Math.round((hero.win / hero.games) * 100);
+                      const role = heroes[hero.hero_id]?.roles?.[0] ?? '—';
                       return (
-                        <div
-                          key={hero.hero_id}
-                          onClick={() => navigate('/draft')}
-                          className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3 cursor-pointer hover:bg-white/[0.02] rounded-xl px-2 -mx-2 transition"
-                        >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <HeroIcon heroId={hero.hero_id} size="md" />
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <span className="text-sm font-black text-white">{getHeroName(hero.hero_id)}</span>
-                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${tagColor}`}>
-                                  {tag}
-                                </span>
-                              </div>
-                              <p className="text-xs text-slate-400 mt-0.5 truncate">{desc}</p>
-                            </div>
-                          </div>
-                          <div className="text-right flex-shrink-0">
-                            <div className="text-sm font-black font-mono text-emerald-400">{wr}%</div>
-                            <div className="text-[10px] text-slate-500 font-mono">{hero.games}g</div>
-                          </div>
-                        </div>
+                        <button key={hero.hero_id} type="button" onClick={() => navigate('/draft')} className="w-full text-left flex gap-3 rounded-xl border border-white/[0.06] bg-[#0d0b09]/85 p-2.5 hover:border-[#D6AD55]/40 transition">
+                          <img src={getHeroImg(hero.hero_id)} alt={getHeroName(hero.hero_id)} loading="lazy" className="w-24 h-[54px] rounded-lg object-cover shrink-0 border border-white/10" />
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-center gap-2 flex-wrap">
+                              <span className="text-sm font-black text-white">{getHeroName(hero.hero_id)}</span>
+                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${tagColor}`}>{tag}</span>
+                            </span>
+                            <span className="block text-[11px] text-slate-400 mt-1">{role} · {desc}</span>
+                          </span>
+                          <span className="text-right shrink-0">
+                            <span className="block text-base font-black font-mono text-emerald-400">{wr}%</span>
+                            <span className="block text-[10px] text-slate-500 font-mono">{hero.games} partidas</span>
+                          </span>
+                        </button>
                       );
                     })}
                   </div>
-                )}
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
-                  <div className="bg-[#0d0b09]/85 border border-emerald-500/20 rounded-xl p-3.5 space-y-2.5">
-                    <div className="text-[11px] font-black text-emerald-400 uppercase tracking-wider">
-                      {todaysPicks.length > 0 ? 'Otros Fuertes (≥55% WR)' : 'Seguir Jugando (≥55% WR)'}
+                  <div className={`${picksPoolView === 'pool' ? '' : 'hidden'} lg:block space-y-2`}>
+                    <h3 className="hidden lg:block text-[11px] font-black uppercase tracking-wider text-[#D6AD55]">Pool Personal (30 días)</h3>
+                    <div className="grid grid-cols-[1fr_52px_52px_52px] gap-2 px-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      <span>Héroe</span><span className="text-right">Part.</span><span className="text-right">WR</span><span className="text-right">KDA</span>
                     </div>
-                    {extraKeep.length === 0 ? (
-                      <p className="text-[11px] text-slate-500">
-                        {heroPool.keep.length > 0
-                          ? 'Tus mejores héroes ya están destacados arriba.'
-                          : 'Sin héroes en este rango (mín. 3 partidas).'}
-                      </p>
-                    ) : (
-                      <div className="flex flex-wrap gap-2">
-                        {extraKeep.map((h) => (
-                          <div key={h.hero_id} className="flex items-center gap-2 bg-[#171310] border border-white/[0.06] rounded-lg px-2 py-1" title={getHeroName(h.hero_id)}>
-                            <HeroIcon heroId={h.hero_id} size="sm" />
-                            <span className="text-xs font-mono font-bold text-emerald-300">{h.wr}%</span>
-                          </div>
-                        ))}
+                    {poolRows.length === 0 ? (
+                      <p className="text-xs text-slate-500 px-2">Sin héroes en el pool (mín. 3 partidas).</p>
+                    ) : poolRows.map((h) => (
+                      <div key={h.hero_id} className="grid grid-cols-[1fr_52px_52px_52px] gap-2 items-center rounded-lg border border-white/[0.05] bg-[#0d0b09]/70 px-2 py-1.5">
+                        <span className="flex items-center gap-2 min-w-0">
+                          <HeroIcon heroId={h.hero_id} size="sm" />
+                          <span className="min-w-0">
+                            <span className="block truncate text-xs font-bold text-white">{getHeroName(h.hero_id)}</span>
+                            <span className={`inline-block text-[9px] font-bold px-1.5 rounded border ${h.tone}`}>{h.group}</span>
+                          </span>
+                        </span>
+                        <span className="text-right text-xs font-mono text-slate-300">{h.games}</span>
+                        <span className={`text-right text-xs font-mono font-bold ${h.wr >= 55 ? 'text-emerald-400' : h.wr >= 45 ? 'text-amber-400' : 'text-rose-400'}`}>{h.wr}%</span>
+                        <span className="text-right text-xs font-mono text-slate-300">{kdaLabel(h.hero_id)}</span>
                       </div>
-                    )}
-                  </div>
-
-                  <div className="bg-[#0d0b09]/85 border border-amber-500/20 rounded-xl p-3.5 space-y-2.5">
-                    <div className="text-[11px] font-black text-amber-400 uppercase tracking-wider">
-                      Practicar Más (45–54% WR)
-                    </div>
-                    {heroPool.practice.length === 0 ? (
-                      <p className="text-[11px] text-slate-500">Sin héroes en este rango (mín. 3 partidas).</p>
-                    ) : (
-                      <div className="flex flex-wrap gap-2">
-                        {heroPool.practice.map((h) => (
-                          <div key={h.hero_id} className="flex items-center gap-2 bg-[#171310] border border-white/[0.06] rounded-lg px-2 py-1" title={getHeroName(h.hero_id)}>
-                            <HeroIcon heroId={h.hero_id} size="sm" />
-                            <span className="text-xs font-mono font-bold text-amber-300">{h.wr}%</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="bg-[#0d0b09]/85 border border-rose-500/20 rounded-xl p-3.5 space-y-2.5">
-                    <div className="flex items-center gap-1.5 text-[11px] font-black text-rose-400 uppercase tracking-wider">
-                      <ShieldAlert className="w-3.5 h-3.5" />
-                      <span>Evitar por Ahora (&lt;45% WR)</span>
-                    </div>
-                    {heroPool.avoid.length === 0 ? (
-                      <p className="text-[11px] text-slate-500">Sin héroes en este rango (mín. 3 partidas).</p>
-                    ) : (
-                      <div className="flex flex-wrap gap-2">
-                        {heroPool.avoid.map((h) => (
-                          <div key={h.hero_id} className="flex items-center gap-2 bg-[#171310] border border-white/[0.06] rounded-lg px-2 py-1" title={getHeroName(h.hero_id)}>
-                            <HeroIcon heroId={h.hero_id} size="sm" />
-                            <span className="text-xs font-mono font-bold text-rose-300">{h.wr}%</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
+                    ))}
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => navigate('/draft')}
-                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-sm transition"
-                >
+                <button type="button" onClick={() => navigate('/draft')} className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#D6AD55] hover:bg-[#ECCA7D] text-slate-950 font-black text-sm transition">
                   <Swords className="w-4 h-4" />
                   <span>Iniciar Draft ahora</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
-              </div>
+              </section>
             );
           })()}
 
