@@ -2,6 +2,11 @@
 
 Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más reciente en `ota/latest.json` y la app la muestra antes de actualizar.
 
+## 1.8.22 — 2026-12-27
+
+- Historial solo con lista de partidas y filtros; rankings/héroes/desglose en Análisis Pro e historial de rango en Battle Report.
+- Densidad Compacta/Normal en la campana (Compacta por defecto): letras y espacios más pequeños para que quepa más en pantalla, sin perder tamaño de toque.
+
 ## 1.8.21 — 2026-12-27
 
 - Cabecera: el botón de buscar/cambiar jugador muestra la foto pequeña del perfil actual con una lupa; fuera el botón de refrescar (los datos se actualizan solos).

@@ -2,6 +2,9 @@
 @tailwind components;
 @tailwind utilities;
 
+html.density-compact { font-size: 14px; }
+html.density-compact button, html.density-compact a, html.density-compact input, html.density-compact select { min-height: 40px; }
+html.density-compact .df-card { border-radius: 14px; }
 @layer base {
   :root {
     --df-bg: #090a0d;

@@ -9,6 +9,7 @@ import {
 import { formatTimeAgo } from '../../utils/formatting';
 import { getOtaStatus, onOtaStatus, applyOtaUpdate, dismissOtaUpdate, type OtaStatus } from '../../native/ota';
 import { APP_VERSION } from '../../version';
+import { applyDensity, getDensity, type Density } from '../../utils/density';
 import { loadSoundPreference, pickPhoneSound, restoreSoundPreference, setSoundMode, type SoundPreference } from '../../native/soundPreference';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -98,6 +99,7 @@ export const NotificationPanel: React.FC = () => {
 
   const [open, setOpen] = useState(false);
   const [showPrefs, setShowPrefs] = useState(false);
+  const [density, setDensity] = useState<Density>(() => getDensity());
   const [ota, setOta] = useState<OtaStatus>(getOtaStatus());
   const [soundPref, setSoundPref] = useState<SoundPreference>(() => loadSoundPreference());
   useEffect(() => onOtaStatus(setOta), []);
@@ -342,6 +344,17 @@ export const NotificationPanel: React.FC = () => {
                   {soundError && <p className="text-[11px] text-rose-300 mt-1.5">No se guardó el sonido. Instala la APK más nueva e inténtalo otra vez.</p>}
                 </div>
               )}
+              <div className="flex items-center justify-between text-white/75">
+                <span>Densidad</span>
+                <div className="flex gap-1.5">
+                  {(['compact','normal'] as Density[]).map(d => (
+                    <button key={d} type="button" onClick={() => setDensity(applyDensity(d))}
+                      className={density===d ? 'rounded-lg bg-[#D6AD55] text-black text-[11px] font-bold px-2.5 py-1.5' : 'rounded-lg border border-white/15 text-white/70 text-[11px] font-semibold px-2.5 py-1.5'}>
+                      {d==='compact' ? 'Compacta' : 'Normal'}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <label className="flex items-center justify-between text-white/75 cursor-pointer">
                 <span>Vibración</span>
                 <input

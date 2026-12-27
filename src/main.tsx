@@ -5,6 +5,8 @@ import App from './App'
 import { PlayerProvider } from './context/PlayerContext'
 import { NotificationProvider } from './context/NotificationContext'
 import './index.css'
+import { initDensity } from './utils/density'
+initDensity();
 import { initOta } from './native/ota'
 import { Capacitor } from '@capacitor/core'
 
