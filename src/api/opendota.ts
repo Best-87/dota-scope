@@ -461,6 +461,7 @@ async function fetchWithRetry<T>(
       const outcome = await executeSingleAttempt<T>(url, options);
       if (outcome.ok) {
         if (isGet && ttlMs > 0) {
+          if (shortResponseCache.size >= 200) { const oldest = shortResponseCache.keys().next().value; if (oldest) shortResponseCache.delete(oldest); }
           shortResponseCache.set(url, {
             expiresAt: clientRuntime.nowFn() + ttlMs,
             data: outcome.data,

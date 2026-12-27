@@ -619,3 +619,11 @@ body {
 @media(hover:hover){.df-card:hover{transform:translateY(-1px);border-color:rgba(214,173,85,.38)}}
 .df-card:active{transform:scale(.998)}
 @media(prefers-reduced-motion:reduce){.df-skeleton{animation:none}.df-card{transition:none}}
+
+/* Fase 4 — motion & focus system */
+:root{--df-motion-fast:140ms;--df-motion:220ms;--df-ease:cubic-bezier(.22,.61,.36,1)}
+.df-page-enter{animation-duration:var(--df-motion);animation-timing-function:var(--df-ease)}
+button,a,[role=button]{-webkit-tap-highlight-color:transparent}
+button:active,a:active{transform:translateY(1px)}
+:focus-visible{outline:2px solid rgba(214,173,85,.85);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}

@@ -4,6 +4,7 @@ import Header from './Header';
 import Sidebar from './Sidebar';
 import MobileNav from './MobileNav';
 import { usePlayerContext } from '../../context/PlayerContext';
+import { prefetchRoute } from '../../utils/routePrefetch';
 import { NotificationToast } from '../notifications/NotificationToast';
 import {
   resolveDragDirection,
@@ -49,6 +50,16 @@ export const Layout: React.FC = () => {
   const mainRef = useRef<HTMLElement>(null);
   const touchStartRef = useRef<{ x: number; y: number; blocked: boolean } | null>(null);
 
+
+  useEffect(() => {
+    const key = 'dotascope-scroll:' + location.pathname;
+    const saved = sessionStorage.getItem(key);
+    if (saved) requestAnimationFrame(() => window.scrollTo(0, Number(saved) || 0));
+    let raf = 0;
+    const onScroll = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => sessionStorage.setItem(key, String(window.scrollY))); };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(raf); };
+  }, [location.pathname]);
 
   useEffect(() => {
     if (routeAccountId) {
@@ -171,6 +182,9 @@ export const Layout: React.FC = () => {
       }
     };
 
+    const onPrefetch = (e: Event) => { const a = (e.target as Element)?.closest?.('a[href]'); if (a) prefetchRoute(a.getAttribute('href') || ''); };
+    document.addEventListener('mouseover', onPrefetch, { passive: true });
+    document.addEventListener('touchstart', onPrefetch, { passive: true });
     main.addEventListener('touchstart', onTouchStart, { passive: true });
     main.addEventListener('touchend', onTouchEnd, { passive: true });
     main.addEventListener('touchcancel', onTouchCancel, { passive: true });
@@ -183,6 +197,8 @@ export const Layout: React.FC = () => {
     // (bottom nav, header) in the newly rendered section.
     document.addEventListener('click', onClickCapture, { capture: true });
     return () => {
+      document.removeEventListener('mouseover', onPrefetch);
+      document.removeEventListener('touchstart', onPrefetch);
       main.removeEventListener('touchstart', onTouchStart);
       main.removeEventListener('touchend', onTouchEnd);
       main.removeEventListener('touchcancel', onTouchCancel);

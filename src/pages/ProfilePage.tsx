@@ -20,7 +20,7 @@ import {
 import { usePlayer } from '../hooks/usePlayer';
 import { usePlayerContext } from '../context/PlayerContext';
 import { useMatches } from '../hooks/useMatches';
-import BattleReportTab from '../components/profile/BattleReportTab';
+const BattleReportTab = React.lazy(() => import('../components/profile/BattleReportTab'));
 import { calculateMatchStreaks, detectMatchMvp, excludeEventMatches, filterMatches } from '../utils/matchAnalytics';
 import { getHeroes, getMatch } from '../api/opendota';
 import type { HeroStats, MatchDetail } from '../api/types';
@@ -40,8 +40,8 @@ import { getCachedMatchFromDb, saveCachedMatchToDb } from '../utils/matchCacheDb
 import HeroIcon from '../components/common/HeroIcon';
 import { MobileTabSelect } from '../components/common/CustomSelect';
 import Loading from '../components/common/Loading';
-import NemesisAndPrey from '../components/dashboard/NemesisAndPrey';
-import ProfileHistoryTab from '../components/profile/ProfileHistoryTab';
+const NemesisAndPrey = React.lazy(() => import('../components/dashboard/NemesisAndPrey'));
+const ProfileHistoryTab = React.lazy(() => import('../components/profile/ProfileHistoryTab'));
 const AnalysisPage = React.lazy(() => import('./AnalysisPage'));
 import { useConstants } from '../hooks/useConstants';
 import { detectSoloMatchPosition, POSITION_LABELS, heroPositionLabel } from '../utils/positionDetector';
@@ -371,11 +371,11 @@ export const ProfilePage: React.FC = () => {
   return (
     <div className="space-y-3.5 lg:space-y-4">
       {mainTab === 'analysis' ? (
-        <><React.Suspense fallback={<div className="df-skeleton" aria-label="Cargando análisis" />}><AnalysisPage initialMatches={matches} initialRankings={rankings} /><ProfileHistoryTab variant="analysis" accountId={accountId} player={player} rankings={rankings} heroes={playerHeroes} counts={counts} countsLoading={playerLoading} matches={matches} matchesLoading={matchesLoading} loadingMore={loadingMore} hasMore={hasMore} onLoadMore={loadMore} /></React.Suspense></>
+        <><React.Suspense fallback={<div className="df-skeleton" aria-label="Cargando análisis" />}><AnalysisPage initialMatches={matches} initialRankings={rankings} /><React.Suspense fallback={<Loading message="Cargando…" size="md" />}><ProfileHistoryTab variant="analysis" accountId={accountId} player={player} rankings={rankings} heroes={playerHeroes} counts={counts} countsLoading={playerLoading} matches={matches} matchesLoading={matchesLoading} loadingMore={loadingMore} hasMore={hasMore} onLoadMore={loadMore}  /></React.Suspense></React.Suspense></>
       ) : mainTab === 'battlereport' ? (
-        <><BattleReportTab matches={matches} heroes={heroes} /><ProfileHistoryTab variant="records" accountId={accountId} player={player} rankings={rankings} heroes={playerHeroes} counts={counts} countsLoading={playerLoading} matches={matches} matchesLoading={matchesLoading} loadingMore={loadingMore} hasMore={hasMore} onLoadMore={loadMore} /></>
+        <><React.Suspense fallback={<Loading message="Cargando…" size="md" />}><BattleReportTab matches={matches} heroes={heroes}  /></React.Suspense><React.Suspense fallback={<Loading message="Cargando…" size="md" />}><ProfileHistoryTab variant="records" accountId={accountId} player={player} rankings={rankings} heroes={playerHeroes} counts={counts} countsLoading={playerLoading} matches={matches} matchesLoading={matchesLoading} loadingMore={loadingMore} hasMore={hasMore} onLoadMore={loadMore}  /></React.Suspense></>
       ) : mainTab === 'history' ? (
-        <ProfileHistoryTab
+        <React.Suspense fallback={<Loading message="Cargando…" size="md" />}><ProfileHistoryTab
           accountId={accountId}
           player={player}
           rankings={rankings}
@@ -387,7 +387,7 @@ export const ProfilePage: React.FC = () => {
           loadingMore={loadingMore}
           hasMore={hasMore}
           onLoadMore={loadMore}
-        />
+         /></React.Suspense>
       ) : (
         <div className="flex flex-col gap-3.5 lg:gap-4">
           {/* Player Summary Card with Cinematic Hero Art & Official Rank Medal */}
@@ -1283,7 +1283,7 @@ export const ProfilePage: React.FC = () => {
           )}
 
           {/* Matchups: Nemesis & Prey */}
-          <div className="order-8"><NemesisAndPrey accountId={accountId} /></div>
+          <div className="order-8"><React.Suspense fallback={<Loading message="Cargando…" size="md" />}><NemesisAndPrey accountId={accountId}  /></React.Suspense></div>
 
         </div>
       )}
