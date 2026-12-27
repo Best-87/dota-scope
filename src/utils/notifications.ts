@@ -1,6 +1,9 @@
 export const NOTIFICATION_ICON = 'icons/icon-192.png';
 export const NOTIFICATION_BADGE = 'icons/badge-96.png';
 
+/** Tap en aviso de actualización: abre Más directo en «Cambios recientes». */
+export const MAS_CHANGES_ROUTE = '/hub?mas=cambios';
+
 export type NotifPermission = 'default' | 'granted' | 'denied' | 'unsupported';
 
 export interface DotaNotification {
@@ -114,6 +117,7 @@ export function mergeNotificationWithDedup(
  * Única fuente de verdad para resolver la ruta interna al hacer click en un toast o alerta.
  */
 export function resolveNotificationRoute(notif: DotaNotification): string | null {
+  if ((notif.tag ?? '').startsWith('ota_update_')) return MAS_CHANGES_ROUTE;
   const customRoute = notif.data?.route;
   if (typeof customRoute === 'string' && customRoute.startsWith('/')) {
     return customRoute;
@@ -145,6 +149,7 @@ export function resolveNotificationRoute(notif: DotaNotification): string | null
 /** Ruta desde datos FCM/local (strings) para tap en frío o caliente. */
 export function routeFromNotificationData(data: Record<string, unknown> | undefined | null): string | null {
   if (!data) return null;
+  if (typeof data.tag === 'string' && data.tag.startsWith('ota_update_')) return MAS_CHANGES_ROUTE;
   if (typeof data.route === 'string' && data.route.startsWith('/')) return data.route;
   const matchId = Number(data.matchId);
   if (Number.isFinite(matchId) && matchId > 0) return `/match/${matchId}`;

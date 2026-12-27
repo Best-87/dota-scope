@@ -36,6 +36,18 @@ export const MobileNav: React.FC = () => {
     setIsOpen(false);
   }, [location.pathname]);
 
+  // Tap en aviso de actualización (?mas=cambios o evento en caliente):
+  // abrir Más y bajar directo a «Cambios recientes».
+  useEffect(() => {
+    const openChanges = () => {
+      setIsOpen(true);
+      setTimeout(() => document.getElementById('cambios-recientes')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350);
+    };
+    if (new URLSearchParams(location.search).get('mas') === 'cambios') openChanges();
+    window.addEventListener('dotascope-open-mas-changes', openChanges);
+    return () => window.removeEventListener('dotascope-open-mas-changes', openChanges);
+  }, [location.search]);
+
   useEffect(() => {
     const handleOutsideClick = (e: MouseEvent) => {
       if (sheetRef.current && !sheetRef.current.contains(e.target as Node)) {
@@ -176,7 +188,7 @@ export const MobileNav: React.FC = () => {
   return (
     <>
       {isOpen && createPortal(
-        <div ref={sheetRef} role="dialog" aria-modal="true" aria-label="Centro de Módulos" data-swipe-block-open className="sm:hidden fixed inset-0 z-[80] flex flex-col bg-[#0D0A07]">
+        <div ref={sheetRef} role="dialog" aria-modal="true" aria-label="Centro de Módulos" data-swipe-block-open className="fixed inset-0 z-[80] flex flex-col bg-[#0D0A07]">
           <div className="flex items-center justify-between px-4 pt-5 pb-3 border-b border-[#D6AD55]/20">
             <div>
               <h3 className="text-lg font-black text-[#ECCA7D] uppercase tracking-wide">Centro de Módulos</h3>

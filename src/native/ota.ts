@@ -103,7 +103,7 @@ async function notifyOtaInStatusBar(latest: OtaLatest): Promise<void> {
       `✨ DotaScope v${v} disponible`,
       `${summary} Toca para ver qué cambia y decidir cuándo actualizar.`,
       `ota_update_${latest.version}`,
-      {},
+      { route: '/hub?mas=cambios' },
     );
     // Solo marcar como avisada si Android la aceptó; si no, reintentar en el próximo chequeo.
     if (delivered) { try { localStorage.setItem(NOTIFIED_KEY, latest.version); } catch { /* ignore */ } }

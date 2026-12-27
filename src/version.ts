@@ -1,6 +1,7 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.29';
+export const APP_VERSION = '1.8.30';
 export const APP_CHANGELOG: string[] = [
+  'Tocar el aviso de actualización abre Más directo en «Cambios recientes».',
   '«Cambios recientes» queda solo en Más, sin duplicarlo en Gestionar notificaciones.',
   'El apartado Más ahora se abre a pantalla completa, como Dota 2 Hub, con tarjetas por secciones.',
   'Corregida la campana: el panel de notificaciones vuelve a abrir a pantalla completa en móvil y como panel en PC.',

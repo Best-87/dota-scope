@@ -103,6 +103,10 @@ test('resolveNotificationRoute resuelve rutas de partida, perfil, dashboard y cu
     resolveNotificationRoute(makeNotif({ accountId: null, tag: 'info' })),
     null
   );
+  assert.equal(
+    resolveNotificationRoute(makeNotif({ tag: 'ota_update_1.8.30' })),
+    '/hub?mas=cambios'
+  );
 });
 
 test('resolveHeroPortraitUrl resuelve rutas relativas, absolutas y ausentes', () => {
@@ -173,6 +177,8 @@ test('routeFromNotificationData: tap FCM/local abre partida en frío y caliente'
   assert.equal(routeFromNotificationData({ route: '/match/123', matchId: '123' }), '/match/123');
   assert.equal(routeFromNotificationData({ matchId: '456' }), '/match/456');
   assert.equal(routeFromNotificationData({ accountId: '789' }), '/dashboard/789');
+  assert.equal(routeFromNotificationData({ tag: 'ota_update_1.8.30' }), '/hub?mas=cambios');
+  assert.equal(routeFromNotificationData({ route: '/hub?mas=cambios' }), '/hub?mas=cambios');
   assert.equal(routeFromNotificationData({}), null);
   assert.equal(routeFromNotificationData(null), null);
 });

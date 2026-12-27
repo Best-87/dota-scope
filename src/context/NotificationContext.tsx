@@ -510,7 +510,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
     };
     void restoreSoundPreference().then(() => ensureNotificationChannel());
     let cleanupLocal: (() => void) | undefined;
-    void initLocalNotificationTap((data) => { if ((data.tag || '').startsWith('ota_update_')) { void checkForOtaUpdate(true); return; } openRoute(routeFromData(data)); }).then((fn)=>{ if(cancelled) fn(); else cleanupLocal=fn; });
+    void initLocalNotificationTap((data) => { if ((data.tag || '').startsWith('ota_update_')) { void checkForOtaUpdate(true); openRoute(routeFromData(data)); try { window.dispatchEvent(new Event('dotascope-open-mas-changes')); } catch {} return; } openRoute(routeFromData(data)); }).then((fn)=>{ if(cancelled) fn(); else cleanupLocal=fn; });
     void initNativePush({
       onToken: (token) => {
         setNativeToken(token);
