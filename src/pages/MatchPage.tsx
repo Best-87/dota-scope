@@ -32,6 +32,7 @@ import { useConstants } from '../hooks/useConstants';
 import { analyzeMatchLoss } from '../utils/matchAutopsy';
 import { formatDuration, formatMatchDateTime, formatTimeAgo, getGameModeName, isRadiant } from '../utils/formatting';
 import HeroIcon from '../components/common/HeroIcon';
+import MatchHeroAnalysis from '../components/match/MatchHeroAnalysis';
 import {
   clearManualRoleOverrides,
   loadManualRoleOverrides,
@@ -216,6 +217,9 @@ export const MatchPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* ── Análisis del héroe del jugador (estilo video), antes del detalle existente ── */}
+      <MatchHeroAnalysis match={match} focusAccountId={accountId} heroNames={heroNameMap} />
 
       {/* ── Resumen: resultado primero, detalle después ── */}
       <section className="df-card p-4 sm:p-5 space-y-4">

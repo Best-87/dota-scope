@@ -42,6 +42,7 @@ import {
   getItemConstants,
   getItemIdsConstants,
 } from '../api/opendota';
+import HeroVideoDetail from '../components/hero/HeroVideoDetail';
 
 // ─── INTERFACES & TYPES ───────────────────────────────────────────────────────
 
@@ -1673,6 +1674,9 @@ const HeroDetailView: React.FC<HeroDetailViewProps> = ({
 
   return (
     <div className="space-y-6 animate-fadeIn pb-12">
+      {/* Detalle estilo video, agregado antes del contenido existente */}
+      <HeroVideoDetail hero={hero} heroesDict={heroesDict} abilitiesDict={abilitiesDict} heroAbilitiesDict={heroAbilitiesDict} itemsDict={itemsDict} itemIdsDict={itemIdsDict} onBack={onBack} />
+
       {/* Back Button */}
       <button
         onClick={onBack}
@@ -1954,7 +1958,7 @@ export const HeroEncyclopediaPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   // View States
-  const [selectedHeroId, setSelectedHeroId] = useState<number | null>(null);
+  const [selectedHeroId, setSelectedHeroId] = useState<number | null>(() => { const h = Number(new URLSearchParams(window.location.search).get('hero')); return h > 0 ? h : null; });
 
   // Filters & Search
   const [searchTerm, setSearchTerm] = useState('');
