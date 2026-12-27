@@ -5,6 +5,7 @@ import SearchPage from './pages/SearchPage';
 import ProfilePage from './pages/ProfilePage';
 import { usePlayerContext } from './context/PlayerContext';
 import Loading from './components/common/Loading';
+import OtaBanner from './components/common/OtaBanner';
 import { usePushNotifications } from './hooks/usePushNotifications';
 import { useMatchPoller } from './hooks/useMatchPoller';
 import type { RecentMatch } from './api/types';
@@ -95,6 +96,8 @@ const MatchNotificationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
 export const App: React.FC = () => {
   return (
+    <>
+    <OtaBanner />
     <Routes>
       <Route path="/" element={
         <MatchNotificationProvider>
@@ -183,6 +186,7 @@ export const App: React.FC = () => {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
+    </>
   );
 };
 

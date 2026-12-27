@@ -1,0 +1,154 @@
+// DotaScope push checker — Cloudflare Worker (cron cada 1 minuto).
+// Misma lógica que scripts/push-check.mjs: lee dispositivos de Firestore,
+// revisa OpenDota por jugador y manda FCM (partida nueva / análisis listo /
+// cambio de rango). Estado por jugador en KV (binding PUSH_STATE).
+// Secreto requerido: FIREBASE_SERVICE_ACCOUNT (JSON completo de la cuenta
+// de servicio). Fallback opcional: STEAM_ACCOUNT_ID + FCM_TOKENS.
+
+const b64url = (buf) =>
+  btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const b64urlStr = (s) => b64url(new TextEncoder().encode(s));
+
+async function importKey(pem) {
+  const body = pem.replace(/-----BEGIN PRIVATE KEY-----/, '').replace(/-----END PRIVATE KEY-----/, '').replace(/\s/g, '');
+  const der = Uint8Array.from(atob(body), (c) => c.charCodeAt(0));
+  return crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+}
+
+async function getAccessToken(sa, scope) {
+  const now = Math.floor(Date.now() / 1000);
+  const unsigned = `${b64urlStr(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))}.${b64urlStr(JSON.stringify({
+    iss: sa.client_email, scope, aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600,
+  }))}`;
+  const key = await importKey(sa.private_key);
+  const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(unsigned));
+  const res = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${unsigned}.${b64url(sig)}` }),
+  });
+  if (!res.ok) throw new Error(`OAuth ${res.status}: ${await res.text()}`);
+  return (await res.json()).access_token;
+}
+
+async function listDevices(sa, token) {
+  const base = `https://firestore.googleapis.com/v1/projects/${sa.project_id}/databases/(default)/documents`;
+  const devices = [];
+  let pageToken = '';
+  do {
+    const res = await fetch(`${base}/devices?pageSize=300${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`,
+      { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) throw new Error(`Firestore ${res.status}: ${await res.text()}`);
+    const data = await res.json();
+    for (const doc of data.documents || []) {
+      const t = doc.fields?.token?.stringValue;
+      const steamId = Number(doc.fields?.steamId?.integerValue ?? doc.fields?.steamId?.stringValue);
+      if (t && steamId > 0) devices.push({ name: doc.name, token: t, steamId: String(steamId) });
+    }
+    pageToken = data.nextPageToken || '';
+  } while (pageToken);
+  return devices;
+}
+
+async function sendPush(sa, token, devices, title, body, data) {
+  for (const device of devices) {
+    const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: {
+        token: device.token,
+        notification: { title, body },
+        data,
+        android: { priority: 'high', ttl: '86400s', collapse_key: data.tag || 'dotascope',
+          notification: { icon: 'ic_stat_icon', color: '#D6AD55', channel_id: 'dotascope_alerts_v2',
+            tag: data.tag || 'dotascope', sound: 'dotascope_chime', default_vibrate_timings: true,
+            visibility: 'PUBLIC', click_action: 'FCM_PLUGIN_ACTIVITY' } },
+      } }),
+    });
+    if (!res.ok) {
+      const text = await res.text();
+      console.log(`FCM ${res.status}`, text.slice(0, 300));
+      if (device.name && /UNREGISTERED|INVALID_ARGUMENT/.test(text)) {
+        await fetch(`https://firestore.googleapis.com/v1/${device.name}`,
+          { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }).catch(() => {});
+      }
+    }
+  }
+}
+
+async function checkAccount(sa, token, accountId, devices, prev) {
+  const [matchesRes, playerRes] = await Promise.all([
+    fetch(`https://api.opendota.com/api/players/${accountId}/recentMatches`),
+    fetch(`https://api.opendota.com/api/players/${accountId}`),
+  ]);
+  if (!matchesRes.ok || !playerRes.ok) return prev ?? null;
+  const list = await matchesRes.json();
+  const player = await playerRes.json();
+  const matches = Array.isArray(list) ? list : [];
+  const latest = matches[0] ?? null;
+  const rankTier = player?.rank_tier ?? null;
+  const parsedIds = matches.slice(0, 10).filter((m) => m.version > 0).map((m) => m.match_id);
+  const next = { lastMatchId: latest?.match_id ?? null, rankTier, knownParsed: parsedIds };
+  if (!prev) return next; // línea base sin notificar
+  const alerts = [];
+  if (latest && prev.lastMatchId && latest.match_id !== prev.lastMatchId) {
+    const won = (latest.player_slot < 128) === latest.radiant_win;
+    alerts.push({ title: won ? '⚔️ ¡Victoria registrada!' : '⚔️ Partida finalizada',
+      body: `K/D/A ${latest.kills}/${latest.deaths}/${latest.assists} · Toca para ver el análisis.`,
+      data: { tag: `new_match_${latest.match_id}`, matchId: String(latest.match_id), accountId: String(accountId), route: `/match/${latest.match_id}` } });
+  }
+  if (prev.knownParsed) {
+    for (const m of matches.slice(0, 10)) {
+      if (m.version > 0 && !prev.knownParsed.includes(m.match_id)) {
+        alerts.push({ title: '🔬 ¡Análisis listo!', body: `La partida #${m.match_id} ya fue parseada. Toca para verla.`,
+          data: { tag: `parsed_${m.match_id}`, matchId: String(m.match_id), accountId: String(accountId), route: `/match/${m.match_id}` } });
+      }
+    }
+  }
+  if (rankTier && prev.rankTier && rankTier !== prev.rankTier) {
+    alerts.push({ title: '🏅 ¡Cambio de rango!', body: 'Tu medalla cambió. Toca para ver tu perfil.',
+      data: { tag: `rank_change_${rankTier}`, accountId: String(accountId), route: `/profile/${accountId}` } });
+  }
+  for (const a of alerts) await sendPush(sa, token, devices, a.title, a.body, a.data);
+  return next;
+}
+
+async function run(env) {
+  const sa = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT || '{}');
+  if (!sa.project_id || !sa.client_email || !sa.private_key) {
+    console.log('Falta FIREBASE_SERVICE_ACCOUNT'); return { ok: false, reason: 'sin credenciales' };
+  }
+  const byAccount = new Map();
+  try {
+    const fsToken = await getAccessToken(sa, 'https://www.googleapis.com/auth/datastore');
+    for (const d of await listDevices(sa, fsToken)) {
+      if (!byAccount.has(d.steamId)) byAccount.set(d.steamId, []);
+      byAccount.get(d.steamId).push(d);
+    }
+  } catch (err) { console.log('Firestore no disponible:', err.message); }
+  if (byAccount.size === 0 && env.STEAM_ACCOUNT_ID && env.FCM_TOKENS) {
+    byAccount.set(String(env.STEAM_ACCOUNT_ID),
+      env.FCM_TOKENS.split(',').map((t) => t.trim()).filter(Boolean).map((token) => ({ name: null, token })));
+  }
+  if (byAccount.size === 0) return { ok: true, devices: 0 };
+  const token = await getAccessToken(sa, 'https://www.googleapis.com/auth/firebase.messaging');
+  const state = JSON.parse((await env.PUSH_STATE.get('state')) || '{"accounts":{}}');
+  for (const [accountId, devices] of byAccount) {
+    try {
+      const next = await checkAccount(sa, token, accountId, devices, state.accounts[accountId]);
+      if (next) state.accounts[accountId] = next;
+    } catch (err) { console.log(`Error ${accountId}:`, err.message); }
+  }
+  await env.PUSH_STATE.put('state', JSON.stringify(state));
+  return { ok: true, players: byAccount.size };
+}
+
+export default {
+  async scheduled(event, env, ctx) { ctx.waitUntil(run(env)); },
+  async fetch(request, env) {
+    // GET /health y GET /run (prueba manual)
+    const url = new URL(request.url);
+    if (url.pathname === '/run') return Response.json(await run(env));
+    return Response.json({ ok: true, service: 'dotascope-push', cron: '*/1 * * * *' });
+  },
+};

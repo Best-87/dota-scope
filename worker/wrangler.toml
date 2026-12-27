@@ -1,0 +1,14 @@
+name = "dotascope-push"
+main = "src/index.js"
+compatibility_date = "2026-12-26"
+
+# Revisa OpenDota cada 1 minuto: aviso 1-2 min después del parseo.
+[triggers]
+crons = ["*/1 * * * *"]
+
+# Estado por jugador (última partida / parseadas / rango).
+# Crear con: npx wrangler kv namespace create PUSH_STATE
+# y pegar el id que devuelve.
+[[kv_namespaces]]
+binding = "PUSH_STATE"
+id = "REEMPLAZAR_CON_ID_DE_KV"

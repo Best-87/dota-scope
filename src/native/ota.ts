@@ -11,6 +11,8 @@ import { CapacitorUpdater } from '@capgo/capacitor-updater';
 export const OTA_LATEST_URL = 'https://best-87.github.io/dota-scope/ota/latest.json';
 const ATTEMPTED_KEY = 'dotascope_ota_attempted';
 const STATUS_KEY = 'dotascope_ota_status';
+const DISMISSED_KEY = 'dotascope_ota_dismissed';
+const DISMISS_MS = 24*60*60*1000;
 
 export interface OtaLatest {
   version: string;
@@ -23,6 +25,7 @@ export type OtaStatus =
   | { state: 'idle'; currentVersion: string }
   | { state: 'checking'; currentVersion: string }
   | { state: 'up-to-date'; currentVersion: string }
+  | { state: 'available'; currentVersion: string; version: string; latest: OtaLatest }
   | { state: 'downloading'; currentVersion: string; version: string }
   | { state: 'ready'; currentVersion: string; version: string }
   | { state: 'error'; currentVersion: string; message: string };
@@ -106,19 +109,16 @@ export async function checkForOtaUpdate(manual = false): Promise<OtaStatus> {
       setStatus({ state: 'error', currentVersion: current, message: 'Actualización anterior revertida; se reintentará con la próxima versión' });
       return status;
     }
-    setStatus({ state: 'downloading', currentVersion: current, version: latest.version });
-    const bundle = await CapacitorUpdater.download({
-      url: latest.url,
-      version: latest.version,
-      checksum: latest.checksum,
-    });
+    // No forzar: avisar y que el usuario decida. Si ya pospuso esta versión
+    // hace menos de 24 h, no molestar; después recordar de nuevo.
     try {
-      localStorage.setItem(ATTEMPTED_KEY, latest.version);
-    } catch {
-      // ignore
-    }
-    setStatus({ state: 'ready', currentVersion: current, version: latest.version });
-    await CapacitorUpdater.set({ id: bundle.id }); // aplica ya (recarga automática)
+      const dismissed = JSON.parse(localStorage.getItem(DISMISSED_KEY) || 'null');
+      if (!manual && dismissed?.version === latest.version && Date.now() - dismissed.at < DISMISS_MS) {
+        setStatus({ state: 'idle', currentVersion: current });
+        return status;
+      }
+    } catch { /* ignore */ }
+    setStatus({ state: 'available', currentVersion: current, version: latest.version, latest });
     return status;
   } catch (err) {
     setStatus({
@@ -144,4 +144,26 @@ export async function initOta(): Promise<void> {
   // Automático también al volver a la app y cada 30 min si queda abierta.
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void checkForOtaUpdate(false); });
   setInterval(() => void checkForOtaUpdate(false), 30 * 60 * 1000);
+}
+
+/** El usuario aceptó: descargar y aplicar (recarga). */
+export async function applyOtaUpdate(): Promise<void> {
+  if (status.state !== 'available') return;
+  const { latest, currentVersion } = status;
+  setStatus({ state: 'downloading', currentVersion, version: latest.version });
+  try {
+    const bundle = await CapacitorUpdater.download({ url: latest.url, version: latest.version, checksum: latest.checksum });
+    try { localStorage.setItem(ATTEMPTED_KEY, latest.version); localStorage.removeItem(DISMISSED_KEY); } catch { /* ignore */ }
+    setStatus({ state: 'ready', currentVersion, version: latest.version });
+    await CapacitorUpdater.set({ id: bundle.id });
+  } catch (err) {
+    setStatus({ state: 'error', currentVersion, message: err instanceof Error ? err.message : 'Error al actualizar' });
+  }
+}
+
+/** El usuario pospuso: recordar en 24 h o con la próxima versión. */
+export function dismissOtaUpdate(): void {
+  if (status.state !== 'available') return;
+  try { localStorage.setItem(DISMISSED_KEY, JSON.stringify({ version: status.version, at: Date.now() })); } catch { /* ignore */ }
+  setStatus({ state: 'idle', currentVersion: status.currentVersion });
 }
