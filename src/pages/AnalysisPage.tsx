@@ -20,6 +20,7 @@ import MultiMatchPatterns from '../components/analysis/MultiMatchPatterns';
 import MatchupStats from '../components/analysis/MatchupStats';
 import Loading from '../components/common/Loading';
 import { formatTimeAgo } from '../utils/formatting';
+import { CustomSelect, MobileTabSelect } from '../components/common/CustomSelect';
 
 import { filterMatches, type MatchModeFilter } from '../utils/matchAnalytics';
 import type { HeroRanking, RecentMatch } from '../api/types';
@@ -131,56 +132,17 @@ export const AnalysisPage: React.FC<AnalysisPageProps> = ({
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-1 df-tabbar !p-1 text-xs font-semibold">
-            <Filter className="w-3.5 h-3.5 text-[#8F6B30] ml-1.5 mr-0.5" />
-            {MODE_FILTER_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                title={opt.title}
-                onClick={() => setModeFilter(opt.id)}
-                className={`px-2.5 py-2 lg:py-1 rounded-lg transition ${
-                  modeFilter === opt.id
-                    ? 'bg-[#D6AD55] text-[#090A0D] font-black shadow-sm'
-                    : 'text-[#A6A09A] hover:text-[#F4F0E8]'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-1 df-tabbar !p-1 text-xs font-semibold">
-            {[20, 50, 100, 200].map((lim) => (
-              <button
-                key={lim}
-                type="button"
-                onClick={() => setMatchLimit(lim)}
-                className={`px-2.5 py-2 lg:py-1 rounded-lg transition ${
-                  matchLimit === lim
-                    ? 'bg-[#D6AD55] text-[#090A0D] font-black shadow-sm'
-                    : 'text-[#A6A09A] hover:text-[#F4F0E8]'
-                }`}
-              >
-                {lim}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            onClick={() => refetch()}
-            disabled={matchesLoading}
-            title="Actualizar partidas"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#090A0D] hover:bg-[#1D1B19] border border-[#D6AD55]/25 text-xs font-semibold text-[#F4F0E8] transition disabled:opacity-50"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${matchesLoading ? 'animate-spin' : ''}`} />
-            <span>Actualizar</span>
+          <CustomSelect ariaLabel="Modo" value={modeFilter} onChange={(v)=>setModeFilter(v as GameModeFilter)} options={MODE_FILTER_OPTIONS.map((o)=>({value:o.id,label:o.label}))} className="min-h-[40px] px-3 py-2 rounded-xl border border-[#D6AD55]/35 bg-[#14100B]/70 backdrop-blur text-xs font-semibold text-[#EDE6D6]" />
+          <CustomSelect ariaLabel="Cantidad de partidas" value={matchLimit} onChange={(v)=>setMatchLimit(Number(v))} options={[20,50,100,200].map((lim)=>({value:lim,label:`${lim} partidas`}))} className="min-h-[40px] px-3 py-2 rounded-xl border border-[#D6AD55]/35 bg-[#14100B]/70 backdrop-blur text-xs font-semibold text-[#EDE6D6]" />
+          <button type="button" onClick={() => refetch()} disabled={matchesLoading} title="Actualizar partidas" className="inline-flex items-center gap-1.5 px-3 min-h-[40px] rounded-xl bg-[#14100B]/70 hover:bg-[#1D1B19] border border-[#D6AD55]/35 text-xs font-semibold text-[#F4F0E8] transition disabled:opacity-50">
+            <RefreshCw className={`w-3.5 h-3.5 ${matchesLoading ? 'animate-spin' : ''}`} /><span>Actualizar</span>
           </button>
         </div>
       </div>
 
       {/* Tabs */}
-      <div className="df-tabbar w-fit max-w-full" role="tablist" aria-label="Secciones de análisis">
+      <MobileTabSelect ariaLabel="Secciones de análisis" value={activeTab} onChange={(v)=>setActiveTab(v as typeof activeTab)} options={[{value:'roles',label:'Líneas & Roles'},{value:'farm',label:'Progresión de Farm'},{value:'trends',label:'Tendencias'},{value:'patterns',label:'Patrones & Progreso'},{value:'matchups',label:'Matchups'},{value:'rankings',label:'Percentil Global'}]} />
+      <div className="hidden lg:flex df-tabbar w-fit max-w-full" role="tablist" aria-label="Secciones de análisis">
         {TAB_BUTTON('roles', <Compass className="w-4 h-4" />, 'Líneas & Roles')}
         {TAB_BUTTON('farm', <Coins className="w-4 h-4" />, 'Progresión de Farm')}
         {TAB_BUTTON('trends', <TrendingUp className="w-4 h-4" />, 'Tendencias')}

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CustomSelect } from '../common/CustomSelect';
+import { CustomSelect, MobileTabSelect } from '../common/CustomSelect';
 import {
   Award,
   Clock,
@@ -165,70 +165,18 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
-            <div className="flex items-center gap-0.5 bg-[#090A0D] p-1 rounded-xl border border-[#D6AD55]/20">
-              {(
-                [
-                  { id: 'all', label: 'Todos' },
-                  { id: 'ranked', label: 'Ranked' },
-                  { id: 'turbo', label: 'Turbo' },
-                  { id: 'standard', label: 'Estándar' },
-                ] as const
-              ).map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => setMode(m.id)}
-                  className={`px-2.5 py-2 lg:py-1 rounded-lg text-xs font-semibold transition-all ${
-                    mode === m.id
-                      ? 'bg-[#D6AD55] text-[#090A0D] font-black shadow-sm'
-                      : 'text-[#A6A09A] hover:text-[#F4F0E8]'
-                  }`}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex items-center gap-0.5 bg-[#090A0D] p-1 rounded-xl border border-[#D6AD55]/20">
-              {(
-                [
-                  { id: 30, label: '30d' },
-                  { id: 60, label: '60d' },
-                  { id: 90, label: '90d' },
-                  { id: 'all', label: 'Todo' },
-                ] as const
-              ).map((w) => (
-                <button
-                  key={String(w.id)}
-                  type="button"
-                  onClick={() => setWindowDays(w.id)}
-                  className={`px-2.5 py-2 lg:py-1 rounded-lg text-xs font-semibold transition-all ${
-                    windowDays === w.id
-                      ? 'bg-[#D6AD55] text-[#090A0D] font-black shadow-sm'
-                      : 'text-[#A6A09A] hover:text-[#F4F0E8]'
-                  }`}
-                >
-                  {w.label}
-                </button>
-              ))}
-            </div>
+            <CustomSelect ariaLabel="Modo" value={mode} onChange={(v)=>setMode(v as MatchModeFilter)} options={[{value:'all',label:'Todos'},{value:'ranked',label:'Ranked'},{value:'turbo',label:'Turbo'},{value:'standard',label:'Estándar'}]} className="min-h-[40px] px-3 py-2 rounded-xl border border-[#D6AD55]/35 bg-[#14100B]/70 backdrop-blur text-xs font-semibold text-[#EDE6D6]" />
+            <CustomSelect ariaLabel="Periodo" value={windowDays} onChange={(v)=>setWindowDays(v as ReportWindow)} options={[{value:30,label:'30d'},{value:60,label:'60d'},{value:90,label:'90d'},{value:'all',label:'Todo'}]} className="min-h-[40px] px-3 py-2 rounded-xl border border-[#D6AD55]/35 bg-[#14100B]/70 backdrop-blur text-xs font-semibold text-[#EDE6D6]" />
           </div>
         </div>
 
-        {/* 6-Tab Valve Underline Navigation */}
-        <div className="relative z-10 df-tabbar w-fit max-w-full" role="tablist" aria-label="Secciones del Battle Report">
-          {REPORT_TABS.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              role="tab"
-              aria-selected={activeTab === tab.id}
-              className={`df-tab ${activeTab === tab.id ? 'df-tab-active' : ''}`}
-            >
-              {tab.label}
-            </button>
-          ))}
+        <div className="relative z-10">
+          <MobileTabSelect ariaLabel="Secciones del Battle Report" value={activeTab} onChange={(v)=>setActiveTab(v as ReportTab)} options={REPORT_TABS.map((tab)=>({value:tab.id,label:tab.label}))} />
+          <div className="hidden lg:flex df-tabbar w-fit max-w-full" role="tablist" aria-label="Secciones del Battle Report">
+            {REPORT_TABS.map((tab) => (
+              <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} role="tab" aria-selected={activeTab === tab.id} className={`df-tab ${activeTab === tab.id ? 'df-tab-active' : ''}`}>{tab.label}</button>
+            ))}
+          </div>
         </div>
       </div>
 

@@ -94,6 +94,7 @@ async function listDevices(sa, token) {
   return devices;
 }
 
+const diag = { lastSent: null, fcmErrors: [] };
 async function sendPush(sa, token, devices, title, body, data) {
   for (const device of devices) {
     const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
@@ -104,15 +105,19 @@ async function sendPush(sa, token, devices, title, body, data) {
         notification: { title, body },
         data,
         android: { priority: 'high', ttl: '86400s', collapse_key: data.tag || 'dotascope',
-          notification: { icon: 'ic_stat_icon', color: '#D6AD55', channel_id: 'dotascope_alerts_v2',
+          notification: { icon: 'ic_stat_icon', color: '#D6AD55', channel_id: 'dotascope_alerts_v3',
             tag: data.tag || 'dotascope', sound: 'dotascope_chime', default_vibrate_timings: true,
             visibility: 'PUBLIC', click_action: 'FCM_PLUGIN_ACTIVITY' } },
       } }),
     });
-    if (!res.ok) {
+    if (res.ok) {
+      diag.lastSent = { at: new Date().toISOString(), tag: data.tag || null, title };
+    } else {
       const text = await res.text();
       console.log(`FCM ${res.status}`, text.slice(0, 300));
-      if (device.name && /UNREGISTERED|INVALID_ARGUMENT/.test(text)) {
+      diag.fcmErrors.push({ at: new Date().toISOString(), status: res.status, tag: data.tag || null, error: text.slice(0, 300) });
+      // INVALID_ARGUMENT puede ser payload, no token muerto: solo borrar UNREGISTERED.
+      if (device.name && /UNREGISTERED/.test(text)) {
         await fetch(`https://firestore.googleapis.com/v1/${device.name}`,
           { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }).catch(() => {});
       }
@@ -133,7 +138,7 @@ async function checkAccount(sa, token, accountId, devices, prev) {
   const rankTier = player?.rank_tier ?? null;
   const parsedIds = matches.slice(0, 10).filter((m) => m.version > 0).map((m) => m.match_id);
   const next = { lastMatchId: latest?.match_id ?? null, rankTier, knownParsed: parsedIds };
-  if (!prev) return next; // línea base sin notificar
+  if (!prev) return { ...next, _baseline: true }; // línea base sin notificar
   const alerts = [];
   if (latest && prev.lastMatchId && latest.match_id !== prev.lastMatchId) {
     const won = (latest.player_slot < 128) === latest.radiant_win;
@@ -154,7 +159,7 @@ async function checkAccount(sa, token, accountId, devices, prev) {
       data: { tag: `rank_change_${rankTier}`, accountId: String(accountId), route: `/profile/${accountId}` } });
   }
   for (const a of alerts) await sendPush(sa, token, devices, a.title, a.body, a.data);
-  return next;
+  return { ...next, _alerts: alerts.map((a) => a.data.tag) };
 }
 
 async function run(env) {
@@ -180,14 +185,28 @@ async function run(env) {
   if (byAccount.size === 0) return { ok: true, devices: deviceCount, ...(firestoreError ? { firestoreError } : {}) };
   const token = await getAccessToken(sa, 'https://www.googleapis.com/auth/firebase.messaging');
   const state = JSON.parse((await env.PUSH_STATE.get('state')) || '{"accounts":{}}');
+  const accountsDiag = {};
   for (const [accountId, devices] of byAccount) {
     try {
       const next = await checkAccount(sa, token, accountId, devices, state.accounts[accountId]);
-      if (next) state.accounts[accountId] = next;
-    } catch (err) { console.log(`Error ${accountId}:`, err.message); }
+      if (next) {
+        const { _alerts, _baseline, ...clean } = next;
+        state.accounts[accountId] = clean;
+        accountsDiag[accountId] = { lastMatchId: clean.lastMatchId, rankTier: clean.rankTier,
+          knownParsed: (clean.knownParsed || []).length, baseline: !!_baseline, alertsSent: _alerts || [] };
+      }
+    } catch (err) { console.log(`Error ${accountId}:`, err.message); accountsDiag[accountId] = { error: safeError(err) }; }
   }
+  const prevDiag = JSON.parse((await env.PUSH_STATE.get('diag')) || '{}');
+  const diagnostics = {
+    lastCheck: new Date().toISOString(),
+    accounts: accountsDiag,
+    lastSent: diag.lastSent || prevDiag.lastSent || null,
+    fcmErrors: [...(prevDiag.fcmErrors || []), ...diag.fcmErrors].slice(-5),
+  };
   await env.PUSH_STATE.put('state', JSON.stringify(state));
-  return { ok: true, players: byAccount.size, devices: deviceCount, ...(firestoreError ? { firestoreError } : {}) };
+  await env.PUSH_STATE.put('diag', JSON.stringify(diagnostics));
+  return { ok: true, players: byAccount.size, devices: deviceCount, diagnostics, ...(firestoreError ? { firestoreError } : {}) };
 }
 
 export default {

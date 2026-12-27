@@ -2,6 +2,12 @@
 
 Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más reciente en `ota/latest.json` y la app la muestra antes de actualizar.
 
+## 1.8.2 — 2026-12-27
+
+- Battle Report y Análisis Pro ahora usan el selector dorado semitransparente, igual que Historial y las partidas.
+- Notificaciones reparadas: canal nuevo con sonido propio, entrega inmediata sin depender de alarmas exactas y aviso de actualización que reintenta si Android no lo acepta.
+- El servidor de push ahora registra diagnóstico de cada chequeo y de los envíos.
+
 ## 1.8.1 — 2026-12-27
 
 - Battle Report ahora vive en la barra inferior móvil, igual que las demás secciones.

@@ -98,13 +98,14 @@ async function notifyOtaInStatusBar(latest: OtaLatest): Promise<void> {
     const { scheduleNativeNotification } = await import('./localTest');
     const v = latest.appVersion || latest.version;
     const summary = latest.changelog?.[0] || 'Mejoras y correcciones de DotaScope.';
-    await scheduleNativeNotification(
+    const delivered = await scheduleNativeNotification(
       `✨ DotaScope v${v} disponible`,
       `${summary} Toca para ver qué cambia y decidir cuándo actualizar.`,
       `ota_update_${latest.version}`,
       {},
     );
-    try { localStorage.setItem(NOTIFIED_KEY, latest.version); } catch { /* ignore */ }
+    // Solo marcar como avisada si Android la aceptó; si no, reintentar en el próximo chequeo.
+    if (delivered) { try { localStorage.setItem(NOTIFIED_KEY, latest.version); } catch { /* ignore */ } }
   } catch { /* el banner in-app sigue siendo la vía principal */ }
 }
 
