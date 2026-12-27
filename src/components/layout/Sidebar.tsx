@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
+import { APP_VERSION } from '../../version';
 import {
   Shield,
   User,
@@ -155,6 +156,7 @@ export const Sidebar: React.FC = () => {
         <p className="hidden lg:block px-3.5 pb-2.5 text-[10px] leading-relaxed text-[#8F6B30] font-semibold">
           Usa las flechas ← → o arrastra para cambiar de apartado
         </p>
+        <p className="hidden lg:block px-3.5 pb-2.5 text-[10px] text-white/35 font-medium">DotaScope v{APP_VERSION}</p>
         <Link
           to="/search"
           className={itemClass(location.pathname === '/search', false)}

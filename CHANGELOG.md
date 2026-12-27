@@ -2,6 +2,12 @@
 
 Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más reciente en `ota/latest.json` y la app la muestra antes de actualizar.
 
+## 1.8.4 — 2026-12-27
+
+- PC al día con el móvil: aviso de actualización con versión y cambios también en la web, sin cambiar el diseño de escritorio.
+- La versión de DotaScope ahora también se ve en la barra lateral de PC.
+- Limpieza visual en PC: filas de pestañas de partida en dorado, sin restos del estilo viejo.
+
 ## 1.8.3 — 2026-12-27
 
 - Análisis Pro y Battle Report: solo el selector dorado, sin la fila vieja de botones duplicada.

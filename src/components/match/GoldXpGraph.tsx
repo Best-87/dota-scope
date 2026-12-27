@@ -235,7 +235,7 @@ export const GoldXpGraph: React.FC<GoldXpGraphProps> = ({ match, focusAccountId 
       {/* ── Metric Highlights Top Bar ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         {/* Highest Net Worth */}
-        <div className="bg-slate-900/80 border border-slate-800/90 rounded-2xl p-4 shadow-xl flex items-center gap-3">
+        <div className="bg-slate-900/80 border border-[#D6AD55]/18/90 rounded-2xl p-4 shadow-xl flex items-center gap-3">
           {highestNwPlayer && (
             <HeroIcon heroId={highestNwPlayer.hero_id} size="md" className="shrink-0" />
           )}
@@ -282,7 +282,7 @@ export const GoldXpGraph: React.FC<GoldXpGraphProps> = ({ match, focusAccountId 
         </div>
 
         {/* Focus Player Standing */}
-        <div className="bg-slate-900/80 border border-slate-800/90 rounded-2xl p-4 shadow-xl">
+        <div className="bg-slate-900/80 border border-[#D6AD55]/18/90 rounded-2xl p-4 shadow-xl">
           <div className="flex items-center gap-1.5 text-sky-400 text-xs font-bold uppercase tracking-wider">
             <Star className="w-3.5 h-3.5 text-amber-400" />
             <span>Tu Desempeño</span>
@@ -313,9 +313,9 @@ export const GoldXpGraph: React.FC<GoldXpGraphProps> = ({ match, focusAccountId 
       </div>
 
       {/* ── Main Chart Card ── */}
-      <div className="bg-slate-900/80 border border-slate-800/90 rounded-2xl p-4 sm:p-6 shadow-xl space-y-5">
+      <div className="bg-slate-900/80 border border-[#D6AD55]/18/90 rounded-2xl p-4 sm:p-6 shadow-xl space-y-5">
         {/* Header Controls */}
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-[#D6AD55]/18 pb-4">
           <div>
             <div className="flex items-center gap-2">
               <Coins className="w-5 h-5 text-amber-400" />
@@ -342,7 +342,7 @@ export const GoldXpGraph: React.FC<GoldXpGraphProps> = ({ match, focusAccountId 
             { value: 'ranking_bars', label: 'Ranking Final' },
             { value: 'advantage_area', label: 'Ventaja de Equipo' },
           ]} />
-          <div className="hidden lg:flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs w-full sm:w-auto overflow-x-auto">
+          <div className="hidden lg:flex items-center gap-1 bg-[#0d0b09] p-1 rounded-xl border border-[#D6AD55]/18 text-xs w-full sm:w-auto overflow-x-auto">
             <button
               onClick={() => setViewMode('networth_lines')}
               disabled={!hasTimeSeries}
@@ -442,7 +442,7 @@ export const GoldXpGraph: React.FC<GoldXpGraphProps> = ({ match, focusAccountId 
             </div>
 
             {/* Individual Hero Selector Badges */}
-            <div className="flex items-center gap-1.5 flex-wrap p-2.5 bg-slate-950/60 rounded-xl border border-slate-800/80">
+            <div className="flex items-center gap-1.5 flex-wrap p-2.5 bg-[#0d0b09]/60 rounded-xl border border-[#D6AD55]/18/80">
               {decoratedPlayers.map((p) => {
                 const isSelected = activeHeroes.some((h) => h.hero_id === p.hero_id);
                 return (
@@ -452,7 +452,7 @@ export const GoldXpGraph: React.FC<GoldXpGraphProps> = ({ match, focusAccountId 
                     className={`flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-semibold transition border ${
                       isSelected
                         ? 'bg-slate-800/90 border-slate-600 text-white shadow-sm'
-                        : 'bg-slate-950/40 border-slate-800/40 text-gray-500 opacity-40 hover:opacity-80'
+                        : 'bg-[#0d0b09]/40 border-[#D6AD55]/18/40 text-gray-500 opacity-40 hover:opacity-80'
                     }`}
                   >
                     <span
@@ -516,8 +516,8 @@ export const GoldXpGraph: React.FC<GoldXpGraphProps> = ({ match, focusAccountId 
                       .sort((a, b) => b.gold - a.gold);
 
                     return (
-                      <div className="bg-slate-950/95 border border-slate-700/90 p-3.5 rounded-2xl shadow-2xl text-xs font-mono min-w-[220px] max-w-[280px] backdrop-blur-md">
-                        <div className="flex items-center justify-between border-b border-slate-800 pb-2 mb-2">
+                      <div className="bg-[#0d0b09]/95 border border-slate-700/90 p-3.5 rounded-2xl shadow-2xl text-xs font-mono min-w-[220px] max-w-[280px] backdrop-blur-md">
+                        <div className="flex items-center justify-between border-b border-[#D6AD55]/18 pb-2 mb-2">
                           <span className="font-bold text-white flex items-center gap-1.5">
                             <Coins className="w-3.5 h-3.5 text-amber-400" />
                             Minuto {label}
@@ -620,7 +620,7 @@ export const GoldXpGraph: React.FC<GoldXpGraphProps> = ({ match, focusAccountId 
                         ? ((d.net_worth / radiantTotalNw) * 100).toFixed(1)
                         : ((d.net_worth / direTotalNw) * 100).toFixed(1);
                       return (
-                        <div className="bg-slate-950 border border-slate-700/80 p-3 rounded-xl shadow-xl text-xs font-mono">
+                        <div className="bg-[#0d0b09] border border-slate-700/80 p-3 rounded-xl shadow-xl text-xs font-mono">
                           <div className="font-bold text-white mb-1 flex items-center gap-1.5">
                             <span
                               className={`px-1.5 py-0.5 rounded text-[10px] ${
@@ -660,7 +660,7 @@ export const GoldXpGraph: React.FC<GoldXpGraphProps> = ({ match, focusAccountId 
             </div>
 
             {/* List breakdown with Hero Icons */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-slate-800">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-[#D6AD55]/18">
               {rankedPlayers.map((p, idx) => {
                 const teamShare = p.isRadiant
                   ? ((p.net_worth / radiantTotalNw) * 100).toFixed(0)
@@ -671,7 +671,7 @@ export const GoldXpGraph: React.FC<GoldXpGraphProps> = ({ match, focusAccountId 
                     className={`flex items-center justify-between gap-3 px-3 py-2 rounded-xl border ${
                       p.isFocus
                         ? 'bg-amber-500/10 border-amber-500/30'
-                        : 'bg-slate-950/60 border-slate-800/80'
+                        : 'bg-[#0d0b09]/60 border-[#D6AD55]/18/80'
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
@@ -713,7 +713,7 @@ export const GoldXpGraph: React.FC<GoldXpGraphProps> = ({ match, focusAccountId 
               </span>
 
               {/* Gold vs XP toggle */}
-              <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs">
+              <div className="flex items-center gap-1 bg-[#0d0b09] p-1 rounded-xl border border-[#D6AD55]/18 text-xs">
                 <button
                   onClick={() => setAdvMetric('gold')}
                   className={`px-3 py-1 rounded-lg font-medium transition ${
@@ -775,7 +775,7 @@ export const GoldXpGraph: React.FC<GoldXpGraphProps> = ({ match, focusAccountId 
                       const min = payload[0].payload.minute;
                       const isRad = val >= 0;
                       return (
-                        <div className="bg-slate-950 border border-slate-700/80 p-2.5 rounded-xl shadow-xl text-xs font-mono">
+                        <div className="bg-[#0d0b09] border border-slate-700/80 p-2.5 rounded-xl shadow-xl text-xs font-mono">
                           <div className="text-gray-400 mb-1">Minuto {min}</div>
                           <div className={`font-bold ${isRad ? 'text-emerald-400' : 'text-rose-400'}`}>
                             {isRad ? 'Radiant' : 'Dire'} +{Math.abs(val).toLocaleString()}{' '}

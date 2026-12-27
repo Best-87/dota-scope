@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { CapacitorUpdater } from '@capgo/capacitor-updater';
+import { APP_VERSION } from '../version';
 
 /**
  * OTA auto-hospedado (Capgo en modo manual).
@@ -128,7 +129,25 @@ async function currentVersion(): Promise<string> {
  * manual=true aplica de inmediato (reload); automático espera reinicio.
  */
 export async function checkForOtaUpdate(manual = false): Promise<OtaStatus> {
-  if (!Capacitor.isNativePlatform()) return status;
+  if (!Capacitor.isNativePlatform()) {
+    // Web/PC: mismo aviso que en móvil. Si Pages publica una versión más
+    // nueva que la cargada, banner con changelog; actualizar = recargar.
+    try {
+      const res = await fetch(`${OTA_LATEST_URL}?t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) return status;
+      const latest = parseOtaLatest(await res.json());
+      if (!latest?.appVersion || latest.appVersion === APP_VERSION) {
+        setStatus({ state: 'up-to-date', currentVersion: APP_VERSION });
+        return status;
+      }
+      try {
+        const dismissed = JSON.parse(localStorage.getItem(DISMISSED_KEY) || 'null');
+        if (!manual && dismissed?.version === latest.version && Date.now() - dismissed.at < DISMISS_MS) return status;
+      } catch { /* ignore */ }
+      setStatus({ state: 'available', currentVersion: APP_VERSION, version: latest.version, latest });
+    } catch { /* sin red: silencio en web */ }
+    return status;
+  }
   const current = await currentVersion();
   setStatus({ state: 'checking', currentVersion: current });
   try {
@@ -176,7 +195,13 @@ export async function checkForOtaUpdate(manual = false): Promise<OtaStatus> {
 
 /** Llamar al arrancar la APK: confirma bundle sano + chequeo OTA. */
 export async function initOta(): Promise<void> {
-  if (!Capacitor.isNativePlatform()) return;
+  if (!Capacitor.isNativePlatform()) {
+    setStatus({ state: 'idle', currentVersion: APP_VERSION });
+    void checkForOtaUpdate(false);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) void checkForOtaUpdate(false); });
+    setInterval(() => void checkForOtaUpdate(false), 30 * 60 * 1000);
+    return;
+  }
   try {
     await CapacitorUpdater.notifyAppReady();
   } catch {
@@ -194,6 +219,7 @@ export async function initOta(): Promise<void> {
 export async function applyOtaUpdate(): Promise<void> {
   if (status.state !== 'available') return;
   const { latest, currentVersion } = status;
+  if (!Capacitor.isNativePlatform()) { window.location.reload(); return; }
   setStatus({ state: 'downloading', currentVersion, version: latest.version, latest });
   try {
     const bundle = await CapacitorUpdater.download({ url: latest.url, version: latest.version, checksum: latest.checksum });
