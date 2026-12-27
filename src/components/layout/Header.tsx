@@ -107,7 +107,7 @@ export const Header: React.FC = () => {
 
         {/* Search panel — expandable at every width, toggled by the
             person-search icon button (no permanent bar / player chip). */}
-        {isNative && (<form
+        {(<form
           onSubmit={handleSearch}
           {...(searchOpen ? { 'data-swipe-block-open': true } : {})}
           className={`${searchOpen ? 'flex' : 'hidden'} flex-col gap-2 order-3 basis-full min-w-0`}
@@ -226,6 +226,21 @@ export const Header: React.FC = () => {
             )}
           </button>
           ) : (
+            <>
+            <button
+              type="button"
+              onClick={() => setSearchOpen((v) => !v)}
+              aria-label={searchOpen ? 'Cerrar búsqueda' : 'Buscar / cambiar jugador'}
+              aria-expanded={searchOpen}
+              title="Buscar / cambiar jugador"
+              className={`flex items-center justify-center w-[42px] h-[42px] rounded-xl border transition flex-shrink-0 ${
+                searchOpen
+                  ? 'bg-[#D6AD55]/20 border-[#D6AD55]/70 text-[#ECCA7D]'
+                  : 'bg-[#171310] border-[#D6AD55]/35 text-slate-300 hover:text-amber-300 hover:border-[#D6AD55]/65'
+              }`}
+            >
+              {searchOpen ? <X className="w-5 h-5" /> : <Search className="w-5 h-5" />}
+            </button>
             <Link
               to={accountId ? `/profile/${accountId}` : '/search'}
               aria-label={`Perfil actual: ${player?.profile?.personaname || accountId || 'ninguno'}, rango ${rankName}`}
@@ -246,6 +261,7 @@ export const Header: React.FC = () => {
                 {rankMedal.starUrl && <img src={rankMedal.starUrl} alt="" aria-hidden="true" className="absolute inset-0 m-auto w-8 h-8 object-contain pointer-events-none" />}
               </span>
             </Link>
+            </>
           )}
         </div>
       </div>
