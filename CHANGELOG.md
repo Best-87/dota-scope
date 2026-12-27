@@ -4,6 +4,10 @@ Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más r
 
 **Plataforma de cada nota (obligatorio):** `[Web]` = solo navegador/PWA (PC y móvil web), `[Android]` = solo APK Android (incluye push/servidor para la APK), `[Ambas]` = Web y Android. Toda nota nueva debe empezar con una de estas tres etiquetas; si un cambio mezcla plataformas, se divide en notas separadas.
 
+## 1.8.51 — 2026-12-27
+
+- [Ambas] Primera tarjeta del perfil más limpia: foto, nombre, rango, medalla y Win Rate / Partidas / V–D. Fuera «Rendimiento por posición» del Perfil; el detalle por línea queda en Battle Report.
+
 ## 1.8.50 — 2026-12-27
 
 - [Android] Iconos de la barra de estado visibles otra vez: hora, batería y notificaciones en claro sobre las barras oscuras. Requiere instalar la APK nueva.
