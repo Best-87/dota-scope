@@ -62,6 +62,7 @@ export interface NotificationContextValue {
       fromPush?: boolean;
       force?: boolean;
       inboxOnly?: boolean;
+      suppressToast?: boolean;
       profileName?: string | null;
     }
   ) => void;
@@ -328,6 +329,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
         fromPush?: boolean;
         force?: boolean;
         inboxOnly?: boolean;
+        suppressToast?: boolean;
         profileName?: string | null;
       }
     ) => {
@@ -337,7 +339,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
 
       const targetUser = options?.accountId !== undefined ? options.accountId : currentAccountId;
       const tag = canonicalNotificationTag(options?.tag, options?.data);
-      const profileName = options?.inboxOnly ? null : profileNameFor(targetUser, options?.profileName, options?.data);
+      const profileName = options?.inboxOnly || options?.suppressToast ? null : profileNameFor(targetUser, options?.profileName, options?.data);
       body = withProfileName(body, profileName);
       // force salta preferencias, nunca el dedupe: manual/poller/FCM comparten tag.
       // inboxOnly (fila OTA) se deduplica por versión+perfil en su propio efecto.
@@ -364,7 +366,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
       if (targetUser === currentAccountId || (!targetUser && !currentAccountId)) {
         setNotifications(updated);
         // En la APK el aviso es la notificación del sistema; sin toast duplicado.
-        if (!options?.inboxOnly && !isNativeApp()) { setActiveToast(notif); scheduleToastDismiss(notif.id); }
+        if (!options?.inboxOnly && !options?.suppressToast && !isNativeApp()) { setActiveToast(notif); scheduleToastDismiss(notif.id); }
       }
 
       // 2a. PC/web: campana propia si la pestaña está abierta
@@ -454,9 +456,10 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
   const sendNotificationRef = useRef(sendNotification);
   sendNotificationRef.current = sendNotification;
 
-  // Actualización OTA: además del banner y la barra de estado, queda como
-  // fila en NOTIFICACIONES, una sola vez por versión y perfil. El tap abre
-  // Más directo en «Cambios recientes» (resolveNotificationRoute).
+  // Actualización: fila en NOTIFICACIONES una sola vez por versión y perfil.
+  // Android avisa por la barra de estado (ota.ts) y aquí solo va la fila;
+  // web además muestra la notificación del navegador, sin toast flotante
+  // duplicado. El tap abre «Cambios recientes» (resolveNotificationRoute).
   useEffect(() => onOtaStatus((ota) => {
     if (ota.state !== 'available') return;
     if (!preferencesRef.current.systemUpdates) return;
@@ -468,7 +471,8 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
     sendNotificationRef.current(content.title, content.body, {
       tag: content.tag,
       accountId: currentAccountId,
-      inboxOnly: true,
+      inboxOnly: isNativeApp(),
+      suppressToast: true,
       data: { route: '/hub?mas=cambios' },
     });
     try { localStorage.setItem(key, ota.latest.version); } catch {}

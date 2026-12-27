@@ -1,6 +1,7 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.40';
+export const APP_VERSION = '1.8.41';
 export const APP_CHANGELOG: string[] = [
+  '[Web] La notificación de actualización también llega a la web: aviso del navegador y fila en NOTIFICACIONES, una sola vez por versión y sin ventana flotante duplicada. Al tocarla se abre Cambios recientes para decidir cuándo actualizar.',
   '[Web] Cabecera web más limpia: fuera la lupa de cambiar jugador; queda solo la foto y el nombre del perfil actual. En Android se mantiene como estaba.',
   '[Ambas] Cada explicación de actualización ahora dice su plataforma: Web, Android o Ambas, con insignia en Cambios recientes.',
   'Instalar app ahora instala de verdad: un clic abre el diálogo nativo de Chrome, sin ventana de explicación. Si Chrome aún está preparando la instalación, el botón espera y el diálogo se abre solo; y si la app ya está instalada, lo dice en vez de explicar.',

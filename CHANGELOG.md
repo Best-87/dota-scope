@@ -4,6 +4,10 @@ Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más r
 
 **Plataforma de cada nota (obligatorio):** `[Web]` = solo navegador/PWA (PC y móvil web), `[Android]` = solo APK Android (incluye push/servidor para la APK), `[Ambas]` = Web y Android. Toda nota nueva debe empezar con una de estas tres etiquetas; si un cambio mezcla plataformas, se divide en notas separadas.
 
+## 1.8.41 — 2026-12-27
+
+- [Web] La notificación de actualización también llega a la web: aviso del navegador (con permiso de notificaciones) y fila en NOTIFICACIONES, una sola vez por versión y sin ventana flotante duplicada. Al tocarla se abre Cambios recientes para decidir cuándo actualizar. En Android sigue igual: barra de estado más fila.
+
 ## 1.8.40 — 2026-12-27
 
 - [Web] Cabecera web más limpia: fuera la lupa y el buscador de cambiar jugador de arriba; queda solo la foto y el nombre del perfil actual. En Android (APK) se mantiene la lupa para cambiar de jugador como estaba.
