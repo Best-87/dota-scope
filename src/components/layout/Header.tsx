@@ -3,14 +3,13 @@ import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { Search, User, X, Download, Clock, RefreshCcw } from 'lucide-react';
 import { usePlayerContext } from '../../context/PlayerContext';
 import { parsePlayerId } from '../../utils/steamId';
-import { usePwaInstall } from '../../hooks/usePwaInstall';
 import { usePwaUpdate } from '../../hooks/usePwaUpdate';
 import { NotificationPanel } from '../notifications/NotificationPanel';
+import InstallAppButton from '../common/InstallAppButton';
 
 export const Header: React.FC = () => {
   const navigate = useNavigate();
   const { player, accountId, setAccountId, playerHistory } = usePlayerContext();
-  const { isInstallable, installApp } = usePwaInstall();
   const { isUpdateAvailable, updateApp, isUpdating } = usePwaUpdate();
   const [searchInput, setSearchInput] = useState('');
   // Search lives behind the person-search icon button (mobile and desktop)
@@ -182,25 +181,7 @@ export const Header: React.FC = () => {
             </button>
           )}
 
-          {/* PWA Install Button */}
-          {isInstallable && !isUpdateAvailable && (
-            <button
-              onClick={installApp}
-              className="flex items-center justify-center w-[42px] h-[42px] rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-semibold transition shadow-sm"
-              title="Instalar DotaScope" aria-label="Instalar DotaScope"
-            >
-              <Download className="w-4 h-4" />
-            </button>
-          )}
-
-          {player?.profile?.personaname && (
-            <button type="button" onClick={() => setSearchOpen((v) => !v)}
-              className="hidden lg:flex flex-col items-end leading-tight mr-1 hover:opacity-80 transition"
-              title="Perfil actual · Buscar / cambiar jugador">
-              <span className="text-[13px] font-bold text-[#F4F0E8] max-w-[180px] truncate">{player.profile.personaname}</span>
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8F6B30]">Perfil actual</span>
-            </button>
-          )}
+          <InstallAppButton compact />
 
           {/* Search / change-player: avatar del perfil actual con lupa,
               para saber de quién son los datos sin perder el buscador. */}

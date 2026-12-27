@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { NavLink, useParams, useLocation } from 'react-router-dom';
 import RecentChanges from '../common/RecentChanges';
+import InstallAppButton from '../common/InstallAppButton';
 import {
   LayoutDashboard,
   Sword,
@@ -219,6 +220,7 @@ export const MobileNav: React.FC = () => {
                 </div>
               </div>
             ))}
+            <div className="[&_span]:!inline"><InstallAppButton /></div>
             <RecentChanges />
           </div>
         </div>, document.body)}

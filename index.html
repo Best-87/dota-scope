@@ -24,6 +24,20 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+      <script>
+      // Capturar el prompt de instalación antes de que React monte: Chrome
+      // puede dispararlo muy temprano y si nadie escucha, se pierde.
+      window.__dotascopeInstallPrompt = null;
+      window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
+        window.__dotascopeInstallPrompt = e;
+        window.dispatchEvent(new Event('dotascope-install-available'));
+      });
+      window.addEventListener('appinstalled', function () {
+        window.__dotascopeInstallPrompt = null;
+        window.dispatchEvent(new Event('dotascope-installed'));
+      });
+    </script>
   </head>
   <body class="bg-[#0a0908] text-[#f4f0e8] font-sans">
     <div id="root"></div>

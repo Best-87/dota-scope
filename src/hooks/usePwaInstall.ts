@@ -21,13 +21,21 @@ export function usePwaInstall() {
       return;
     }
 
+    const stored = (window as unknown as { __dotascopeInstallPrompt?: BeforeInstallPromptEvent }).__dotascopeInstallPrompt;
+    if (stored) { setDeferredPrompt(stored); setIsInstallable(true); }
+
     const handler = (e: Event) => {
       e.preventDefault();
       setDeferredPrompt(e as BeforeInstallPromptEvent);
       setIsInstallable(true);
     };
+    const storedHandler = () => {
+      const p = (window as unknown as { __dotascopeInstallPrompt?: BeforeInstallPromptEvent }).__dotascopeInstallPrompt;
+      if (p) { setDeferredPrompt(p); setIsInstallable(true); }
+    };
 
     window.addEventListener('beforeinstallprompt', handler);
+    window.addEventListener('dotascope-install-available', storedHandler);
 
     const installedHandler = () => {
       setIsInstalled(true);
@@ -39,12 +47,13 @@ export function usePwaInstall() {
 
     return () => {
       window.removeEventListener('beforeinstallprompt', handler);
+      window.removeEventListener('dotascope-install-available', storedHandler);
       window.removeEventListener('appinstalled', installedHandler);
     };
   }, []);
 
-  const installApp = async () => {
-    if (!deferredPrompt) return;
+  const installApp = async (): Promise<boolean> => {
+    if (!deferredPrompt) return false;
     try {
       await deferredPrompt.prompt();
       const choice = await deferredPrompt.userChoice;
@@ -52,10 +61,13 @@ export function usePwaInstall() {
         setIsInstallable(false);
       }
       setDeferredPrompt(null);
+      (window as unknown as { __dotascopeInstallPrompt?: unknown }).__dotascopeInstallPrompt = null;
+      return choice.outcome === 'accepted';
     } catch (err) {
       console.warn('[PWA] Error prompt:', err);
+      return false;
     }
   };
 
-  return { isInstallable, isInstalled, installApp };
+  return { isInstallable, isInstalled, canPrompt: !!deferredPrompt, installApp };
 }

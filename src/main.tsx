@@ -33,9 +33,9 @@ void initOta();
 
 // Register PWA Service Worker with auto-update & Periodic Background Sync
 if (!Capacitor.isNativePlatform() && 'serviceWorker' in navigator) {
-  window.addEventListener('load', async () => {
+  void (async () => {
     try {
-      const reg = await navigator.serviceWorker.register('./sw.js');
+      const reg = await navigator.serviceWorker.register('./sw.js', { scope: './' });
       console.log('[PWA] Service Worker registrado:', reg.scope);
       reg.update();
 
@@ -68,5 +68,5 @@ if (!Capacitor.isNativePlatform() && 'serviceWorker' in navigator) {
     } catch (err) {
       console.warn('[PWA] Error al registrar Service Worker:', err);
     }
-  });
+  })();
 }
