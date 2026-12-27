@@ -2,6 +2,10 @@
 
 Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más reciente en `ota/latest.json` y la app la muestra antes de actualizar.
 
+## 1.8.24 — 2026-12-27
+
+- Corregida la campana que no abría nada: el panel fijo quedaba atrapado dentro del header con backdrop-blur; ahora se renderiza en un portal al body, pantalla completa en móvil y panel en PC.
+
 ## 1.8.23 — 2026-12-27
 
 - Notificaciones rediseñadas estilo iFood con identidad DotaScope: pantalla completa en móvil, cabecera NOTIFICACIONES con volver, filas con imagen del héroe a la izquierda, título en negrita, cuerpo y tiempo relativo a la derecha, no leídas resaltadas en dorado, toque abre la partida. Gestionar notificaciones por secciones (partidas, recomendaciones, sonido y apariencia) con interruptores dorados; se conservan sonido elegido, densidad y recomendación diaria.

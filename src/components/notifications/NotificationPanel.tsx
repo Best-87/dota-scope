@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Bell, BellRing, ChevronLeft, CheckCheck, Trash2, Settings2, X } from 'lucide-react';
 import {
@@ -151,11 +152,13 @@ export const NotificationPanel: React.FC = () => {
   useEffect(() => onOtaStatus(setOta), []);
   useEffect(() => { if (open) void restoreSoundPreference().then(setSoundPref); }, [open]);
   const panelRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
     const handler = (e: MouseEvent) => {
-      if (panelRef.current && !panelRef.current.contains(e.target as Node)) setOpen(false);
+      const t = e.target as Node;
+      if (!panelRef.current?.contains(t) && !buttonRef.current?.contains(t)) setOpen(false);
     };
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
     document.addEventListener('mousedown', handler);
@@ -172,8 +175,9 @@ export const NotificationPanel: React.FC = () => {
   const close = () => { setOpen(false); setView('list'); };
 
   return (
-    <div className="relative" ref={panelRef}>
+    <div className="relative">
       <button
+        ref={buttonRef}
         type="button"
         onClick={() => (open ? close() : setOpen(true))}
         className="relative flex h-[42px] w-[42px] items-center justify-center rounded-xl border border-[#D6AD55]/35 bg-[#171310] transition hover:border-[#D6AD55]/65 hover:bg-[#201912]"
@@ -193,8 +197,8 @@ export const NotificationPanel: React.FC = () => {
         )}
       </button>
 
-      {open && (
-        <div className="fixed inset-0 z-50 flex flex-col bg-[#0D0A07] sm:inset-auto sm:right-0 sm:top-11 sm:h-[min(82dvh,720px)] sm:w-[430px] sm:overflow-hidden sm:rounded-2xl sm:border sm:border-[#D6AD55]/25 sm:shadow-2xl sm:shadow-black/70">
+      {open && createPortal(
+        <div ref={panelRef} role="dialog" aria-modal="true" aria-label="Notificaciones" className="fixed inset-0 z-[80] flex flex-col bg-[#0D0A07] sm:inset-auto sm:right-0 sm:top-11 sm:h-[min(82dvh,720px)] sm:w-[430px] sm:overflow-hidden sm:rounded-2xl sm:border sm:border-[#D6AD55]/25 sm:shadow-2xl sm:shadow-black/70">
           {/* Cabecera estilo iFood: atrás + título centrado */}
           <div className="relative flex items-center justify-center border-b border-white/[0.07] px-4 py-4">
             <button
@@ -349,7 +353,8 @@ export const NotificationPanel: React.FC = () => {
             <span className="text-xs font-medium text-white/35">DotaScope v{APP_VERSION}</span>
             {isNativeApp && ota.state === 'downloading' && <span className="text-xs text-[#D6AD55]">Actualizando…</span>}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
