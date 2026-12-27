@@ -17,6 +17,7 @@ import {
   History,
   Compass,
   Search,
+  Award,
 } from 'lucide-react';
 import { usePlayerContext } from '../../context/PlayerContext';
 
@@ -57,7 +58,7 @@ export const MobileNav: React.FC = () => {
       icon: User,
       disabled: !activeId,
       highlight: true,
-      active: onProfile && (!tab || tab === 'profile' || tab === 'battlereport'),
+      active: onProfile && (!tab || tab === 'profile'),
     },
     {
       to: activeId ? `/profile/${activeId}?tab=history` : '/search',
@@ -66,6 +67,14 @@ export const MobileNav: React.FC = () => {
       disabled: !activeId,
       highlight: false,
       active: onProfile && tab === 'history',
+    },
+    {
+      to: activeId ? `/profile/${activeId}?tab=battlereport` : '/search',
+      label: 'Battle Report',
+      icon: Award,
+      disabled: !activeId,
+      highlight: false,
+      active: onProfile && tab === 'battlereport',
     },
     {
       to: activeId ? `/heroes/${activeId}` : '/search',
@@ -253,7 +262,7 @@ export const MobileNav: React.FC = () => {
                 key={item.label}
                 to={item.to}
                 aria-current={item.active ? 'page' : undefined}
-                className={`flex flex-1 flex-col items-center justify-center py-1 px-1 rounded-lg transition text-[10.5px] font-bold min-h-[44px] ${
+                className={`flex flex-1 flex-col items-center justify-center py-1 px-1 rounded-lg transition text-[9.5px] leading-tight font-bold min-h-[44px] ${
                   item.disabled
                     ? 'opacity-35 pointer-events-none text-slate-600'
                     : item.active
@@ -262,7 +271,7 @@ export const MobileNav: React.FC = () => {
                 }`}
               >
                 <Icon className={`w-[18px] h-[18px] mb-0.5 ${item.highlight ? 'text-amber-400' : ''}`} />
-                <span>{item.label}</span>
+                <span className="text-center">{item.label}</span>
               </NavLink>
             );
           })}

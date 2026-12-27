@@ -13,7 +13,6 @@ import {
   Share2,
   ChevronRight,
   Check,
-  Award,
   Trophy,
   Clock,
   Crosshair,
@@ -415,16 +414,6 @@ export const ProfilePage: React.FC = () => {
                     <h1 className="df-page-title">Perfil</h1>
                     <p className="df-page-sub">Tu rendimiento en Dota 2</p>
                   </div>
-                  {/* Mobile only: top tab bar is hidden (bottom nav covers Perfil/Historial/Análisis),
-                      so Battle Report gets its own compact entry point here. */}
-                  <button
-                    type="button"
-                    onClick={() => setMainTab('battlereport')}
-                    className="lg:hidden inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-full border border-[#D6AD55]/60 bg-[#D6AD55]/10 text-[#ECCA7D] text-[11px] font-extrabold uppercase tracking-wide whitespace-nowrap flex-shrink-0 active:bg-[#D6AD55]/20 transition"
-                  >
-                    <Award className="w-4 h-4" aria-hidden="true" />
-                    Battle Report
-                  </button>
                 </div>
 
                 <div className="df-hero-banner">

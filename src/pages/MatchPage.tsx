@@ -1,7 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
-  ArrowLeft,
   Activity,
   TrendingUp,
   Eye,
@@ -188,15 +187,8 @@ export const MatchPage: React.FC = () => {
 
   return (
     <div className="space-y-4 sm:space-y-5">
-      {/* Top back button & cache origin status */}
-      <div className="flex items-center justify-between flex-wrap gap-2">
-        <button
-          onClick={() => navigate(-1)}
-          className="inline-flex items-center gap-2 text-sm font-medium text-gray-400 hover:text-white transition group"
-        >
-          <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
-          <span>Volver al Dashboard</span>
-        </button>
+      {/* Cache origin status (only when serving a saved copy) */}
+      <div className="flex items-center justify-end flex-wrap gap-2 empty:hidden">
 
         {cacheSource && cacheSource !== 'network' && (
           <div className="flex items-center gap-2">

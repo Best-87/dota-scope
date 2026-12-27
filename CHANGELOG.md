@@ -2,6 +2,11 @@
 
 Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más reciente en `ota/latest.json` y la app la muestra antes de actualizar.
 
+## 1.8.1 — 2026-12-27
+
+- Battle Report ahora vive en la barra inferior móvil, igual que las demás secciones.
+- Al ver una partida ya no aparece el botón «Volver al Dashboard».
+
 ## 1.8.0 — 2026-12-26
 
 - Las actualizaciones OTA ahora muestran el número de versión y qué cambios traen antes de actualizar.
