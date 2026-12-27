@@ -1,6 +1,7 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.20';
+export const APP_VERSION = '1.8.21';
 export const APP_CHANGELOG: string[] = [
+  'Cabecera más clara: tu foto de perfil actual con lupa para cambiar de jugador, sin botón de refrescar innecesario.',
   'Roles corregidos en Picks y Meta: Silencer e Invoker ya no salen Carry; se muestra la posición real que juegas (Mid, Offlane, Pos 4/5).',
   'Perfil con más espacio: la recomendación ya no ocupa una tarjeta, llega solo como notificación diaria.',
   'Picks de Hoy y Pool Personal reorganizados en una tarjeta: selector en móvil, dos columnas en PC.',

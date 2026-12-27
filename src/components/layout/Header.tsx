@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
-import { Search, User, UserSearch, X, RefreshCw, Download, Clock, RefreshCcw } from 'lucide-react';
+import { Search, User, X, Download, Clock, RefreshCcw } from 'lucide-react';
 import { usePlayerContext } from '../../context/PlayerContext';
 import { parsePlayerId } from '../../utils/steamId';
 import { usePwaInstall } from '../../hooks/usePwaInstall';
@@ -9,7 +9,7 @@ import { NotificationPanel } from '../notifications/NotificationPanel';
 
 export const Header: React.FC = () => {
   const navigate = useNavigate();
-  const { player, accountId, loading, setAccountId, refetchPlayer, playerHistory } = usePlayerContext();
+  const { player, accountId, setAccountId, playerHistory } = usePlayerContext();
   const { isInstallable, installApp } = usePwaInstall();
   const { isUpdateAvailable, updateApp, isUpdating } = usePwaUpdate();
   const [searchInput, setSearchInput] = useState('');
@@ -127,7 +127,7 @@ export const Header: React.FC = () => {
             type="submit"
             className="df-btn-gold flex items-center justify-center gap-2 px-4 lg:px-6 py-2.5 text-[13px] font-black uppercase tracking-wide whitespace-nowrap"
           >
-            <UserSearch className="w-4 h-4" />
+            <Search className="w-4 h-4" />
             Buscar / Cambiar jugador
           </button>
           </div>
@@ -193,37 +193,33 @@ export const Header: React.FC = () => {
             </button>
           )}
 
-          {/* Search / change-player toggle: person-search icon that becomes
-              an X while the panel is expanded. */}
+          {/* Search / change-player: avatar del perfil actual con lupa,
+              para saber de quién son los datos sin perder el buscador. */}
           <button
             type="button"
             onClick={() => setSearchOpen((v) => !v)}
-            aria-label={searchOpen ? 'Cerrar búsqueda' : 'Buscar / cambiar jugador'}
+            aria-label={searchOpen ? 'Cerrar búsqueda' : `Buscar / cambiar jugador (perfil actual: ${player?.profile?.personaname || accountId || 'ninguno'})`}
             aria-expanded={searchOpen}
-            title="Buscar / cambiar jugador"
-            className={`flex items-center justify-center w-[42px] h-[42px] rounded-xl border transition ${
+            title={player?.profile?.personaname ? `Perfil actual: ${player.profile.personaname} · Buscar / cambiar jugador` : 'Buscar / cambiar jugador'}
+            className={`relative flex items-center justify-center w-[42px] h-[42px] rounded-xl border transition overflow-visible ${
               searchOpen
                 ? 'bg-[#D6AD55]/20 border-[#D6AD55]/70 text-[#ECCA7D]'
                 : 'bg-[#171310] border-[#D6AD55]/35 text-slate-300 hover:text-amber-300 hover:border-[#D6AD55]/65'
             }`}
           >
-            {searchOpen ? <X className="w-5 h-5" /> : <UserSearch className="w-5 h-5" />}
+            {searchOpen ? (
+              <X className="w-5 h-5" />
+            ) : player?.profile?.avatarfull ? (
+              <>
+                <img src={player.profile.avatarfull} alt={player.profile.personaname || 'Perfil actual'} className="w-full h-full rounded-[10px] object-cover" />
+                <span className="absolute -bottom-1 -right-1 flex items-center justify-center w-[18px] h-[18px] rounded-full bg-[#D6AD55] text-slate-950 border border-[#0B0A08]">
+                  <Search className="w-3 h-3" strokeWidth={3} />
+                </span>
+              </>
+            ) : (
+              <Search className="w-5 h-5" />
+            )}
           </button>
-
-          {/* Refresh — square icon button like the rest of the header;
-              the player chip is gone at every width (profile card shows
-              the player; recent players live in the search panel). */}
-          {accountId && player && (
-            <button
-              onClick={() => refetchPlayer()}
-              disabled={loading}
-              title="Actualizar datos"
-              aria-label="Actualizar datos"
-              className="flex items-center justify-center w-[42px] h-[42px] rounded-xl bg-[#171310] text-slate-300 hover:text-amber-400 hover:bg-white/[0.05] border border-[#D6AD55]/35 hover:border-[#D6AD55]/65 transition"
-            >
-              <RefreshCw className={`w-5 h-5 ${loading ? 'animate-spin text-amber-400' : ''}`} />
-            </button>
-          )}
         </div>
       </div>
     </header>

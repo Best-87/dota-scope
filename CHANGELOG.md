@@ -2,6 +2,10 @@
 
 Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más reciente en `ota/latest.json` y la app la muestra antes de actualizar.
 
+## 1.8.21 — 2026-12-27
+
+- Cabecera: el botón de buscar/cambiar jugador muestra la foto pequeña del perfil actual con una lupa; fuera el botón de refrescar (los datos se actualizan solos).
+
 ## 1.8.20 — 2026-12-27
 
 - Roles de héroe corregidos en Picks de Hoy y Meta: se muestra la posición real jugada mayoritaria (respaldo: rol principal del héroe), no el atributo Carry/Nuker de OpenDota. Silencer e Invoker jugados mid ahora salen Mid.
