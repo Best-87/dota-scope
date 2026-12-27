@@ -1,6 +1,7 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.35';
+export const APP_VERSION = '1.8.36';
 export const APP_CHANGELOG: string[] = [
+  'Paridad PC: Cambios recientes en la barra lateral y en Dota 2 Hub (sin overlay a pantalla completa), nombre del perfil actual visible en la cabecera, elección de sonido de aviso en PC (Marimba/Sistema/Silencio con prueba), panel de notificaciones anclado bajo la campana y avisos flotantes en dorado DotaScope. Picks/Pool, Historial, densidad, recomendación diaria, enlaces de ítems y Fases 2-4 ya eran compartidos.',
   'Fase 4: la app abre aún más rápido (JS inicial 478→407 KB), secciones pesadas cargan solo al abrirlas, prefetch al tocar y scroll restaurado al volver.',
   'Tarjetas de Más más pequeñas, como las de Dota 2 Hub: «Cambios recientes» ya no queda escondido abajo.',
   'Fase 3: la app abre más rápido (JS inicial 536→477 KB), Análisis carga solo cuando lo abres, menos consultas repetidas y transiciones más fluidas.',

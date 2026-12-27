@@ -10,6 +10,7 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { usePlayerContext } from '../context/PlayerContext';
+import RecentChanges from '../components/common/RecentChanges';
 
 const HUB_ITEMS = [
   {
@@ -111,6 +112,11 @@ export const HubPage: React.FC = () => {
           <span>Explorar más</span>
           <ArrowRight className="w-4 h-4" />
         </Link>
+      </div>
+
+      {/* En PC los cambios recientes viven en el Hub (en móvil, en Más). */}
+      <div className="hidden sm:block max-w-3xl">
+        <RecentChanges />
       </div>
     </div>
   );

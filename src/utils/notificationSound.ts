@@ -40,7 +40,13 @@ export function unlockNotificationSound(): () => void {
   };
 }
 
-export function playNotificationSound(): boolean {
+export function playNotificationSound(force = false): boolean {
+  if (!force) {
+    try {
+      const pref = JSON.parse(localStorage.getItem('dotascope_sound_preference') || 'null');
+      if (pref?.mode === 'silent' || pref?.mode === 'system') return false;
+    } catch { /* marimba por defecto */ }
+  }
   const ctx = getAudioContext();
   if (!ctx) return false;
   const nowMs = Date.now();

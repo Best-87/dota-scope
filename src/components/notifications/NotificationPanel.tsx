@@ -205,7 +205,7 @@ export const NotificationPanel: React.FC = () => {
       </button>
 
       {open && createPortal(
-        <div ref={panelRef} role="dialog" aria-modal="true" aria-label="Notificaciones" className="fixed inset-0 z-[80] flex flex-col bg-[#0D0A07] sm:inset-auto sm:right-0 sm:top-11 sm:h-[min(82dvh,720px)] sm:w-[430px] sm:overflow-hidden sm:rounded-2xl sm:border sm:border-[#D6AD55]/25 sm:shadow-2xl sm:shadow-black/70">
+        <div ref={panelRef} role="dialog" aria-modal="true" aria-label="Notificaciones" className="fixed inset-0 z-[80] flex flex-col bg-[#0D0A07] sm:inset-auto sm:right-4 lg:right-6 sm:top-[64px] sm:h-[min(82dvh,720px)] sm:w-[430px] lg:w-[460px] sm:overflow-hidden sm:rounded-2xl sm:border sm:border-[#D6AD55]/25 sm:shadow-2xl sm:shadow-black/70">
           {/* Cabecera estilo iFood: atrás + título centrado */}
           <div className="relative flex items-center justify-center border-b border-white/[0.07] px-4 py-4">
             <button
@@ -244,7 +244,7 @@ export const NotificationPanel: React.FC = () => {
           <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
             {view === 'settings' ? (
               <>
-                <Section title="Comunicaciones de partidas" desc="Avisos de tus partidas y de los perfiles que sigues, también con la app cerrada.">
+                <Section title="Comunicaciones de partidas" desc={isNativeApp ? "Avisos de tus partidas y de los perfiles que sigues, también con la app cerrada." : "Avisos de tus partidas y de los perfiles que sigues, con DotaScope abierto en el navegador."}>
                   <PrefRow label="Partidas nuevas" checked={preferences.newMatches} onChange={(v) => updatePreference('newMatches', v)} />
                   <PrefRow label="Análisis listos" checked={preferences.parsedReplays} onChange={(v) => updatePreference('parsedReplays', v)} />
                   <PrefRow label="Cambios de rango" checked={preferences.rankChanges} onChange={(v) => updatePreference('rankChanges', v)} />
@@ -263,7 +263,25 @@ export const NotificationPanel: React.FC = () => {
                 </Section>
                 <Section title="Sonido y apariencia">
                   <PrefRow label="Sonido" checked={preferences.sound} onChange={(v) => updatePreference('sound', v)} />
-                  <PrefRow label="Vibración" checked={preferences.vibration} onChange={(v) => updatePreference('vibration', v)} />
+                  {isNativeApp && <PrefRow label="Vibración" checked={preferences.vibration} onChange={(v) => updatePreference('vibration', v)} />}
+                  {!isNativeApp && (
+                    <div className="py-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-[15px] text-white/90">Sonido de aviso</span>
+                        <span className="text-sm text-[#D6AD55]">{soundPref.mode === 'silent' ? 'Silencio' : soundPref.mode === 'system' ? 'Del sistema' : 'Marimba DotaScope'}</span>
+                      </div>
+                      <div className="mt-3 flex gap-1.5">
+                        <button type="button" onClick={() => void setSoundMode('marimba').then(setSoundPref)}
+                          className="flex-1 rounded-lg bg-[#D6AD55] py-2 text-[13px] font-bold text-black">Marimba</button>
+                        <button type="button" onClick={() => void setSoundMode('system').then(setSoundPref)}
+                          className="rounded-lg border border-white/15 px-2.5 py-2 text-[13px] font-semibold text-white/70">Sistema</button>
+                        <button type="button" onClick={() => void setSoundMode('silent').then(setSoundPref)}
+                          className="rounded-lg border border-white/15 px-2.5 py-2 text-[13px] font-semibold text-white/70">Silencio</button>
+                        <button type="button" onClick={() => { void import('../../utils/notificationSound').then((m) => m.playNotificationSound(true)); }}
+                          className="rounded-lg border border-[#D6AD55]/40 px-2.5 py-2 text-[13px] font-semibold text-[#ECCA7D]">Probar</button>
+                      </div>
+                    </div>
+                  )}
                   {isNativeApp && (
                     <div className="py-3">
                       <div className="flex items-center justify-between gap-3">

@@ -40,6 +40,11 @@ export const MobileNav: React.FC = () => {
   // abrir Más y bajar directo a «Cambios recientes».
   useEffect(() => {
     const openChanges = () => {
+      // PC: sin overlay a pantalla completa; bajar a la sección del Hub.
+      if (window.innerWidth >= 640) {
+        setTimeout(() => document.getElementById('cambios-recientes')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350);
+        return;
+      }
       setIsOpen(true);
       setTimeout(() => document.getElementById('cambios-recientes')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350);
     };

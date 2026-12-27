@@ -193,6 +193,15 @@ export const Header: React.FC = () => {
             </button>
           )}
 
+          {player?.profile?.personaname && (
+            <button type="button" onClick={() => setSearchOpen((v) => !v)}
+              className="hidden lg:flex flex-col items-end leading-tight mr-1 hover:opacity-80 transition"
+              title="Perfil actual · Buscar / cambiar jugador">
+              <span className="text-[13px] font-bold text-[#F4F0E8] max-w-[180px] truncate">{player.profile.personaname}</span>
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8F6B30]">Perfil actual</span>
+            </button>
+          )}
+
           {/* Search / change-player: avatar del perfil actual con lupa,
               para saber de quién son los datos sin perder el buscador. */}
           <button

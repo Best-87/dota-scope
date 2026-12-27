@@ -2,6 +2,10 @@
 
 Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más reciente en `ota/latest.json` y la app la muestra antes de actualizar.
 
+## 1.8.36 — 2026-12-27
+
+- Paridad PC: Cambios recientes en la barra lateral y en Dota 2 Hub (sin overlay a pantalla completa), nombre del perfil actual visible en la cabecera, elección de sonido de aviso en PC (Marimba/Sistema/Silencio con prueba), panel de notificaciones anclado bajo la campana y avisos flotantes en dorado DotaScope. Picks/Pool, Historial, densidad, recomendación diaria, enlaces de ítems y Fases 2-4 ya eran compartidos.
+
 ## 1.8.35 — 2026-12-27
 
 - Fase 4, optimización avanzada: Búsqueda, Battle Report, Historial y Némesis cargan solo cuando los abres (JS inicial 478→407 KB, gzip 145→128 KB), prefetch predictivo al tocar enlaces, restauración de scroll por sección, caché OpenDota acotada y sistema de movimiento/foco dorado con reduced-motion.

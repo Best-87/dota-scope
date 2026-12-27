@@ -19,11 +19,11 @@ function notifIcon(n: DotaNotification): string {
 
 function notifBorderColor(n: DotaNotification): string {
   const t = n.tag ?? '';
-  if (t.includes('new_match')) return 'border-emerald-500/50 bg-emerald-950/90 text-emerald-300';
-  if (t.includes('parsed')) return 'border-sky-500/50 bg-sky-950/90 text-sky-300';
-  if (t.includes('parse_requested')) return 'border-amber-500/50 bg-amber-950/90 text-amber-300';
-  if (t.includes('test')) return 'border-purple-500/50 bg-purple-950/90 text-purple-300';
-  return 'border-slate-700 bg-slate-900/95 text-gray-200';
+  if (t.includes('new_match')) return 'border-[#D6AD55]/50 bg-[#171208]/95 text-[#ECCA7D]';
+  if (t.includes('parsed')) return 'border-[#D6AD55]/50 bg-[#171208]/95 text-[#ECCA7D]';
+  if (t.includes('parse_requested')) return 'border-[#D6AD55]/40 bg-[#171208]/95 text-[#ECCA7D]';
+  if (t.includes('test')) return 'border-[#D6AD55]/40 bg-[#171208]/95 text-[#ECCA7D]';
+  return 'border-[#D6AD55]/35 bg-[#14100B]/95 text-[#EDE6D6]';
 }
 
 export const NotificationToast: React.FC = () => {

@@ -14,6 +14,7 @@ import {
   Compass,
   History,
   Award,
+  Sparkles,
 } from 'lucide-react';
 import { usePlayerContext } from '../../context/PlayerContext';
 
@@ -156,7 +157,11 @@ export const Sidebar: React.FC = () => {
         <p className="hidden lg:block px-3.5 pb-2.5 text-[10px] leading-relaxed text-[#8F6B30] font-semibold">
           Usa las flechas ← → o arrastra para cambiar de apartado
         </p>
-        <p className="hidden lg:block px-3.5 pb-2.5 text-[10px] text-white/35 font-medium">DotaScope v{APP_VERSION}</p>
+        <Link to="/hub?mas=cambios" className={itemClass(location.search.includes('mas=cambios'), false)} title="Cambios recientes">
+          <Sparkles className="w-[18px] h-[18px] flex-shrink-0 text-[#A99B7E] group-hover:text-[#ECCA7D]" />
+          <span className="hidden lg:inline truncate">Cambios recientes</span>
+        </Link>
+        <p className="hidden lg:block px-3.5 pt-2.5 pb-2.5 text-[10px] text-white/35 font-medium">DotaScope v{APP_VERSION}</p>
         <Link
           to="/search"
           className={itemClass(location.pathname === '/search', false)}
