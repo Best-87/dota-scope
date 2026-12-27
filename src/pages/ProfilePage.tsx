@@ -21,7 +21,7 @@ import { usePlayer } from '../hooks/usePlayer';
 import { usePlayerContext } from '../context/PlayerContext';
 import { useMatches } from '../hooks/useMatches';
 import BattleReportTab from '../components/profile/BattleReportTab';
-import { calculateMatchStreaks, detectMatchMvp, filterMatches } from '../utils/matchAnalytics';
+import { calculateMatchStreaks, detectMatchMvp, excludeEventMatches, filterMatches } from '../utils/matchAnalytics';
 import { getHeroes, getMatch } from '../api/opendota';
 import type { HeroStats, MatchDetail } from '../api/types';
 import {
@@ -140,10 +140,11 @@ export const ProfilePage: React.FC = () => {
   );
 
   // Daily streak: consecutive days with at least 1 match ending today/yesterday
+  const statsMatches = useMemo(() => excludeEventMatches(matches), [matches]);
   const dailyStreak = useMemo(() => {
-    if (matches.length === 0) return 0;
+    if (statsMatches.length === 0) return 0;
     const daySet = new Set(
-      matches.map((m) => {
+      statsMatches.map((m) => {
         const d = new Date(m.start_time * 1000);
         return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
       })
@@ -160,7 +161,7 @@ export const ProfilePage: React.FC = () => {
       }
     }
     return streak;
-  }, [matches]);
+  }, [statsMatches]);
 
   // Today's picks from recentHeroes
   const todaysPicks = useMemo(() => {
@@ -389,10 +390,10 @@ export const ProfilePage: React.FC = () => {
               ? resolveHeroFullBodyUrl(heroes, featuredHeroId) || resolveHeroPortraitUrl(heroes, featuredHeroId)
               : null;
             const kdaVal =
-              matches.length > 0
+              statsMatches.length > 0
                 ? (
-                    matches.reduce((s, m) => s + (m.kills ?? 0) + (m.assists ?? 0), 0) /
-                    Math.max(1, matches.reduce((s, m) => s + (m.deaths ?? 0), 0))
+                    statsMatches.reduce((s, m) => s + (m.kills ?? 0) + (m.assists ?? 0), 0) /
+                    Math.max(1, statsMatches.reduce((s, m) => s + (m.deaths ?? 0), 0))
                   ).toFixed(2)
                 : 'N/D';
             const streakLabel =
@@ -403,8 +404,8 @@ export const ProfilePage: React.FC = () => {
                   : '—';
 
             const avgDurSec =
-              matches.length > 0
-                ? Math.round(matches.reduce((s, m) => s + (m.duration ?? 0), 0) / matches.length)
+              statsMatches.length > 0
+                ? Math.round(statsMatches.reduce((s, m) => s + (m.duration ?? 0), 0) / statsMatches.length)
                 : 0;
 
             return (

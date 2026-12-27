@@ -75,7 +75,7 @@ export const GAME_MODES: Record<number, string> = {
   16: 'Captains Draft',
   17: 'Balanced Draft',
   18: 'Ability Draft',
-  19: 'Event',
+  19: 'Evento · Circo',
   20: 'All Random Deathmatch',
   21: '1v1 Solo Mid',
   22: 'Ranked All Pick',
@@ -97,7 +97,7 @@ export const LOBBY_TYPES: Record<number, string> = {
   7: 'Ranked',
   8: '1v1 Solo Mid',
   9: 'Battle Cup',
-  12: 'Battle Cup',
+  12: 'Evento · Circo',
 };
 
 /**

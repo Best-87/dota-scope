@@ -133,3 +133,14 @@ test('hero rows respect mode+range selection', () => {
   assert.equal(turbo7.total, 3);
   assert.equal(turbo7.bestHero?.heroId, 20);
 });
+
+test('evento Circo (game_mode 19 / lobby 12) fuera de estadísticas', async () => {
+  const { isEventMatch, excludeEventMatches, filterMatches, getGeneralStats } = await import('../src/utils/matchAnalytics.ts');
+  const circus = match(0, true, 30, 1, 19, 12);
+  const normal = match(0, false, 5, 1, 22, 7);
+  assert.equal(isEventMatch(circus), true);
+  assert.equal(isEventMatch(normal), false);
+  assert.deepEqual(excludeEventMatches([circus, normal]), [normal]);
+  assert.deepEqual(filterMatches([circus, normal], { mode: 'all' }), [normal]);
+  assert.equal(getGeneralStats([circus, normal]).total, 1);
+});

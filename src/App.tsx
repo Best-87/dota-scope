@@ -44,7 +44,7 @@ const RootRedirect: React.FC = () => {
 // Polls for new/parsed matches and fires in-app push notifications.
 
 const MatchNotificationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { ownAccountId: accountId } = usePlayerContext();
+  const { accountId } = usePlayerContext();
   const { sendNotification, setCurrentAccountId } = usePushNotifications();
 
   // Sync active player with notifications system

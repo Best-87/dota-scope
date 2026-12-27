@@ -139,12 +139,13 @@ async function checkAccount(sa, token, accountId, devices, prev) {
     const playerRes = await fetch(`https://api.opendota.com/api/players/${accountId}`, odHeaders);
     if (playerRes.ok) player = await playerRes.json();
   }
-  const matches = Array.isArray(list) ? list : [];
+  const matches = (Array.isArray(list) ? list : []).filter((m) => m.game_mode !== 19 && m.lobby_type !== 12);
   const latest = matches[0] ?? null;
   const rankTier = player?.rank_tier ?? prev?.rankTier ?? null;
+  const playerName = player?.profile?.personaname || prev?.playerName || `ID ${accountId}`;
   const parsedIds = matches.slice(0, 10).filter((m) => m.version > 0).map((m) => m.match_id);
   const next = { lastMatchId: latest?.match_id ?? null, rankTier, knownParsed: parsedIds,
-    baselineAt: prev?.baselineAt || Date.now(), _rankAt: player ? Date.now() : (prev?._rankAt || 0) };
+    baselineAt: prev?.baselineAt || Date.now(), playerName, _rankAt: player ? Date.now() : (prev?._rankAt || 0) };
   // Sin línea base sembrada (p. ej. OpenDota 429 en los primeros chequeos):
   // sembrar en silencio. Nunca avisar partidas históricas.
   if (!prev?.baselineAt) return { ...next, _baseline: true };
@@ -154,19 +155,19 @@ async function checkAccount(sa, token, accountId, devices, prev) {
   if (latest && fresh(latest) && prev.lastMatchId && latest.match_id !== prev.lastMatchId) {
     const won = (latest.player_slot < 128) === latest.radiant_win;
     alerts.push({ title: won ? '⚔️ ¡Victoria registrada!' : '⚔️ Partida finalizada',
-      body: `K/D/A ${latest.kills}/${latest.deaths}/${latest.assists} · Toca para ver el análisis.`,
+      body: `${playerName} · K/D/A ${latest.kills}/${latest.deaths}/${latest.assists} · Toca para ver el análisis.`,
       data: { tag: `new_match_${latest.match_id}`, matchId: String(latest.match_id), accountId: String(accountId), route: `/match/${latest.match_id}` } });
   }
   if (prev.knownParsed) {
     for (const m of matches.slice(0, 10)) {
       if (m.version > 0 && fresh(m) && !prev.knownParsed.includes(m.match_id)) {
-        alerts.push({ title: '🔬 ¡Análisis listo!', body: `La partida #${m.match_id} ya fue parseada. Toca para verla.`,
+        alerts.push({ title: '🔬 ¡Análisis listo!', body: `${playerName} · La partida #${m.match_id} ya fue parseada. Toca para verla.`,
           data: { tag: `parsed_${m.match_id}`, matchId: String(m.match_id), accountId: String(accountId), route: `/match/${m.match_id}` } });
       }
     }
   }
   if (rankTier && prev.rankTier && rankTier !== prev.rankTier) {
-    alerts.push({ title: '🏅 ¡Cambio de rango!', body: 'Tu medalla cambió. Toca para ver tu perfil.',
+    alerts.push({ title: '🏅 ¡Cambio de rango!', body: `La medalla de ${playerName} cambió. Toca para ver su perfil.`,
       data: { tag: `rank_change_${rankTier}`, accountId: String(accountId), route: `/profile/${accountId}` } });
   }
   for (const a of alerts) await sendPush(sa, token, devices, a.title, a.body, a.data);
@@ -187,14 +188,12 @@ async function run(env) {
     // Limpieza: mismo token registrado para varios perfiles (antes, ver un
     // perfil ajeno registraba el dispositivo) -> queda el más reciente.
     // Registros abandonados (>14 días sin actualizar) se borran.
-    const byToken = new Map();
-    for (const d of all) {
-      const cur = byToken.get(d.token);
-      if (!cur || d.updatedAt > cur.updatedAt) byToken.set(d.token, d);
-    }
+    // Varios perfiles por dispositivo están permitidos (amigos): solo se
+    // limpian registros abandonados, nunca por compartir token.
+    const byToken = new Map(all.map((d) => [`${d.token}:${d.steamId}`, d]));
     for (const d of all) {
       const stale = d.updatedAt && Date.now() - d.updatedAt > 14 * 24 * 60 * 60 * 1000;
-      if ((byToken.get(d.token) !== d || stale) && d.name) {
+      if (stale && d.name) {
         await fetch(`https://firestore.googleapis.com/v1/${d.name}`,
           { method: 'DELETE', headers: { Authorization: `Bearer ${fsToken}` } }).catch(() => {});
       }

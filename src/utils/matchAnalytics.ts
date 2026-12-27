@@ -67,6 +67,15 @@ export const LANE_ROLE_LABELS: Record<number, string> = {
   4: 'Roaming / Jungla',
 };
 
+/** Eventos (Circo de la Locura y similares): game_mode 19 / lobby 12.
+ *  Se muestran etiquetados en el historial, fuera de toda estadística. */
+export function isEventMatch(m: { game_mode?: number; lobby_type?: number }): boolean {
+  return m.game_mode === 19 || m.lobby_type === 12;
+}
+export function excludeEventMatches<T extends { game_mode?: number; lobby_type?: number }>(matches: T[]): T[] {
+  return matches.filter((m) => !isEventMatch(m));
+}
+
 export function filterMatches(
   matches: RecentMatch[],
   filters: MatchFilterOptions = {}
@@ -75,6 +84,7 @@ export function filterMatches(
   const cutoff = windowDays === 'all' ? 0 : nowSec - windowDays * 86400;
 
   return matches.filter((m) => {
+    if (isEventMatch(m)) return false;
     if (cutoff > 0 && m.start_time < cutoff) return false;
     if (mode === 'turbo') return m.game_mode === 23;
     if (mode === 'ranked') return m.lobby_type === 7 && m.game_mode !== 23;
@@ -85,7 +95,8 @@ export function filterMatches(
   });
 }
 
-export function getGeneralStats(matches: RecentMatch[]): GeneralMatchStats {
+export function getGeneralStats(input: RecentMatch[]): GeneralMatchStats {
+  const matches = excludeEventMatches(input);
   const total = matches.length;
   if (total === 0) {
     return {

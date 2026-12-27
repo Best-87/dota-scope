@@ -1,5 +1,5 @@
 // Registro automático de dispositivos para push (Firestore REST, sin SDK).
-// La APK escribe devices/{sha256(token)} = {token, steamId, platform, updatedAt}
+// La APK escribe devices/{sha256(token:steamId)} (un documento por perfil registrado) = {token, steamId, platform, updatedAt}
 // y el cron de GitHub Actions lee la colección con la cuenta de servicio.
 // Así compartir la APK no requiere tocar secretos: cada amigo se registra solo.
 export const FIRESTORE_PROJECT_ID = 'dotascope-56879';
@@ -64,9 +64,10 @@ export async function registerDevice(token: string, steamId: number): Promise<bo
   }
   try {
     setStatus({ state: 'registering' });
-    const hash = await tokenHash(token);
+    const hash = await tokenHash(`${token}:${steamId}`);
     const marker = `${hash}:${steamId}`;
-    if (localStorage.getItem(REGISTRY_KEY) === marker) {
+    const markers = new Set((localStorage.getItem(REGISTRY_KEY) || '').split(',').filter(Boolean));
+    if (markers.has(marker)) {
       setStatus({ state: 'registered', at: Date.now() });
       return true;
     }
@@ -84,7 +85,7 @@ export async function registerDevice(token: string, steamId: number): Promise<bo
       setStatus({ state: 'error', message: `Firestore ${res.status}${detail ? ` ${detail}` : ''}`, at: Date.now() });
       return false;
     }
-    localStorage.setItem(REGISTRY_KEY, marker);
+    markers.add(marker); localStorage.setItem(REGISTRY_KEY, [...markers].slice(-20).join(','));
     setStatus({ state: 'registered', at: Date.now() });
     return true;
   } catch (err) {

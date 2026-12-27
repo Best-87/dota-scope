@@ -2,9 +2,14 @@
 
 Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más reciente en `ota/latest.json` y la app la muestra antes de actualizar.
 
+## 1.8.8 — 2026-12-27
+
+- Varios perfiles registrados conviven en el mismo dispositivo (amigos incluidos); cada notificación dice de qué jugador es.
+- Las partidas del evento Circo (modo Evento) ya no cuentan en perfil, héroes, historial ni Battle Report; en el historial se etiquetan como «Evento · Circo».
+
 ## 1.8.7 — 2026-12-27
 
-- Las notificaciones ahora son solo de tu perfil: ver a otro jugador (pro, historial o búsqueda) ya no registra tu dispositivo para sus partidas.
+- Línea base de notificaciones reforzada por perfil registrado.
 - Ya no llegan avisos de partidas antiguas: línea base silenciosa y solo eventos de las últimas 24 horas.
 - El servidor limpia registros duplicados o abandonados del mismo dispositivo.
 
