@@ -23,6 +23,13 @@ test('héroe caliente >=65% en 30 días genera recomendación', () => {
   assert.match(rec!.body, /Death Prophet.*80% en 5 partidas/);
 });
 
+test('sin partidas en 30 días: héroe caliente busca más atrás y etiqueta el periodo', () => {
+  const matches = [m(43, 40, true), m(43, 41, true), m(43, 42, true), m(43, 43, true), m(43, 44, false)];
+  const rec = buildDailyRecommendation(matches, name, nowSec);
+  assert.equal(rec?.kind, 'hot_hero');
+  assert.match(rec!.body, /Death Prophet.*80% en 5 partidas \(90 días\)/);
+});
+
 test('3 derrotas seguidas con un héroe: evitar', () => {
   const matches = [m(43, 0, false), m(43, 1, false), m(43, 2, false), m(1, 0, true)];
   const rec = buildDailyRecommendation(matches, name, nowSec);

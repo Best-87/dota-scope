@@ -99,22 +99,36 @@ export function buildDailyRecommendation(
     }
   }
 
-  // 2) Héroe caliente: >=5 partidas en 30 días y >=65% de victorias.
-  let best: { heroId: number; games: number; wr: number } | null = null;
-  for (const [heroId, e] of byHero) {
-    if (e.games < 5) continue;
-    const wr = Math.round((e.wins / e.games) * 100);
-    if (wr >= 65 && (!best || wr > best.wr || (wr === best.wr && e.games > best.games))) {
-      best = { heroId, games: e.games, wr };
+  // 2) Héroe caliente: >=5 partidas y >=65% de victorias. Sin señal en
+  // 30 días se busca más atrás (90/180/todo) y el aviso etiqueta el periodo.
+  for (const windowDays of [30, 90, 180, null] as const) {
+    const inWindow = windowDays === null
+      ? clean
+      : clean.filter((m) => nowSec - m.start_time <= windowDays * DAY);
+    const stats = new Map<number, { games: number; wins: number }>();
+    for (const m of inWindow) {
+      const e = stats.get(m.hero_id) ?? { games: 0, wins: 0 };
+      e.games++;
+      if (m.won) e.wins++;
+      stats.set(m.hero_id, e);
     }
-  }
-  if (best) {
-    const name = heroName(best.heroId);
-    return {
-      kind: 'hot_hero', heroId: best.heroId,
-      title: '🎯 Recomendación de DotaScope',
-      body: `Hoy juega ${name}: vas ${best.wr}% en ${best.games} partidas (30 días). Toca para ver tus Picks de Hoy.`,
-    };
+    let best: { heroId: number; games: number; wr: number } | null = null;
+    for (const [heroId, e] of stats) {
+      if (e.games < 5) continue;
+      const wr = Math.round((e.wins / e.games) * 100);
+      if (wr >= 65 && (!best || wr > best.wr || (wr === best.wr && e.games > best.games))) {
+        best = { heroId, games: e.games, wr };
+      }
+    }
+    if (best) {
+      const name = heroName(best.heroId);
+      const period = windowDays === null ? 'todo tu historial' : `${windowDays} días`;
+      return {
+        kind: 'hot_hero', heroId: best.heroId,
+        title: '🎯 Recomendación de DotaScope',
+        body: `Hoy juega ${name}: vas ${best.wr}% en ${best.games} partidas (${period}). Toca para ver tus Picks de Hoy.`,
+      };
+    }
   }
 
   // 3) Racha general: 3+ derrotas seguidas o 4+ victorias seguidas recientes.

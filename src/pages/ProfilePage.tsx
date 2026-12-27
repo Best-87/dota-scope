@@ -46,6 +46,7 @@ const AnalysisPage = React.lazy(() => import('./AnalysisPage'));
 import { useConstants } from '../hooks/useConstants';
 import { detectSoloMatchPosition, POSITION_LABELS, heroPositionLabel } from '../utils/positionDetector';
 import { aggregatePeriod } from '../utils/last7Days';
+import { fetchHeroesWithFallback, inPeriod, periodLabel, type PeriodDays } from '../utils/periodFallback';
 
 export const ProfilePage: React.FC = () => {
   const { accountId: routeAccountId } = useParams<{ accountId: string }>();
@@ -84,6 +85,7 @@ export const ProfilePage: React.FC = () => {
   } = useMatches(accountId, matchFilters);
   const { heroes, getHeroName } = useConstants();
   const [recentHeroes, setRecentHeroes] = useState<HeroStats[]>([]);
+  const [recentHeroesPeriod, setRecentHeroesPeriod] = useState<PeriodDays>(30);
   const [failedRenderHeroId, setFailedRenderHeroId] = useState<number | null>(null);
   const [lastMatchDetail, setLastMatchDetail] = useState<MatchDetail | null>(null);
   const [shareCopied, setShareCopied] = useState(false);
@@ -120,9 +122,13 @@ export const ProfilePage: React.FC = () => {
   useEffect(() => {
     if (!accountId) return;
     let active = true;
-    getHeroes(accountId, 30)
-      .then((data) => {
-        if (active) setRecentHeroes(Array.isArray(data) ? data : []);
+    // Sin partidas en 30 días se busca más atrás (90/180/todo) y se etiqueta.
+    fetchHeroesWithFallback((days) => getHeroes(accountId, days ?? undefined))
+      .then(({ heroes: data, periodDays }) => {
+        if (active) {
+          setRecentHeroes(data);
+          setRecentHeroesPeriod(periodDays);
+        }
       })
       .catch(() => {
         if (active) setRecentHeroes([]);
@@ -932,12 +938,12 @@ export const ProfilePage: React.FC = () => {
             <Flame className="w-5 h-5 text-amber-400" />
           </div>
 
-          {/* Picks de Hoy & Pool Personal (30 días): una tarjeta, selector en móvil, dos columnas en PC */}
+          {/* Picks de Hoy & Pool Personal: una tarjeta, selector en móvil, dos columnas en PC. Periodo 30 días con respaldo progresivo. */}
           {(todaysPicks.length > 0 || heroPool.keep.length > 0 || heroPool.practice.length > 0 || heroPool.avoid.length > 0) && (() => {
-            const cutoff = Date.now() / 1000 - 30 * 86400;
+            const nowSec = Math.floor(Date.now() / 1000);
             const kdaByHero = new Map<number, { k: number; d: number; a: number }>();
             for (const m of statsMatches) {
-              if (m.start_time < cutoff) continue;
+              if (!inPeriod(m.start_time, recentHeroesPeriod, nowSec)) continue;
               const e = kdaByHero.get(m.hero_id) ?? { k: 0, d: 0, a: 0 };
               e.k += m.kills; e.d += m.deaths; e.a += m.assists;
               kdaByHero.set(m.hero_id, e);
@@ -958,12 +964,17 @@ export const ProfilePage: React.FC = () => {
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-[#D6AD55]" />
                     <h2 className="text-base font-black text-white tracking-tight">Picks de Hoy &amp; Pool Personal</h2>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#D6AD55] border border-[#D6AD55]/30 rounded-md px-1.5 py-0.5">30 días</span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#D6AD55] border border-[#D6AD55]/30 rounded-md px-1.5 py-0.5">{periodLabel(recentHeroesPeriod)}</span>
                   </div>
                   <button type="button" onClick={() => navigate(`/heroes/${accountId}`)} className="text-[11px] font-bold text-amber-400 hover:text-amber-300 transition">
                     Ver todos mis héroes →
                   </button>
                 </div>
+                {recentHeroesPeriod !== 30 && (
+                  <p className="text-[11px] text-slate-400 -mt-2">
+                    Sin partidas suficientes en 30 días: mostrando {recentHeroesPeriod === null ? 'todo el historial' : `los últimos ${recentHeroesPeriod} días`}.
+                  </p>
+                )}
 
                 <MobileTabSelect
                   value={picksPoolView}
@@ -971,7 +982,7 @@ export const ProfilePage: React.FC = () => {
                   ariaLabel="Picks de Hoy o Pool Personal"
                   options={[
                     { value: 'picks', label: 'Picks de Hoy' },
-                    { value: 'pool', label: 'Pool Personal (30 días)' },
+                    { value: 'pool', label: `Pool Personal (${periodLabel(recentHeroesPeriod)})` },
                   ]}
                 />
 
@@ -1003,7 +1014,7 @@ export const ProfilePage: React.FC = () => {
                   </div>
 
                   <div className={`${picksPoolView === 'pool' ? '' : 'hidden'} lg:block space-y-2`}>
-                    <h3 className="hidden lg:block text-[11px] font-black uppercase tracking-wider text-[#D6AD55]">Pool Personal (30 días)</h3>
+                    <h3 className="hidden lg:block text-[11px] font-black uppercase tracking-wider text-[#D6AD55]">Pool Personal ({periodLabel(recentHeroesPeriod)})</h3>
                     <div className="grid grid-cols-[1fr_52px_52px_52px] gap-2 px-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">
                       <span>Héroe</span><span className="text-right">Part.</span><span className="text-right">WR</span><span className="text-right">KDA</span>
                     </div>

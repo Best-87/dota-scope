@@ -1,6 +1,7 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.47';
+export const APP_VERSION = '1.8.48';
 export const APP_CHANGELOG: string[] = [
+  '[Ambas] Si no tienes partidas en 30 días, la app busca más atrás (90, 180 días o todo tu historial) para mostrarte Picks, Pool, Battle Report y recomendación diaria, etiquetando el periodo usado.',
   '[Web] Fuera el «Cambiar Jugador» duplicado de abajo: queda solo la lupa separada de arriba, junto a tu foto y tu rango.',
   '[Web] Cambiar jugador vuelve arriba con una lupa separada de tu foto y tu rango.',
   '[Web] Tú decides cuándo actualizar: la web ya no se actualiza ni se recarga sola; pulsa Actualizar o Más tarde.',

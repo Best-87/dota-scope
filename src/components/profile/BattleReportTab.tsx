@@ -33,6 +33,7 @@ import {
   type MatchModeFilter,
   type MatchRecordEntry,
 } from '../../utils/matchAnalytics';
+import { pickPeriodWithMatches } from '../../utils/periodFallback';
 
 interface BattleReportTabProps {
   matches: RecentMatch[];
@@ -40,7 +41,7 @@ interface BattleReportTabProps {
 }
 
 type ReportTab = 'hero' | 'role' | 'general' | 'highlights' | 'analysis' | 'summary';
-type ReportWindow = 30 | 60 | 90 | 'all';
+type ReportWindow = 30 | 60 | 90 | 180 | 'all';
 
 const REPORT_TABS: { id: ReportTab; label: string }[] = [
   { id: 'highlights', label: 'HIGHLIGHTS' },
@@ -54,7 +55,12 @@ const REPORT_TABS: { id: ReportTab; label: string }[] = [
 export default function BattleReportTab({ matches, heroes }: BattleReportTabProps) {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<ReportTab>('highlights');
-  const [windowDays, setWindowDays] = useState<ReportWindow>(30);
+  // Sin elección manual: 30 días, y si no hay partidas se amplía solo
+  // (90/180/todo) para mostrar información en vez de una pantalla vacía.
+  const [chosenWindow, setChosenWindow] = useState<ReportWindow | null>(null);
+  const autoPeriod = useMemo(() => pickPeriodWithMatches(matches), [matches]);
+  const windowDays: ReportWindow = chosenWindow ?? (autoPeriod === null ? 'all' : autoPeriod);
+  const autoExpanded = chosenWindow === null && windowDays !== 30;
   const [mode, setMode] = useState<MatchModeFilter>('all');
   const [minHeroGames, setMinHeroGames] = useState<number>(3);
 
@@ -161,12 +167,13 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
             <p className="df-page-sub">
               Tus mejores y peores registros del periodo
               {dateRange ? ` · ${dateRange.start} — ${dateRange.end}` : ''}
+              {autoExpanded ? ` · Sin partidas en 30 días: mostrando ${windowDays === 'all' ? 'todo el historial' : `los últimos ${windowDays} días`}` : ''}
             </p>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
             <CustomSelect ariaLabel="Modo" value={mode} onChange={(v)=>setMode(v as MatchModeFilter)} options={[{value:'all',label:'Todos'},{value:'ranked',label:'Ranked'},{value:'turbo',label:'Turbo'},{value:'standard',label:'Estándar'}]} className="min-h-[40px] px-3 py-2 rounded-xl border border-[#D6AD55]/35 bg-[#14100B]/70 backdrop-blur text-xs font-semibold text-[#EDE6D6]" />
-            <CustomSelect ariaLabel="Periodo" value={windowDays} onChange={(v)=>setWindowDays(v as ReportWindow)} options={[{value:30,label:'30d'},{value:60,label:'60d'},{value:90,label:'90d'},{value:'all',label:'Todo'}]} className="min-h-[40px] px-3 py-2 rounded-xl border border-[#D6AD55]/35 bg-[#14100B]/70 backdrop-blur text-xs font-semibold text-[#EDE6D6]" />
+            <CustomSelect ariaLabel="Periodo" value={windowDays} onChange={(v)=>setChosenWindow(v as ReportWindow)} options={[{value:30,label:'30d'},{value:60,label:'60d'},{value:90,label:'90d'},{value:180,label:'180d'},{value:'all',label:'Todo'}]} className="min-h-[40px] px-3 py-2 rounded-xl border border-[#D6AD55]/35 bg-[#14100B]/70 backdrop-blur text-xs font-semibold text-[#EDE6D6]" />
           </div>
         </div>
 
@@ -323,7 +330,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
                             <div className="h-2.5 rounded-sm bg-[#241d15] overflow-hidden">
                               <div
                                 className={`h-full rounded-full ${
-                                  'bg-[#D6AD55]'
+                                  'bg-[#5B8DD9]'
                                 }`}
                                 style={{ width: `${Math.max(6, pct)}%` }}
                               />

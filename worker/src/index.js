@@ -242,13 +242,25 @@ export function buildDailyRecommendation(matches, nowSec = Math.floor(Date.now()
     let streak = 0; for (const w of e.recent) { if (!w) streak++; else break; }
     if (streak >= 3) return { kind: 'avoid_hero', heroId, body: `Evita ${heroName(heroId)} hoy: ${streak} derrotas seguidas con ese héroe. Toca para ver tus Picks de Hoy.` };
   }
-  let best = null;
-  for (const [heroId, e] of byHero) {
-    if (e.games < 5) continue;
-    const wr = Math.round((e.wins / e.games) * 100);
-    if (wr >= 65 && (!best || wr > best.wr)) best = { heroId, games: e.games, wr };
+  // Héroe caliente: sin señal en 30 días se busca más atrás (90/180/todo).
+  for (const windowDays of [30, 90, 180, null]) {
+    const inWindow = windowDays === null ? clean : clean.filter((x) => nowSec - x.start_time <= windowDays * 86400);
+    const stats = new Map();
+    for (const m of inWindow) {
+      const e = stats.get(m.hero_id) || { games: 0, wins: 0 };
+      e.games++; if (won(m)) e.wins++; stats.set(m.hero_id, e);
+    }
+    let best = null;
+    for (const [heroId, e] of stats) {
+      if (e.games < 5) continue;
+      const wr = Math.round((e.wins / e.games) * 100);
+      if (wr >= 65 && (!best || wr > best.wr)) best = { heroId, games: e.games, wr };
+    }
+    if (best) {
+      const period = windowDays === null ? 'todo tu historial' : `${windowDays} días`;
+      return { kind: 'hot_hero', heroId: best.heroId, body: `Hoy juega ${heroName(best.heroId)}: vas ${best.wr}% en ${best.games} partidas (${period}). Toca para ver tus Picks de Hoy.` };
+    }
   }
-  if (best) return { kind: 'hot_hero', heroId: best.heroId, body: `Hoy juega ${heroName(best.heroId)}: vas ${best.wr}% en ${best.games} partidas (30 días). Toca para ver tus Picks de Hoy.` };
   let streak = 0; const firstWon = won(clean[0]);
   for (const m of clean) { if (won(m) === firstWon) streak++; else break; }
   if (!firstWon && streak >= 3 && nowSec - clean[0].start_time <= 3 * 86400)
