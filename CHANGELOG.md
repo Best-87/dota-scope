@@ -4,6 +4,10 @@ Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más r
 
 **Plataforma de cada nota (obligatorio):** `[Web]` = solo navegador/PWA (PC y móvil web), `[Android]` = solo APK Android (incluye push/servidor para la APK), `[Ambas]` = Web y Android. Toda nota nueva debe empezar con una de estas tres etiquetas; si un cambio mezcla plataformas, se divide en notas separadas.
 
+## 1.8.40 — 2026-12-27
+
+- [Web] Cabecera web más limpia: fuera la lupa y el buscador de cambiar jugador de arriba; queda solo la foto y el nombre del perfil actual. En Android (APK) se mantiene la lupa para cambiar de jugador como estaba.
+
 ## 1.8.39 — 2026-12-27
 
 - [Ambas] Cada explicación de actualización ahora dice su plataforma con una insignia clara: Web, Android o Ambas. Las notas recientes anteriores también quedaron etiquetadas según dónde aplican, y el formato del changelog exige esa etiqueta en cada nota nueva.

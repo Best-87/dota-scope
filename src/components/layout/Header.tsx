@@ -6,6 +6,7 @@ import { parsePlayerId } from '../../utils/steamId';
 import { usePwaUpdate } from '../../hooks/usePwaUpdate';
 import { NotificationPanel } from '../notifications/NotificationPanel';
 import InstallAppButton from '../common/InstallAppButton';
+import { Capacitor } from '@capacitor/core';
 
 export const Header: React.FC = () => {
   const navigate = useNavigate();
@@ -18,6 +19,7 @@ export const Header: React.FC = () => {
   const headerRef = useRef<HTMLElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const location = useLocation();
+  const isNative = Capacitor.isNativePlatform();
 
   useEffect(() => {
     if (searchOpen) searchInputRef.current?.focus();
@@ -102,7 +104,7 @@ export const Header: React.FC = () => {
 
         {/* Search panel — expandable at every width, toggled by the
             person-search icon button (no permanent bar / player chip). */}
-        <form
+        {isNative && (<form
           onSubmit={handleSearch}
           {...(searchOpen ? { 'data-swipe-block-open': true } : {})}
           className={`${searchOpen ? 'flex' : 'hidden'} flex-col gap-2 order-3 basis-full min-w-0`}
@@ -162,7 +164,7 @@ export const Header: React.FC = () => {
               ))}
             </div>
           )}
-        </form>
+        </form>)}
 
         {/* Player Profile / Status & Actions */}
         <div className="flex items-center gap-2 lg:gap-3 flex-shrink-0 ml-auto">
@@ -183,9 +185,8 @@ export const Header: React.FC = () => {
 
           <InstallAppButton compact />
 
-          {/* Search / change-player: avatar del perfil actual con lupa,
-              para saber de quién son los datos sin perder el buscador. */}
-          <button
+          {isNative ? (
+                    <button
             type="button"
             onClick={() => setSearchOpen((v) => !v)}
             aria-label={searchOpen ? 'Cerrar búsqueda' : `Buscar / cambiar jugador (perfil actual: ${player?.profile?.personaname || accountId || 'ninguno'})`}
@@ -210,6 +211,21 @@ export const Header: React.FC = () => {
               <Search className="w-5 h-5" />
             )}
           </button>
+          ) : (
+            <Link
+              to={accountId ? `/profile/${accountId}` : '/search'}
+              aria-label={`Perfil actual: ${player?.profile?.personaname || accountId || 'ninguno'}`}
+              title={player?.profile?.personaname ? `Perfil actual: ${player.profile.personaname}` : 'Perfil actual'}
+              className="flex items-center gap-2 h-[42px] max-w-[180px] rounded-xl border border-[#D6AD55]/35 bg-[#171310] px-1.5 pr-3 text-slate-200 hover:border-[#D6AD55]/65 transition"
+            >
+              {player?.profile?.avatarfull ? (
+                <img src={player.profile.avatarfull} alt={player.profile.personaname || 'Perfil actual'} className="w-8 h-8 rounded-[9px] object-cover flex-shrink-0" />
+              ) : (
+                <span className="flex items-center justify-center w-8 h-8 rounded-[9px] bg-[#D6AD55]/15 text-[#ECCA7D] flex-shrink-0"><User className="w-4 h-4" /></span>
+              )}
+              <span className="hidden sm:block text-xs font-bold truncate">{player?.profile?.personaname || accountId || 'Sin perfil'}</span>
+            </Link>
+          )}
         </div>
       </div>
     </header>
