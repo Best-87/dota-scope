@@ -1,6 +1,7 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.31';
+export const APP_VERSION = '1.8.32';
 export const APP_CHANGELOG: string[] = [
+  'Cambios recientes rediseñado estilo timeline: versiones expandibles, insignia Instalada, Novedades y Correcciones con conteos y botón Actualizar abajo.',
   'Sin banner flotante: la actualización avisa por la barra de estado y queda en NOTIFICACIONES; tócala y decide en Más → Cambios recientes con el botón Actualizar.',
   'Tocar el aviso de actualización abre Más directo en «Cambios recientes».',
   '«Cambios recientes» queda solo en Más, sin duplicarlo en Gestionar notificaciones.',
