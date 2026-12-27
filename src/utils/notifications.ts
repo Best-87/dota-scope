@@ -151,3 +151,23 @@ export function notificationIdForTag(tag: string | undefined, now = Date.now()):
   for (let i = 0; i < tag.length; i++) { h ^= tag.charCodeAt(i); h = Math.imul(h, 16777619); }
   return (h >>> 0) % 2147483646 + 1;
 }
+
+/** Tag estable compartido por parseo manual, poller local y FCM. */
+export function canonicalNotificationTag(tag: string | undefined, data?: Record<string, unknown>): string | undefined {
+  const matchId = Number(data?.matchId);
+  if (tag?.startsWith('parsed_') && Number.isFinite(matchId) && matchId > 0) return `parsed_${matchId}`;
+  if (tag?.startsWith('new_match_') && Number.isFinite(matchId) && matchId > 0) return `new_match_${matchId}`;
+  return tag;
+}
+export const NOTIFICATION_DEDUPE_WINDOW_MS = 24 * 60 * 60 * 1000;
+export function shouldEmitNotification(ledger: Record<string, number>, tag: string | undefined, now = Date.now()): boolean {
+  if (!tag || tag === 'test' || tag.startsWith('test_')) return true;
+  const last = ledger[tag];
+  return !last || now - last >= NOTIFICATION_DEDUPE_WINDOW_MS;
+}
+/** Garantiza el nombre del perfil en el cuerpo, sin duplicarlo. */
+export function withProfileName(body: string, profileName?: string | null): string {
+  const name = profileName?.trim();
+  if (!name || body.includes(name)) return body;
+  return `${name} · ${body}`;
+}

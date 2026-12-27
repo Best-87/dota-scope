@@ -87,7 +87,7 @@ async function deleteDevice(accessToken, name) {
 
 /** Envía a los tokens de un jugador; limpia de Firestore los tokens muertos. */
 async function sendPush(accessToken, devices, title, body, data) {
-  for (const device of devices) {
+  for (const device of [...new Map(devices.map((d) => [d.token, d])).values()]) {
     let res;
     try {
       res = await fetch(
@@ -178,9 +178,9 @@ async function checkAccount(accessToken, accountId, devices, prev) {
     const won = (latest.player_slot < 128) === latest.radiant_win;
     alerts.push({
       title: won ? '⚔️ ¡Victoria registrada!' : '⚔️ Partida finalizada',
-      body: `K/D/A ${latest.kills}/${latest.deaths}/${latest.assists} · Toca para ver el análisis.`,
+      body: `${player?.profile?.personaname || `ID ${accountId}`} · K/D/A ${latest.kills}/${latest.deaths}/${latest.assists} · Toca para ver el análisis.`,
       data: {
-        tag: `new_match_${latest.match_id}`,
+        tag: `new_match_${latest.match_id}`, profileName: player?.profile?.personaname || `ID ${accountId}`,
         matchId: String(latest.match_id),
         accountId: String(accountId),
         route: `/match/${latest.match_id}`,
@@ -192,9 +192,9 @@ async function checkAccount(accessToken, accountId, devices, prev) {
       if (typeof m.version === 'number' && m.version > 0 && fresh(m) && !prev.knownParsed.includes(m.match_id)) {
         alerts.push({
           title: '🔬 ¡Análisis listo!',
-          body: `La partida #${m.match_id} ya fue parseada. Toca para verla.`,
+          body: `${player?.profile?.personaname || `ID ${accountId}`} · La partida #${m.match_id} ya fue parseada. Toca para verla.`,
           data: {
-            tag: `parsed_${m.match_id}`,
+            tag: `parsed_${m.match_id}`, profileName: player?.profile?.personaname || `ID ${accountId}`,
             matchId: String(m.match_id),
             accountId: String(accountId),
             route: `/match/${m.match_id}`,
@@ -206,11 +206,11 @@ async function checkAccount(accessToken, accountId, devices, prev) {
   if (rankTier && prev.rankTier && rankTier !== prev.rankTier) {
     alerts.push({
       title: '🏅 ¡Cambio de rango!',
-      body: 'Tu medalla cambió. Toca para ver tu perfil.',
-      data: { tag: `rank_change_${rankTier}`, accountId: String(accountId), route: `/profile/${accountId}` },
+      body: `La medalla de ${player?.profile?.personaname || `ID ${accountId}`} cambió. Toca para ver su perfil.`,
+      data: { tag: `rank_change_${rankTier}`, profileName: player?.profile?.personaname || `ID ${accountId}`, accountId: String(accountId), route: `/profile/${accountId}` },
     });
   }
-  for (const a of alerts) await sendPush(accessToken, devices, a.title, a.body, a.data);
+  for (const a of [...new Map(alerts.map((x) => [x.data.tag, x])).values()]) await sendPush(accessToken, devices, a.title, a.body, a.data);
   if (!alerts.length) console.log(`Sin novedades para ${accountId}.`);
   return next;
 }

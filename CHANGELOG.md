@@ -2,6 +2,11 @@
 
 Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más reciente en `ota/latest.json` y la app la muestra antes de actualizar.
 
+## 1.8.10 — 2026-12-27
+
+- Sin notificaciones duplicadas: parseo manual, poller y push comparten el mismo aviso por partida.
+- Cada notificación contiene el nombre del perfil del que está avisando.
+
 ## 1.8.9 — 2026-12-27
 
 - Parseo manual: al terminar llega notificación inmediata, sin restricción de antigüedad, aunque cambies de pantalla o reabras la app.

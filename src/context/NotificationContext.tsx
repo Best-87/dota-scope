@@ -12,7 +12,7 @@ import {
   loadNotificationPreferences,
   NOTIFICATION_BADGE,
   NOTIFICATION_ICON,
-  mergeNotificationWithDedup,
+  mergeNotificationWithDedup, canonicalNotificationTag, shouldEmitNotification, withProfileName,
   resolveNotificationRoute,
   routeFromNotificationData,
   saveNotificationPreferences,
@@ -56,6 +56,7 @@ export interface NotificationContextValue {
       silent?: boolean;
       fromPush?: boolean;
       force?: boolean;
+      profileName?: string | null;
     }
   ) => void;
   dismissToast: () => void;
@@ -68,6 +69,29 @@ export interface NotificationContextValue {
 
 const NOTIF_STORE_PREFIX = 'dotascope_notifications_u_';
 const MAX_STORED = 50;
+const DEDUPE_LEDGER_KEY = 'dotascope_notification_dedupe_v1';
+function loadDedupeLedger(): Record<string, number> {
+  try { const v = JSON.parse(localStorage.getItem(DEDUPE_LEDGER_KEY) || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; }
+}
+function claimNotification(tag: string | undefined): boolean {
+  if (!tag || tag === 'test' || tag.startsWith('test_')) return true;
+  const now = Date.now(); const ledger = loadDedupeLedger();
+  if (!shouldEmitNotification(ledger, tag, now)) return false;
+  ledger[tag] = now;
+  for (const [k, ts] of Object.entries(ledger)) if (now - Number(ts) > 7 * 24 * 60 * 60 * 1000) delete ledger[k];
+  try { localStorage.setItem(DEDUPE_LEDGER_KEY, JSON.stringify(ledger)); } catch {}
+  return true;
+}
+function profileNameFor(accountId: number | null, explicit?: string | null, data?: Record<string, unknown>): string | null {
+  if (explicit?.trim()) return explicit.trim();
+  if (typeof data?.profileName === 'string' && data.profileName.trim()) return data.profileName.trim();
+  try {
+    const history = JSON.parse(localStorage.getItem('dota_player_history') || '[]');
+    const found = Array.isArray(history) ? history.find((h: any) => Number(h.accountId) === Number(accountId)) : null;
+    if (found?.personaname) return String(found.personaname);
+  } catch {}
+  return accountId ? `ID ${accountId}` : null;
+}
 
 function getStorageKey(accountId: number | null): string {
   return accountId ? `${NOTIF_STORE_PREFIX}${accountId}` : `${NOTIF_STORE_PREFIX}guest`;
@@ -297,6 +321,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
         silent?: boolean;
         fromPush?: boolean;
         force?: boolean;
+        profileName?: string | null;
       }
     ) => {
       if (!options?.force && !shouldSendNotificationByPrefs(options?.tag, preferences)) {
@@ -304,6 +329,11 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
       }
 
       const targetUser = options?.accountId !== undefined ? options.accountId : currentAccountId;
+      const tag = canonicalNotificationTag(options?.tag, options?.data);
+      const profileName = profileNameFor(targetUser, options?.profileName, options?.data);
+      body = withProfileName(body, profileName);
+      // force salta preferencias, nunca el dedupe: manual/poller/FCM comparten tag.
+      if (!claimNotification(tag)) return;
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       const notif: DotaNotification = {
         id,
@@ -311,15 +341,14 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
         title,
         body,
         icon: options?.icon ?? NOTIFICATION_ICON,
-        tag: options?.tag,
-        data: options?.data,
+        tag,
+        data: { ...(options?.data || {}), profileName: profileName ?? undefined },
         timestamp: Date.now(),
         read: false,
       };
 
       // Dedupe: poller local y FCM pueden detectar lo mismo; un solo aviso.
       const existing = loadStored(targetUser);
-      if (!options?.force && options?.tag && options.tag !== 'test' && existing.some((n) => n.tag === options.tag && Date.now() - n.timestamp < 15 * 60 * 1000)) return;
       // 1. Guardar en bandeja deduplicando por tag semántico
       const updated = mergeNotificationWithDedup(existing, notif, MAX_STORED);
       saveStored(targetUser, updated);
@@ -344,7 +373,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
       }
 
       // 3a. En la APK: notificación local nativa (parseada/nueva/rango)
-      if (isNativeApp()) void scheduleNativeNotification(title, body, options?.tag, { ...(options?.data||{}), accountId: targetUser ?? undefined });
+      if (isNativeApp()) void scheduleNativeNotification(title, body, tag, { ...(options?.data||{}), accountId: targetUser ?? undefined });
       // 3. Notificación nativa del sistema (Service Worker o Web Notification fallback)
       const resolvedRoute = resolveNotificationRoute(notif);
       const appBase =
@@ -373,7 +402,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
                 badge: assetUrl(NOTIFICATION_BADGE),
                 vibrate: preferences.vibration && !options?.silent ? [200, 100, 200] : undefined,
                 actions: [{ action: 'open', title: 'Abrir DotaScope' }],
-                tag: options?.tag || `dota_${targetUser || 'general'}_${Date.now()}`,
+                tag: tag || `dota_${targetUser || 'general'}_${Date.now()}`,
                 renotify: true,
                 requireInteraction: false,
                 silent: (options?.silent ?? false) || playChime,
@@ -394,7 +423,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
           const n = new Notification(title, {
             body,
             icon: assetUrl(notif.icon ?? NOTIFICATION_ICON),
-            tag: options?.tag,
+            tag,
             silent: (options?.silent ?? false) || playChime,
             data: swData,
           });
@@ -440,6 +469,8 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
       onForeground: ({ title, body, data }) => {
         sendNotificationRef.current(title, body, {
           tag: data.tag || 'push',
+          accountId: data.accountId ? Number(data.accountId) : undefined,
+          profileName: data.profileName || null,
           fromPush: true,
           data: { ...data, matchId: data.matchId ? Number(data.matchId) : undefined },
         });

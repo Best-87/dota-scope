@@ -1,6 +1,8 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.9';
+export const APP_VERSION = '1.8.10';
 export const APP_CHANGELOG: string[] = [
+  'Sin notificaciones duplicadas: una misma partida parseada avisa una sola vez.',
+  'Cada notificación ahora dice el nombre del perfil del que está avisando.',
   'Si parseas una partida a mano, te avisamos al terminar, aunque sea antigua o cambies de pantalla.',
   'El servidor de notificaciones ya no se bloquea con OpenDota y avisa con la app cerrada.',
   'Varios perfiles registrados conviven: cada notificación dice de qué jugador es.',

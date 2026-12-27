@@ -197,3 +197,16 @@ test('playerInitials: respaldo cuando no hay foto pro', () => {
   assert.equal(playerInitials('Cr1t-'), 'C');
   assert.equal(playerInitials(''), '?');
 });
+
+import { canonicalNotificationTag, shouldEmitNotification, withProfileName } from '../src/utils/notifications.ts';
+test('dedupe compartido: mismo parsed no se emite dos veces en 24h', () => {
+  const tag = canonicalNotificationTag('parsed_123', { matchId: 123 });
+  assert.equal(tag, 'parsed_123');
+  assert.equal(shouldEmitNotification({}, tag, 1000), true);
+  assert.equal(shouldEmitNotification({ parsed_123: 1000 }, tag, 2000), false);
+  assert.equal(shouldEmitNotification({ parsed_123: 1000 }, 'parsed_124', 2000), true);
+});
+test('withProfileName garantiza nombre del perfil sin duplicar', () => {
+  assert.equal(withProfileName('La partida ya fue parseada.', 'Visual'), 'Visual · La partida ya fue parseada.');
+  assert.equal(withProfileName('Visual · La partida ya fue parseada.', 'Visual'), 'Visual · La partida ya fue parseada.');
+});

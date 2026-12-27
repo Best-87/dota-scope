@@ -46,8 +46,9 @@ const RootRedirect: React.FC = () => {
 // Polls for new/parsed matches and fires in-app push notifications.
 
 const MatchNotificationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { accountId } = usePlayerContext();
+  const { accountId, player, playerHistory } = usePlayerContext();
   const { sendNotification, setCurrentAccountId } = usePushNotifications();
+  const profileName = (player as any)?.profile?.personaname || playerHistory.find((h) => h.accountId === accountId)?.personaname || null;
 
   // Sync active player with notifications system
   React.useEffect(() => {
@@ -62,27 +63,27 @@ const MatchNotificationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     sendNotification(
       `⚔️ Nueva Partida: ${heroName}`,
       `Match #${match.match_id} — ${heroName} (${result})`.trim(),
-      { tag: `new_match_${match.match_id}`, accountId, data: { matchId: match.match_id } }
+      { tag: `new_match_${match.match_id}`, accountId, profileName, data: { matchId: match.match_id } }
     );
-  }, [sendNotification, accountId]);
+  }, [sendNotification, accountId, profileName]);
 
   const onMatchParsed = useCallback((match: RecentMatch) => {
     const heroName = getHeroNameById(match.hero_id);
     sendNotification(
       `🔬 Análisis Listo: ${heroName}`,
       `El análisis completo de la partida #${match.match_id} con ${heroName} ya está disponible.`,
-      { tag: `parsed_${match.match_id}`, accountId, data: { matchId: match.match_id } }
+      { tag: `parsed_${match.match_id}`, accountId, profileName, data: { matchId: match.match_id } }
     );
-  }, [sendNotification, accountId]);
+  }, [sendNotification, accountId, profileName]);
 
   const onRankChange = useCallback((previous: number, current: number) => {
     const up = current > previous;
     sendNotification(
       up ? `🏅 ¡Subiste de rango: ${getRankName(current)}!` : `🏅 Cambio de rango: ${getRankName(current)}`,
       `Tu medalla pasó de ${getRankName(previous)} a ${getRankName(current)}.`,
-      { tag: `rank_change_${current}`, accountId, data: { accountId } }
+      { tag: `rank_change_${current}`, accountId, profileName, data: { accountId } }
     );
-  }, [sendNotification, accountId]);
+  }, [sendNotification, accountId, profileName]);
 
   // Parseos manuales pendientes: vigilar aunque cambie de pantalla/reabra.
   React.useEffect(() => {
@@ -103,7 +104,7 @@ const MatchNotificationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     void check();
     const t = setInterval(() => void check(), 30000);
     return () => { stop = true; clearInterval(t); };
-  }, [sendNotification, accountId]);
+  }, [sendNotification, accountId, profileName]);
 
   useMatchPoller({
     accountId,

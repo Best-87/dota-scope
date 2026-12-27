@@ -97,7 +97,8 @@ async function listDevices(sa, token) {
 
 const diag = { lastSent: null, fcmErrors: [] };
 async function sendPush(sa, token, devices, title, body, data) {
-  for (const device of devices) {
+  const uniqueDevices = [...new Map(devices.map((d) => [d.token, d])).values()];
+  for (const device of uniqueDevices) {
     const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -158,7 +159,7 @@ async function checkAccount(sa, token, accountId, devices, prev, env) {
     const won = (latest.player_slot < 128) === latest.radiant_win;
     alerts.push({ title: won ? '⚔️ ¡Victoria registrada!' : '⚔️ Partida finalizada',
       body: `${playerName} · K/D/A ${latest.kills}/${latest.deaths}/${latest.assists} · Toca para ver el análisis.`,
-      data: { tag: `new_match_${latest.match_id}`, matchId: String(latest.match_id), accountId: String(accountId), route: `/match/${latest.match_id}` } });
+      data: { tag: `new_match_${latest.match_id}`, profileName: playerName, matchId: String(latest.match_id), accountId: String(accountId), route: `/match/${latest.match_id}` } });
   }
   if (prev.knownParsed) {
     for (const m of matches.slice(0, 10)) {
@@ -167,15 +168,15 @@ async function checkAccount(sa, token, accountId, devices, prev, env) {
       const wasUnparsed = (prev.knownUnparsed || []).includes(m.match_id);
       if (m.version > 0 && (wasUnparsed || fresh(m)) && !prev.knownParsed.includes(m.match_id)) {
         alerts.push({ title: '🔬 ¡Análisis listo!', body: `${playerName} · La partida #${m.match_id} ya fue parseada. Toca para verla.`,
-          data: { tag: `parsed_${m.match_id}`, matchId: String(m.match_id), accountId: String(accountId), route: `/match/${m.match_id}` } });
+          data: { tag: `parsed_${m.match_id}`, profileName: playerName, matchId: String(m.match_id), accountId: String(accountId), route: `/match/${m.match_id}` } });
       }
     }
   }
   if (rankTier && prev.rankTier && rankTier !== prev.rankTier) {
     alerts.push({ title: '🏅 ¡Cambio de rango!', body: `La medalla de ${playerName} cambió. Toca para ver su perfil.`,
-      data: { tag: `rank_change_${rankTier}`, accountId: String(accountId), route: `/profile/${accountId}` } });
+      data: { tag: `rank_change_${rankTier}`, profileName: playerName, accountId: String(accountId), route: `/profile/${accountId}` } });
   }
-  for (const a of alerts) await sendPush(sa, token, devices, a.title, a.body, a.data);
+  for (const a of [...new Map(alerts.map((x) => [x.data.tag, x])).values()]) await sendPush(sa, token, devices, a.title, a.body, a.data);
   return { ...next, _alerts: alerts.map((a) => a.data.tag) };
 }
 
