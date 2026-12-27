@@ -14,6 +14,7 @@ import {
   NOTIFICATION_ICON,
   mergeNotificationWithDedup,
   resolveNotificationRoute,
+  routeFromNotificationData,
   saveNotificationPreferences,
   shouldSendNotificationByPrefs,
   type DotaNotification,
@@ -324,7 +325,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
       }
 
       // 3a. En la APK: notificación local nativa (parseada/nueva/rango)
-      if (isNativeApp() && !options?.fromPush) void scheduleNativeNotification(title, body, options?.tag, { ...(options?.data||{}), accountId: targetUser ?? undefined });
+      if (isNativeApp()) void scheduleNativeNotification(title, body, options?.tag, { ...(options?.data||{}), accountId: targetUser ?? undefined });
       // 3. Notificación nativa del sistema (Service Worker o Web Notification fallback)
       const resolvedRoute = resolveNotificationRoute(notif);
       const appBase =
@@ -400,17 +401,17 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
     if (!isNativeApp()) return;
     let cleanup: (() => void) | undefined;
     let cancelled = false;
-    const routeFromData = (data: Record<string, string>) => {
-      if (data.route?.startsWith('/')) return data.route;
-      const matchId = Number(data.matchId);
-      if (Number.isFinite(matchId) && matchId > 0) return `/match/${matchId}`;
-      const accountId = Number(data.accountId);
-      if (Number.isFinite(accountId) && accountId > 0) return `/dashboard/${accountId}`;
-      return null;
+    const routeFromData = (data: Record<string, string>) => routeFromNotificationData(data);
+    const openRoute = (route: string | null) => {
+      if (!route) return;
+      try { sessionStorage.setItem('dotascope_pending_route', route); } catch {}
+      window.location.hash = `#${route}`;
+      // Cold start: el router puede montar después; re-aplicar una vez.
+      setTimeout(() => { if (window.location.hash !== `#${route}`) window.location.hash = `#${route}`; }, 600);
     };
     void ensureNotificationChannel();
     let cleanupLocal: (() => void) | undefined;
-    void initLocalNotificationTap((data) => { const route = routeFromData(data); if (route) window.location.hash = `#${route}`; }).then((fn)=>{ if(cancelled) fn(); else cleanupLocal=fn; });
+    void initLocalNotificationTap((data) => openRoute(routeFromData(data))).then((fn)=>{ if(cancelled) fn(); else cleanupLocal=fn; });
     void initNativePush({
       onToken: (token) => {
         setNativeToken(token);
@@ -419,15 +420,11 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
       onForeground: ({ title, body, data }) => {
         sendNotificationRef.current(title, body, {
           tag: data.tag || 'push',
-          silent: true,
           fromPush: true,
           data: { ...data, matchId: data.matchId ? Number(data.matchId) : undefined },
         });
       },
-      onTap: ({ data }) => {
-        const route = routeFromData(data);
-        if (route) window.location.hash = `#${route}`;
-      },
+      onTap: ({ data }) => openRoute(routeFromData(data)),
     }).then((fn) => {
       if (cancelled) fn();
       else cleanup = fn;

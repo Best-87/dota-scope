@@ -100,7 +100,7 @@ async function sendPush(accessToken, devices, title, body, data) {
             token: device.token,
             notification: { title, body },
             data,
-            android: { priority: 'high', ttl: '86400s', collapse_key: data.tag || 'dotascope', notification: { icon: 'ic_stat_icon', color: '#D6AD55', channel_id: 'dotascope_alerts_v2', tag: data.tag || 'dotascope', sound: 'dotascope_chime', default_vibrate_timings: true, visibility: 'PUBLIC' } },
+            android: { priority: 'high', ttl: '86400s', collapse_key: data.tag || 'dotascope', notification: { icon: 'ic_stat_icon', color: '#D6AD55', channel_id: 'dotascope_alerts_v2', tag: data.tag || 'dotascope', sound: 'dotascope_chime', default_vibrate_timings: true, visibility: 'PUBLIC', click_action: 'FCM_PLUGIN_ACTIVITY' } },
           },
         }),
       }
@@ -206,7 +206,7 @@ async function checkAccount(accessToken, accountId, devices, prev) {
     alerts.push({
       title: '🏅 ¡Cambio de rango!',
       body: 'Tu medalla cambió. Toca para ver tu perfil.',
-      data: { tag: 'rank_change', accountId: String(accountId), route: `/profile/${accountId}` },
+      data: { tag: `rank_change_${rankTier}`, accountId: String(accountId), route: `/profile/${accountId}` },
     });
   }
   for (const a of alerts) await sendPush(accessToken, devices, a.title, a.body, a.data);

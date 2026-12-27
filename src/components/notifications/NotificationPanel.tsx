@@ -146,9 +146,9 @@ export const NotificationPanel: React.FC = () => {
 
       {/* Dropdown Panel */}
       {open && (
-        <div className="absolute right-0 top-11 z-50 w-80 max-w-[calc(100vw-2rem)] rounded-2xl bg-slate-950 border border-slate-800 shadow-2xl shadow-black/60 overflow-hidden">
+        <div className="fixed left-3 right-3 top-[64px] z-50 flex max-h-[calc(100dvh-84px)] flex-col rounded-2xl bg-slate-950 border border-slate-800 shadow-2xl shadow-black/60 overflow-hidden sm:absolute sm:left-auto sm:right-0 sm:top-11 sm:w-80 sm:max-h-[70dvh]">
           {/* Header */}
-          <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800">
+          <div className="flex items-center justify-between px-3 py-2.5 border-b border-slate-800">
             <div className="flex items-center gap-2 min-w-0">
               <Bell className="w-4 h-4 text-sky-400 shrink-0" />
               <span className="text-sm font-bold text-white truncate">Notificaciones</span>
@@ -211,7 +211,7 @@ export const NotificationPanel: React.FC = () => {
           </div>
 
           {/* Permission & Action Banner */}
-          <div className="px-4 py-2.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-2">
+          <div className="px-3 py-2 bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-2">
             {permission === 'default' && (
               <button
                 type="button"
@@ -246,7 +246,7 @@ export const NotificationPanel: React.FC = () => {
           </div>
 
           {isNativeApp && (
-            <div className="px-4 py-2 bg-slate-900 border-b border-slate-800 flex items-center gap-2">
+            <div className="px-3 py-1.5 bg-slate-900 border-b border-slate-800 flex items-center gap-2">
               <span className="text-[10px] text-gray-400 font-mono truncate flex-1">
                 {nativeToken ? `Push registrado automáticamente · token ${nativeToken.slice(0, 12)}…` : 'Activa Push para registrar este dispositivo'}
               </span>
@@ -255,7 +255,7 @@ export const NotificationPanel: React.FC = () => {
 
 
           {isNativeApp && (
-            <div className="px-4 py-2 bg-slate-900 border-b border-slate-800 flex items-center gap-2">
+            <div className="px-3 py-1.5 bg-slate-900 border-b border-slate-800 flex items-center gap-2">
               <span className="text-[10px] text-gray-400 font-mono truncate flex-1">
                 {ota.state === 'ready'
                   ? `Actualizando a ${ota.version}…`
@@ -326,9 +326,9 @@ export const NotificationPanel: React.FC = () => {
           )}
 
           {/* Notifications List */}
-          <div className="max-h-80 overflow-y-auto scrollbar-thin space-y-1 p-2">
+          <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin space-y-1 p-2">
             {notifications.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-10 text-center">
+              <div className="flex flex-col items-center justify-center py-6 text-center">
                 <Bell className="w-8 h-8 text-slate-700 mb-3" />
                 <p className="text-sm text-gray-500">Sin notificaciones para este jugador</p>
                 <p className="text-[11px] text-gray-500 mt-2 max-w-[240px] leading-relaxed">

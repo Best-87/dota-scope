@@ -130,3 +130,21 @@ export function resolveNotificationRoute(notif: DotaNotification): string | null
 
   return null;
 }
+
+/** Ruta desde datos FCM/local (strings) para tap en frío o caliente. */
+export function routeFromNotificationData(data: Record<string, unknown> | undefined | null): string | null {
+  if (!data) return null;
+  if (typeof data.route === 'string' && data.route.startsWith('/')) return data.route;
+  const matchId = Number(data.matchId);
+  if (Number.isFinite(matchId) && matchId > 0) return `/match/${matchId}`;
+  const accountId = Number(data.accountId);
+  if (Number.isFinite(accountId) && accountId > 0) return `/dashboard/${accountId}`;
+  return null;
+}
+/** ID entero estable por tag: mismo aviso reemplaza, distintos no colisionan. */
+export function notificationIdForTag(tag: string | undefined, now = Date.now()): number {
+  if (!tag || tag === 'test') return Math.floor(now / 1000) % 2147483647;
+  let h = 2166136261;
+  for (let i = 0; i < tag.length; i++) { h ^= tag.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0) % 2147483646 + 1;
+}

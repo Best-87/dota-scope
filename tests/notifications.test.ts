@@ -164,3 +164,17 @@ test('shouldSendNotificationByPrefs respeta el interruptor de cambios de rango',
     '/profile/555'
   );
 });
+
+import { routeFromNotificationData, notificationIdForTag } from '../src/utils/notifications.ts';
+test('routeFromNotificationData: tap FCM/local abre partida en frío y caliente', () => {
+  assert.equal(routeFromNotificationData({ route: '/match/123', matchId: '123' }), '/match/123');
+  assert.equal(routeFromNotificationData({ matchId: '456' }), '/match/456');
+  assert.equal(routeFromNotificationData({ accountId: '789' }), '/dashboard/789');
+  assert.equal(routeFromNotificationData({}), null);
+  assert.equal(routeFromNotificationData(null), null);
+});
+test('notificationIdForTag: estable por tag, distinto entre avisos', () => {
+  assert.equal(notificationIdForTag('parsed_1'), notificationIdForTag('parsed_1'));
+  assert.notEqual(notificationIdForTag('parsed_1'), notificationIdForTag('parsed_2'));
+  assert.ok(notificationIdForTag('new_match_9') > 0);
+});

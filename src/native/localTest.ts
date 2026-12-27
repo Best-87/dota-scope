@@ -1,5 +1,6 @@
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { isNativeApp } from './push';
+import { notificationIdForTag } from '../utils/notifications';
 
 /**
  * Notificación de prueba nativa (APK): se programa para dentro de 3 segundos
@@ -58,7 +59,7 @@ export async function scheduleNativeNotification(title: string, body: string, ta
     const perm = await LocalNotifications.checkPermissions();
     if (perm.display !== 'granted') return;
     await LocalNotifications.createChannel({ id:'dotascope_alerts_v2', name:'Alertas DotaScope', description:'Nuevas partidas, análisis listos y cambios de rango', importance:5, visibility:1, vibration:true, sound:'dotascope_chime.wav' }).catch(()=>{});
-    await LocalNotifications.schedule({ notifications:[{ id: Math.floor(Date.now()/1000)%2147483647, title, body, channelId:'dotascope_alerts_v2', smallIcon:'ic_stat_icon', largeIcon:'ic_notification_large', iconColor:'#D6AD55', sound:'dotascope_chime.wav', schedule:{ at:new Date(Date.now()+500), allowWhileIdle:true }, extra:{ tag, route: typeof data?.route==='string'?data.route:undefined, matchId: data?.matchId!=null?String(data.matchId):undefined, accountId: data?.accountId!=null?String(data.accountId):undefined } }] });
+    await LocalNotifications.schedule({ notifications:[{ id: notificationIdForTag(tag), title, body, channelId:'dotascope_alerts_v2', smallIcon:'ic_stat_icon', largeIcon:'ic_notification_large', iconColor:'#D6AD55', sound:'dotascope_chime.wav', schedule:{ at:new Date(Date.now()+500), allowWhileIdle:true }, extra:{ tag, route: typeof data?.route==='string'?data.route:undefined, matchId: data?.matchId!=null?String(data.matchId):undefined, accountId: data?.accountId!=null?String(data.accountId):undefined } }] });
   } catch {}
 }
 
