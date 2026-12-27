@@ -33,9 +33,21 @@ jobs:
           else
             echo "Sin google-services.json: la APK compila pero push no funcionará"
           fi
+      - name: Decodificar keystore estable (si existe secreto)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > /tmp/dotascope.keystore
+            echo "ANDROID_KEYSTORE_PATH=/tmp/dotascope.keystore" >> $GITHUB_ENV
+          fi
       - run: npx cap sync android
       - name: Compilar APK debug
         working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: gradle assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
         with:
