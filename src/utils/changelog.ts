@@ -1,0 +1,2 @@
+export interface ChangeEntry{version:string;date:string;notes:string[]}
+export function parseChangelog(raw:string,limit=6):ChangeEntry[]{const out:ChangeEntry[]=[];let cur:ChangeEntry|null=null;for(const line of raw.split('\n')){const m=line.match(/^##\s+(\S+)\s+—\s+(.+)$/);if(m){if(cur)out.push(cur);cur={version:m[1],date:m[2].trim(),notes:[]}}else if(cur&&line.startsWith('- '))cur.notes.push(line.slice(2).trim())}if(cur)out.push(cur);return out.slice(0,limit)}

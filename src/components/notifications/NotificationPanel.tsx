@@ -9,6 +9,7 @@ import {
 } from '../../hooks/usePushNotifications';
 import { getOtaStatus, onOtaStatus, applyOtaUpdate, dismissOtaUpdate, type OtaStatus } from '../../native/ota';
 import { APP_VERSION } from '../../version';
+import RecentChanges from '../common/RecentChanges';
 import { applyDensity, getDensity, type Density } from '../../utils/density';
 import { loadSoundPreference, pickPhoneSound, restoreSoundPreference, setSoundMode, type SoundPreference } from '../../native/soundPreference';
 import HERO_NAME_MAP from '../../utils/heroMap.json';
@@ -292,6 +293,7 @@ export const NotificationPanel: React.FC = () => {
                     </div>
                   </div>
                 </Section>
+                <div className="px-5 pb-2"><RecentChanges compact /></div>
                 <p className="px-5 py-4 text-center text-xs text-white/35">DotaScope v{APP_VERSION}</p>
               </>
             ) : (

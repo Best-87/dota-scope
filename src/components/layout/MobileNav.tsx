@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { NavLink, useParams, useLocation } from 'react-router-dom';
+import RecentChanges from '../common/RecentChanges';
 import {
   LayoutDashboard,
   Sword,
@@ -201,6 +202,7 @@ export const MobileNav: React.FC = () => {
                 </div>
               </div>
             ))}
+            <RecentChanges />
           </div>
         </div>, document.body)}
 
