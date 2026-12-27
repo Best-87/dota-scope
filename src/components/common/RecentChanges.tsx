@@ -1,12 +1,28 @@
 import React, { useEffect, useState } from 'react';
-import { Sparkles, Bug, ChevronDown, Download, Check } from 'lucide-react';
+import { Sparkles, Bug, ChevronDown, Download, Check, Globe, Smartphone, Layers } from 'lucide-react';
 // @ts-ignore raw markdown import
 import changelogRaw from '../../../CHANGELOG.md?raw';
-import { parseChangelog, categorizeNotes, type ChangeEntry } from '../../utils/changelog';
+import { parseChangelog, categorizeNotes, type ChangeEntry, type ChangeNote, type ChangePlatform } from '../../utils/changelog';
 import { applyOtaUpdate, dismissOtaUpdate, onOtaStatus, type OtaStatus } from '../../native/ota';
 import { APP_VERSION } from '../../version';
 
-const Category: React.FC<{ title: string; notes: string[]; fix?: boolean }> = ({ title, notes, fix }) => {
+
+const PLATFORM_STYLE: Record<ChangePlatform, { label: string; cls: string; Icon: typeof Globe }> = {
+  Web: { label: 'Web', cls: 'bg-white/10 text-white/85 border-white/20', Icon: Globe },
+  Android: { label: 'Android', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30', Icon: Smartphone },
+  Ambas: { label: 'Ambas', cls: 'bg-[#D6AD55]/15 text-[#ECCA7D] border-[#D6AD55]/35', Icon: Layers },
+};
+
+export const PlatformBadge: React.FC<{ platform: ChangePlatform }> = ({ platform }) => {
+  const { label, cls, Icon } = PLATFORM_STYLE[platform];
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-black uppercase tracking-wide ${cls}`}>
+      <Icon size={11} /> {label}
+    </span>
+  );
+};
+
+const Category: React.FC<{ title: string; notes: ChangeNote[]; fix?: boolean }> = ({ title, notes, fix }) => {
   const [all, setAll] = useState(false);
   if (!notes.length) return null;
   const shown = all ? notes : notes.slice(0, 5);
@@ -22,7 +38,8 @@ const Category: React.FC<{ title: string; notes: string[]; fix?: boolean }> = ({
       <ul className="divide-y divide-white/[0.06]">
         {shown.map((n, i) => (
           <li key={i} className="flex gap-2.5 px-3.5 py-2.5 text-[13px] leading-relaxed text-white/75">
-            <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-[#D6AD55]" /><span>{n}</span>
+            <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-[#D6AD55]" />
+            <span className="min-w-0 flex-1"><PlatformBadge platform={n.platform} /> <span className="align-middle">{n.text}</span></span>
           </li>
         ))}
       </ul>
@@ -36,9 +53,9 @@ const Category: React.FC<{ title: string; notes: string[]; fix?: boolean }> = ({
   );
 };
 
-const VersionBlock: React.FC<{ entry: ChangeEntry; installed?: boolean; isNew?: boolean; defaultOpen?: boolean }> = ({ entry, installed, isNew, defaultOpen }) => {
+const VersionBlock: React.FC<{ entry: Omit<ChangeEntry, 'notes'> & { notes: Array<string | ChangeNote> }; installed?: boolean; isNew?: boolean; defaultOpen?: boolean }> = ({ entry, installed, isNew, defaultOpen }) => {
   const [open, setOpen] = useState(!!defaultOpen);
-  const { novedades, correcciones } = categorizeNotes(entry.notes);
+  const { novedades, correcciones } = categorizeNotes(entry.notes as Array<string | ChangeNote>);
   const summary = [novedades.length && `${novedades.length} novedad${novedades.length > 1 ? 'es' : ''}`, correcciones.length && `${correcciones.length} corrección${correcciones.length > 1 ? 'es' : ''}`].filter(Boolean).join(' · ');
   return (
     <div className="relative pl-7">
@@ -73,6 +90,10 @@ export const RecentChanges: React.FC = () => {
   return (
     <section id="cambios-recientes" className="scroll-mt-4 rounded-2xl border border-[#D6AD55]/25 bg-[#171310]/95 p-4">
       <div className="text-[11px] font-black uppercase tracking-widest text-[#ECCA7D]">Cambios recientes</div>
+      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-white/45">
+        <span>Cada nota indica su plataforma:</span>
+        <PlatformBadge platform="Web" /><PlatformBadge platform="Android" /><PlatformBadge platform="Ambas" />
+      </div>
 
       {(available || downloading) && newVersion && (
         <div className="mt-3 rounded-2xl border border-[#D6AD55]/30 bg-[#100D0A] p-4 text-center">
