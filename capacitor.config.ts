@@ -6,6 +6,11 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   backgroundColor: '#0a0908',
   plugins: {
+    SystemBars: {
+      // Iconos claros sobre las barras oscuras siempre: sin esto Capacitor
+      // usa el modo claro/oscuro del teléfono y pisa los iconos a oscuros.
+      style: 'DARK',
+    },
     PushNotifications: {
       presentationOptions: ['badge', 'sound', 'alert'],
     },

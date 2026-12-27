@@ -4,6 +4,10 @@ Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más r
 
 **Plataforma de cada nota (obligatorio):** `[Web]` = solo navegador/PWA (PC y móvil web), `[Android]` = solo APK Android (incluye push/servidor para la APK), `[Ambas]` = Web y Android. Toda nota nueva debe empezar con una de estas tres etiquetas; si un cambio mezcla plataformas, se divide en notas separadas.
 
+## 1.8.50 — 2026-12-27
+
+- [Android] Iconos de la barra de estado visibles otra vez: hora, batería y notificaciones en claro sobre las barras oscuras. Requiere instalar la APK nueva.
+
 ## 1.8.49 — 2026-12-27
 
 - [Android] Las barras del sistema (arriba y abajo) ahora son del color oscuro de la app, sin franjas blancas. Requiere instalar la APK nueva.
