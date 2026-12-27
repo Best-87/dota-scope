@@ -121,3 +121,5 @@ hace rollback al anterior. En la campana se ve la versión web y hay botón
   requieren APK nueva.
 
 <!-- ota v1.5 redeploy -->
+
+<!-- android signing build trigger -->
