@@ -1,4 +1,4 @@
-name = "dotascope-push"
+name = "dotascope-push2"
 main = "src/index.js"
 compatibility_date = "2026-12-26"
 
@@ -11,4 +11,4 @@ crons = ["*/1 * * * *"]
 # y pegar el id que devuelve.
 [[kv_namespaces]]
 binding = "PUSH_STATE"
-id = "REEMPLAZAR_CON_ID_DE_KV"
+id = "5a4472679f2f46f7a1e3f653027b174c"
