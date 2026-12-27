@@ -108,8 +108,8 @@ async function sendPush(sa, token, devices, title, body, data) {
         notification: { title, body },
         data,
         android: { priority: 'high', ttl: '86400s', collapse_key: data.tag || 'dotascope',
-          notification: { icon: 'ic_stat_icon', color: '#D6AD55', channel_id: 'dotascope_alerts_v3',
-            tag: data.tag || 'dotascope', sound: 'dotascope_chime', default_vibrate_timings: true,
+          notification: { icon: 'ic_stat_icon', color: '#D6AD55', channel_id: 'dotascope_alerts_v4',
+            tag: data.tag || 'dotascope', sound: 'dotascope_marimba', default_vibrate_timings: true,
             visibility: 'PUBLIC', click_action: 'FCM_PLUGIN_ACTIVITY' } },
       } }),
     });

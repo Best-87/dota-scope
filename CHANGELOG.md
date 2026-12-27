@@ -2,6 +2,11 @@
 
 Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más reciente en `ota/latest.json` y la app la muestra antes de actualizar.
 
+## 1.8.13 — 2026-12-27
+
+- Nuevo sonido de notificación (marimba suave Sol→Do, canal v4; requiere APK nueva para el sonido nativo).
+- Partida: fuera la tarjeta duplicada «Partida sin datos avanzados»; queda «Solicitar Parseo Completo».
+
 ## 1.8.12 — 2026-12-27
 
 - Campana (APK): guía breve de batería Samsung (Sin restricciones) para avisos con la app cerrada; el push FCM ya entrega sin servicio en primer plano.

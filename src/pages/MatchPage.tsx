@@ -277,32 +277,7 @@ export const MatchPage: React.FC = () => {
               Notificación automática al finalizar
             </div>
           </div>
-        ) : (
-          <div className="flex items-center justify-between gap-4 px-4 py-3 rounded-xl bg-amber-900/30 border border-amber-500/40 text-amber-300 text-sm flex-wrap">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 flex-shrink-0 text-amber-400" />
-              <div>
-                <strong className="block sm:inline">Partida sin datos avanzados</strong> —{' '}
-                <span className="text-xs text-amber-200">
-                  Parsea la repetición (~2 min) para wards e inventario detallado.
-                </span>
-                {parseError && (
-                  <span className="block text-xs text-rose-400 mt-1">
-                    Error al solicitar: {parseError.message}
-                  </span>
-                )}
-              </div>
-            </div>
-            <button
-              onClick={requestParse}
-              disabled={isParsing}
-              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 hover:border-amber-400 text-amber-200 hover:text-white font-semibold text-xs transition flex-shrink-0 disabled:opacity-50"
-            >
-              <Sparkles className={`w-3.5 h-3.5 ${isParsing ? 'animate-spin' : ''}`} />
-              <span>{isParsing ? 'Enviando...' : 'Parsear Partida'}</span>
-            </button>
-          </div>
-        )
+        ) : null
       ) : null}
 
       {/* Navigation Tabs */}

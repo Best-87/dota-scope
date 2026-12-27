@@ -19,13 +19,13 @@ export async function scheduleNativeTestNotification(): Promise<
     if (perm.display !== 'granted') return 'denied';
 
     await LocalNotifications.createChannel({
-      id: 'dotascope_alerts_v3',
+      id: 'dotascope_alerts_v4',
       name: 'Alertas DotaScope',
       description: 'Nuevas partidas, análisis listos y cambios de rango',
       importance: 5,
       visibility: 1,
       vibration: true,
-      sound: 'dotascope_chime.wav',
+      sound: 'dotascope_marimba.wav',
     }).catch(() => {});
 
     await LocalNotifications.schedule({
@@ -34,10 +34,10 @@ export async function scheduleNativeTestNotification(): Promise<
           id: Math.floor(Date.now() / 1000) % 2147483647,
           title: 'DotaScope — Notificación de prueba 🔔',
           body: 'Así se verán los avisos de nuevas partidas y cambios de rango.',
-          channelId: 'dotascope_alerts_v3',
+          channelId: 'dotascope_alerts_v4',
           smallIcon: 'ic_stat_icon',
           largeIcon: 'ic_notification_large',
-          iconColor: '#D6AD55', sound: 'dotascope_chime.wav',
+          iconColor: '#D6AD55', sound: 'dotascope_marimba.wav',
           schedule: {
             at: new Date(Date.now() + 3000),
             allowWhileIdle: true,
@@ -65,7 +65,7 @@ export async function scheduleNativeNotification(title: string, body: string, ta
     }
     if (perm.display !== 'granted') return false;
     await ensureNotificationChannel();
-    await LocalNotifications.schedule({ notifications:[{ id: notificationIdForTag(tag), title, body, channelId:'dotascope_alerts_v3', smallIcon:'ic_stat_icon', largeIcon:'ic_notification_large', iconColor:'#D6AD55', sound:'dotascope_chime.wav', extra:{ tag, route: typeof data?.route==='string'?data.route:undefined, matchId: data?.matchId!=null?String(data.matchId):undefined, accountId: data?.accountId!=null?String(data.accountId):undefined } }] });
+    await LocalNotifications.schedule({ notifications:[{ id: notificationIdForTag(tag), title, body, channelId:'dotascope_alerts_v4', smallIcon:'ic_stat_icon', largeIcon:'ic_notification_large', iconColor:'#D6AD55', sound:'dotascope_marimba.wav', extra:{ tag, route: typeof data?.route==='string'?data.route:undefined, matchId: data?.matchId!=null?String(data.matchId):undefined, accountId: data?.accountId!=null?String(data.accountId):undefined } }] });
     return true;
   } catch { return false; }
 }
@@ -80,5 +80,5 @@ export async function initLocalNotificationTap(onTap:(data:Record<string,string>
 }
 export async function ensureNotificationChannel():Promise<void>{
  if(!isNativeApp()) return;
- await LocalNotifications.createChannel({id:'dotascope_alerts_v3',name:'Alertas DotaScope',description:'Nuevas partidas, análisis listos y cambios de rango',importance:5,visibility:1,vibration:true,sound:'dotascope_chime.wav'}).catch(()=>{});
+ await LocalNotifications.createChannel({id:'dotascope_alerts_v4',name:'Alertas DotaScope',description:'Nuevas partidas, análisis listos y cambios de rango',importance:5,visibility:1,vibration:true,sound:'dotascope_marimba.wav'}).catch(()=>{});
 }

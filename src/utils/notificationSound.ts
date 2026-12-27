@@ -1,9 +1,9 @@
-// Sonido propio de DotaScope en web/PC: misma campana que la APK
-// (La4 -> Mi5 con armónicos), generada con WebAudio, volumen modesto.
-export const NOTIFICATION_SOUND_URL = 'sounds/dotascope_chime.wav';
+// Sonido propio de DotaScope en web/PC: misma marimba suave que la APK
+// (Sol4 -> Do5, ataque redondo), generada con WebAudio, volumen modesto.
+export const NOTIFICATION_SOUND_URL = 'sounds/dotascope_marimba.wav';
 export const NOTIFICATION_SOUND_NOTES = [
-  { frequency: 440, at: 0 },
-  { frequency: 659.25, at: 0.16 },
+  { frequency: 392, at: 0 },
+  { frequency: 523.25, at: 0.22 },
 ] as const;
 
 export function shouldPlayNotificationSound(opts: {
@@ -53,22 +53,22 @@ export function playNotificationSound(): boolean {
   try {
     const start = ctx.currentTime + 0.01;
     const master = ctx.createGain();
-    master.gain.value = 0.35; // volumen modesto
+    master.gain.value = 0.3; // volumen modesto
     master.connect(ctx.destination);
     for (const note of NOTIFICATION_SOUND_NOTES) {
       const t0 = start + note.at;
-      const harmonics: Array<[number, number]> = [[1, 0.55], [2, 0.22], [3.01, 0.08]];
+      const harmonics: Array<[number, number]> = [[1, 0.6], [2, 0.12], [4, 0.03]];
       for (const [mult, amp] of harmonics) {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = 'sine';
         osc.frequency.value = note.frequency * mult;
         gain.gain.setValueAtTime(0, t0);
-        gain.gain.linearRampToValueAtTime(amp, t0 + 0.012);
-        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.85);
+        gain.gain.linearRampToValueAtTime(amp, t0 + 0.022);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.0);
         osc.connect(gain).connect(master);
         osc.start(t0);
-        osc.stop(t0 + 0.9);
+        osc.stop(t0 + 1.1);
       }
     }
     return true;

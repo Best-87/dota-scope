@@ -187,7 +187,7 @@ test('sonido PC: suena en web con preferencia activa, no en nativo ni silenciado
   assert.equal(shouldPlayNotificationSound({ native: true, soundEnabled: true }), false);
   assert.equal(shouldPlayNotificationSound({ native: false, soundEnabled: false }), false);
   assert.equal(shouldPlayNotificationSound({ native: false, soundEnabled: true, silent: true }), false);
-  assert.deepEqual(NOTIFICATION_SOUND_NOTES.map((n) => n.frequency), [440, 659.25]);
+  assert.deepEqual(NOTIFICATION_SOUND_NOTES.map((n) => n.frequency), [392, 523.25]);
 });
 
 import { playerInitials } from '../src/utils/playerInitials.ts';
