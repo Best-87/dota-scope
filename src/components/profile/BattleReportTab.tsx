@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CustomSelect, MobileTabSelect } from '../common/CustomSelect';
+import { CustomSelect } from '../common/CustomSelect';
 import {
   Award,
   Clock,
@@ -171,12 +171,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
         </div>
 
         <div className="relative z-10">
-          <MobileTabSelect ariaLabel="Secciones del Battle Report" value={activeTab} onChange={(v)=>setActiveTab(v as ReportTab)} options={REPORT_TABS.map((tab)=>({value:tab.id,label:tab.label}))} />
-          <div className="hidden lg:flex df-tabbar w-fit max-w-full" role="tablist" aria-label="Secciones del Battle Report">
-            {REPORT_TABS.map((tab) => (
-              <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} role="tab" aria-selected={activeTab === tab.id} className={`df-tab ${activeTab === tab.id ? 'df-tab-active' : ''}`}>{tab.label}</button>
-            ))}
-          </div>
+          <CustomSelect ariaLabel="Secciones del Battle Report" value={activeTab} onChange={(v)=>setActiveTab(v as ReportTab)} options={REPORT_TABS.map((tab)=>({value:tab.id,label:tab.label}))} className="w-full min-h-[48px] px-4 py-3 rounded-xl border border-[#D6AD55]/35 bg-[#14100B]/70 backdrop-blur text-sm font-semibold text-[#EDE6D6] shadow-sm" />
         </div>
       </div>
 

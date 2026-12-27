@@ -20,7 +20,7 @@ import MultiMatchPatterns from '../components/analysis/MultiMatchPatterns';
 import MatchupStats from '../components/analysis/MatchupStats';
 import Loading from '../components/common/Loading';
 import { formatTimeAgo } from '../utils/formatting';
-import { CustomSelect, MobileTabSelect } from '../components/common/CustomSelect';
+import { CustomSelect } from '../components/common/CustomSelect';
 
 import { filterMatches, type MatchModeFilter } from '../utils/matchAnalytics';
 import type { HeroRanking, RecentMatch } from '../api/types';
@@ -97,22 +97,6 @@ export const AnalysisPage: React.FC<AnalysisPageProps> = ({
     return <Loading message="Cargando análisis avanzado..." size="lg" />;
   }
 
-  const TAB_BUTTON = (
-    id: typeof activeTab,
-    icon: React.ReactNode,
-    label: string
-  ) => (
-    <button
-      onClick={() => setActiveTab(id)}
-      role="tab"
-      aria-selected={activeTab === id}
-      className={`df-tab flex-shrink-0 ${activeTab === id ? 'df-tab-active' : ''}`}
-    >
-      {icon}
-      <span>{label}</span>
-    </button>
-  );
-
   const noFilteredMatches = activeTab !== 'rankings' && matches.length > 0 && filteredMatches.length === 0;
 
   return (
@@ -140,16 +124,8 @@ export const AnalysisPage: React.FC<AnalysisPageProps> = ({
         </div>
       </div>
 
-      {/* Tabs */}
-      <MobileTabSelect ariaLabel="Secciones de análisis" value={activeTab} onChange={(v)=>setActiveTab(v as typeof activeTab)} options={[{value:'roles',label:'Líneas & Roles'},{value:'farm',label:'Progresión de Farm'},{value:'trends',label:'Tendencias'},{value:'patterns',label:'Patrones & Progreso'},{value:'matchups',label:'Matchups'},{value:'rankings',label:'Percentil Global'}]} />
-      <div className="hidden lg:flex df-tabbar w-fit max-w-full" role="tablist" aria-label="Secciones de análisis">
-        {TAB_BUTTON('roles', <Compass className="w-4 h-4" />, 'Líneas & Roles')}
-        {TAB_BUTTON('farm', <Coins className="w-4 h-4" />, 'Progresión de Farm')}
-        {TAB_BUTTON('trends', <TrendingUp className="w-4 h-4" />, 'Tendencias')}
-        {TAB_BUTTON('patterns', <Target className="w-4 h-4" />, 'Patrones & Progreso')}
-        {TAB_BUTTON('matchups', <Swords className="w-4 h-4" />, 'Matchups')}
-        {TAB_BUTTON('rankings', <Trophy className="w-4 h-4" />, 'Percentil Global')}
-      </div>
+      {/* Tabs: solo selector dorado */}
+      <CustomSelect ariaLabel="Secciones de análisis" value={activeTab} onChange={(v)=>setActiveTab(v as typeof activeTab)} options={[{value:'roles',label:'Líneas & Roles'},{value:'farm',label:'Progresión de Farm'},{value:'trends',label:'Tendencias'},{value:'patterns',label:'Patrones & Progreso'},{value:'matchups',label:'Matchups'},{value:'rankings',label:'Percentil Global'}]} className="w-full min-h-[48px] px-4 py-3 rounded-xl border border-[#D6AD55]/35 bg-[#14100B]/70 backdrop-blur text-sm font-semibold text-[#EDE6D6] shadow-sm" />
 
       {/* Tab Contents */}
       {noFilteredMatches ? (

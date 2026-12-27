@@ -2,6 +2,11 @@
 
 Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más reciente en `ota/latest.json` y la app la muestra antes de actualizar.
 
+## 1.8.3 — 2026-12-27
+
+- Análisis Pro y Battle Report: solo el selector dorado, sin la fila vieja de botones duplicada.
+- Notificaciones: el servidor puede enviar un push de prueba al dispositivo registrado para verificar la entrega.
+
 ## 1.8.2 — 2026-12-27
 
 - Battle Report y Análisis Pro ahora usan el selector dorado semitransparente, igual que Historial y las partidas.

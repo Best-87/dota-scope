@@ -230,6 +230,26 @@ export default {
     try {
       const url = new URL(request.url);
       if (url.pathname === '/run') return Response.json(await run(env));
+      if (url.pathname === '/test' && request.method === 'POST') {
+        // Push de prueba al dispositivo registrado de un Steam ID (máx 1/min).
+        const body = await request.json().catch(() => ({}));
+        const steamId = String(body.steamId || '');
+        if (!steamId) return Response.json({ ok: false, error: 'steamId requerido' }, { status: 400 });
+        const last = Number(await env.PUSH_STATE.get(`test:${steamId}`)) || 0;
+        if (Date.now() - last < 60000) return Response.json({ ok: false, error: 'espera 1 minuto entre pruebas' }, { status: 429 });
+        await env.PUSH_STATE.put(`test:${steamId}`, String(Date.now()));
+        const sa = parseServiceAccount(env.FIREBASE_SERVICE_ACCOUNT);
+        const fsToken = await getAccessToken(sa, 'https://www.googleapis.com/auth/datastore');
+        const devices = (await listDevices(sa, fsToken)).filter((d) => d.steamId === steamId);
+        if (!devices.length) return Response.json({ ok: false, error: 'sin dispositivos para ese Steam ID' });
+        const token = await getAccessToken(sa, 'https://www.googleapis.com/auth/firebase.messaging');
+        diag.lastSent = null; diag.fcmErrors = [];
+        await sendPush(sa, token, devices, '🔔 DotaScope — prueba',
+          'Si ves esto, las notificaciones funcionan. Toca para abrir tu perfil.',
+          { tag: `test_${Date.now()}`, accountId: steamId, route: `/profile/${steamId}` });
+        return Response.json({ ok: !diag.fcmErrors.length, devices: devices.length,
+          lastSent: diag.lastSent, fcmErrors: diag.fcmErrors });
+      }
       return Response.json({ ok: true, service: 'dotascope-push', cron: '*/1 * * * *' });
     } catch (err) {
       console.log('fetch error:', safeError(err));
