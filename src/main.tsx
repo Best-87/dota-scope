@@ -6,6 +6,7 @@ import { PlayerProvider } from './context/PlayerContext'
 import { NotificationProvider } from './context/NotificationContext'
 import './index.css'
 import { initOta } from './native/ota'
+import { Capacitor } from '@capacitor/core'
 
 // Retorno Steam iniciado en APK: la web vuelve a la raíz (SearchPage no está
 // montada ahí), así que redirigimos al deep link antes de renderizar.
@@ -29,7 +30,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 void initOta();
 
 // Register PWA Service Worker with auto-update & Periodic Background Sync
-if ('serviceWorker' in navigator) {
+if (!Capacitor.isNativePlatform() && 'serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
       const reg = await navigator.serviceWorker.register('./sw.js');

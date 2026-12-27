@@ -100,7 +100,7 @@ async function sendPush(accessToken, devices, title, body, data) {
             token: device.token,
             notification: { title, body },
             data,
-            android: { priority: 'high', notification: { icon: 'ic_stat_icon', color: '#D6AD55' } },
+            android: { priority: 'high', ttl: '86400s', collapse_key: data.tag || 'dotascope', notification: { icon: 'ic_stat_icon', color: '#D6AD55', channel_id: 'dotascope_alerts', tag: data.tag || 'dotascope', default_sound: true, default_vibrate_timings: true, visibility: 'PUBLIC' } },
           },
         }),
       }

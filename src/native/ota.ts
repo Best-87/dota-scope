@@ -103,7 +103,7 @@ export async function checkForOtaUpdate(manual = false): Promise<OtaStatus> {
       // ignore
     }
     if (!manual && attempted === latest.version && current === 'builtin') {
-      setStatus({ state: 'error', currentVersion: current, message: 'Actualización anterior revertida; toca Buscar para reintentar' });
+      setStatus({ state: 'error', currentVersion: current, message: 'Actualización anterior revertida; se reintentará con la próxima versión' });
       return status;
     }
     setStatus({ state: 'downloading', currentVersion: current, version: latest.version });
@@ -117,13 +117,8 @@ export async function checkForOtaUpdate(manual = false): Promise<OtaStatus> {
     } catch {
       // ignore
     }
-    if (manual) {
-      setStatus({ state: 'ready', currentVersion: current, version: latest.version });
-      await CapacitorUpdater.set({ id: bundle.id }); // recarga la app
-    } else {
-      await CapacitorUpdater.next({ id: bundle.id });
-      setStatus({ state: 'ready', currentVersion: current, version: latest.version });
-    }
+    setStatus({ state: 'ready', currentVersion: current, version: latest.version });
+    await CapacitorUpdater.set({ id: bundle.id }); // aplica ya (recarga automática)
     return status;
   } catch (err) {
     setStatus({
@@ -146,4 +141,7 @@ export async function initOta(): Promise<void> {
   const current = await currentVersion();
   setStatus({ state: 'idle', currentVersion: current });
   void checkForOtaUpdate(false);
+  // Automático también al volver a la app y cada 30 min si queda abierta.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) void checkForOtaUpdate(false); });
+  setInterval(() => void checkForOtaUpdate(false), 30 * 60 * 1000);
 }

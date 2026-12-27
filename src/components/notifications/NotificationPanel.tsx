@@ -7,7 +7,7 @@ import {
   type DotaNotification,
 } from '../../hooks/usePushNotifications';
 import { formatTimeAgo } from '../../utils/formatting';
-import { checkForOtaUpdate, getOtaStatus, onOtaStatus, type OtaStatus } from '../../native/ota';
+import { getOtaStatus, onOtaStatus, type OtaStatus } from '../../native/ota';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -92,13 +92,10 @@ export const NotificationPanel: React.FC = () => {
     markAllRead,
     removeNotification,
     clearAll,
-    testNotification,
   } = usePushNotifications();
 
   const [open, setOpen] = useState(false);
   const [showPrefs, setShowPrefs] = useState(false);
-  const [testFeedback, setTestFeedback] = useState<string | null>(null);
-  const [tokenCopied, setTokenCopied] = useState(false);
   const [ota, setOta] = useState<OtaStatus>(getOtaStatus());
   useEffect(() => onOtaStatus(setOta), []);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -246,22 +243,6 @@ export const NotificationPanel: React.FC = () => {
                 Sólo alertas in-app
               </span>
             )}
-            <button
-              type="button"
-              onClick={async () => {
-                const perm = await testNotification();
-                setTestFeedback(
-                  perm === 'granted'
-                    ? 'Llega en 3s: sal de la app y mira tu barra 🔔'
-                    : perm === 'denied'
-                      ? 'Bloqueadas: actívalas en Ajustes del sitio → Notificaciones'
-                      : 'Este navegador no soporta notificaciones del sistema'
-                );
-              }}
-              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-gray-300 hover:text-white text-xs font-medium transition ml-auto"
-            >
-              Probar notificación
-            </button>
           </div>
 
           {isNativeApp && (
@@ -269,23 +250,6 @@ export const NotificationPanel: React.FC = () => {
               <span className="text-[10px] text-gray-400 font-mono truncate flex-1">
                 {nativeToken ? `Push registrado automáticamente · token ${nativeToken.slice(0, 12)}…` : 'Activa Push para registrar este dispositivo'}
               </span>
-              {nativeToken && (
-                <button
-                  type="button"
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(nativeToken); try{localStorage.setItem('dotascope_fcm_token_copied',nativeToken)}catch{}
-                      setTokenCopied(true);
-                      setTimeout(() => setTokenCopied(false), 2000);
-                    } catch {
-                      setTokenCopied(false);
-                    }
-                  }}
-                  className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-xs font-semibold transition shrink-0"
-                >
-                  {tokenCopied ? '¡Copiado!' : 'Copiar token'}
-                </button>
-              )}
             </div>
           )}
 
@@ -294,31 +258,18 @@ export const NotificationPanel: React.FC = () => {
             <div className="px-4 py-2 bg-slate-900 border-b border-slate-800 flex items-center gap-2">
               <span className="text-[10px] text-gray-400 font-mono truncate flex-1">
                 {ota.state === 'ready'
-                  ? `Actualización ${ota.version} lista: reinicia la app`
+                  ? `Actualizando a ${ota.version}…`
                   : ota.state === 'downloading'
                     ? `Descargando actualización ${ota.version}…`
                     : ota.state === 'checking'
                       ? 'Buscando actualización…'
                       : ota.state === 'error'
                         ? `OTA: ${ota.message}`
-                        : `Versión web ${ota.currentVersion} · al día`}
+                        : `Versión ${ota.currentVersion} · actualizaciones automáticas`}
               </span>
-              <button
-                type="button"
-                disabled={ota.state === 'checking' || ota.state === 'downloading'}
-                onClick={() => void checkForOtaUpdate(true)}
-                className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-xs font-semibold transition shrink-0 disabled:opacity-50"
-              >
-                Buscar actualización
-              </button>
             </div>
           )}
 
-          {testFeedback && (
-            <div className="px-4 py-2 bg-amber-500/10 border-b border-amber-500/30 text-[11px] text-amber-200">
-              {testFeedback}
-            </div>
-          )}
 
           {/* Collapsible Notification Preferences */}
           {showPrefs && (

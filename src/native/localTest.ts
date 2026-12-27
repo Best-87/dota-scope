@@ -51,12 +51,25 @@ export async function scheduleNativeTestNotification(): Promise<
 }
 
 /** Notificación local inmediata (partida nueva/parseada/rango) en la APK. */
-export async function scheduleNativeNotification(title: string, body: string, tag?: string): Promise<void> {
+export async function scheduleNativeNotification(title: string, body: string, tag?: string, data?: Record<string, unknown>): Promise<void> {
   if (!isNativeApp()) return;
   try {
     const perm = await LocalNotifications.checkPermissions();
     if (perm.display !== 'granted') return;
     await LocalNotifications.createChannel({ id:'dotascope_alerts', name:'Alertas DotaScope', description:'Nuevas partidas, análisis listos y cambios de rango', importance:5, visibility:1, vibration:true }).catch(()=>{});
-    await LocalNotifications.schedule({ notifications:[{ id: Math.floor(Date.now()/1000)%2147483647, title, body, channelId:'dotascope_alerts', smallIcon:'ic_stat_icon', largeIcon:'ic_notification_large', iconColor:'#D6AD55', schedule:{ at:new Date(Date.now()+500), allowWhileIdle:true }, extra:{ tag } }] });
+    await LocalNotifications.schedule({ notifications:[{ id: Math.floor(Date.now()/1000)%2147483647, title, body, channelId:'dotascope_alerts', smallIcon:'ic_stat_icon', largeIcon:'ic_notification_large', iconColor:'#D6AD55', schedule:{ at:new Date(Date.now()+500), allowWhileIdle:true }, extra:{ tag, route: typeof data?.route==='string'?data.route:undefined, matchId: data?.matchId!=null?String(data.matchId):undefined, accountId: data?.accountId!=null?String(data.accountId):undefined } }] });
   } catch {}
+}
+
+/** Toque en notificación local (barra de estado) -> abre la partida. */
+export async function initLocalNotificationTap(onTap:(data:Record<string,string>)=>void):Promise<()=>void>{
+ if(!isNativeApp()) return ()=>{};
+ const h=await LocalNotifications.addListener('localNotificationActionPerformed',(a)=>{
+   const e=(a.notification.extra??{}) as Record<string,string>; onTap(e);
+ }).catch(()=>null);
+ return ()=>{ if(h) void h.remove(); };
+}
+export async function ensureNotificationChannel():Promise<void>{
+ if(!isNativeApp()) return;
+ await LocalNotifications.createChannel({id:'dotascope_alerts',name:'Alertas DotaScope',description:'Nuevas partidas, análisis listos y cambios de rango',importance:5,visibility:1,vibration:true}).catch(()=>{});
 }

@@ -21,7 +21,7 @@ import {
   type NotificationPreferences,
 } from '../utils/notifications';
 import { getStoredFcmToken, initNativePush, isNativeApp, registerNativePush } from '../native/push';
-import { scheduleNativeNotification, scheduleNativeTestNotification } from '../native/localTest';
+import { ensureNotificationChannel, initLocalNotificationTap, scheduleNativeNotification, scheduleNativeTestNotification } from '../native/localTest';
 import { registerDevice } from '../native/deviceRegistry';
 
 export type { NotifPermission, DotaNotification, NotificationPreferences };
@@ -51,6 +51,7 @@ export interface NotificationContextValue {
       tag?: string;
       data?: Record<string, unknown>;
       silent?: boolean;
+      fromPush?: boolean;
     }
   ) => void;
   dismissToast: () => void;
@@ -279,6 +280,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
         tag?: string;
         data?: Record<string, unknown>;
         silent?: boolean;
+        fromPush?: boolean;
       }
     ) => {
       if (!shouldSendNotificationByPrefs(options?.tag, preferences)) {
@@ -299,15 +301,17 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
         read: false,
       };
 
-      // 1. Guardar en bandeja deduplicando por tag semántico
+      // Dedupe: poller local y FCM pueden detectar lo mismo; un solo aviso.
       const existing = loadStored(targetUser);
+      if (options?.tag && options.tag !== 'test' && existing.some((n) => n.tag === options.tag && Date.now() - n.timestamp < 15 * 60 * 1000)) return;
+      // 1. Guardar en bandeja deduplicando por tag semántico
       const updated = mergeNotificationWithDedup(existing, notif, MAX_STORED);
       saveStored(targetUser, updated);
 
       if (targetUser === currentAccountId || (!targetUser && !currentAccountId)) {
         setNotifications(updated);
-        setActiveToast(notif);
-        scheduleToastDismiss(notif.id);
+        // En la APK el aviso es la notificación del sistema; sin toast duplicado.
+        if (!isNativeApp()) { setActiveToast(notif); scheduleToastDismiss(notif.id); }
       }
 
       // 2. Vibración en móvil sólo si la preferencia está activa
@@ -320,7 +324,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
       }
 
       // 3a. En la APK: notificación local nativa (parseada/nueva/rango)
-      if (isNativeApp()) void scheduleNativeNotification(title, body, options?.tag);
+      if (isNativeApp() && !options?.fromPush) void scheduleNativeNotification(title, body, options?.tag, { ...(options?.data||{}), accountId: targetUser ?? undefined });
       // 3. Notificación nativa del sistema (Service Worker o Web Notification fallback)
       const resolvedRoute = resolveNotificationRoute(notif);
       const appBase =
@@ -339,7 +343,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
 
       const assetUrl = (rel: string) =>
         typeof window !== 'undefined' ? new URL(rel, appBase).href : rel;
-      if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      if (!isNativeApp() && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
         navigator.serviceWorker.ready
           .then((reg) => {
             if (reg.showNotification && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
@@ -360,6 +364,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
           })
           .catch(() => {});
       } else if (
+        !isNativeApp() &&
         typeof window !== 'undefined' &&
         'Notification' in window &&
         Notification.permission === 'granted'
@@ -403,6 +408,9 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
       if (Number.isFinite(accountId) && accountId > 0) return `/dashboard/${accountId}`;
       return null;
     };
+    void ensureNotificationChannel();
+    let cleanupLocal: (() => void) | undefined;
+    void initLocalNotificationTap((data) => { const route = routeFromData(data); if (route) window.location.hash = `#${route}`; }).then((fn)=>{ if(cancelled) fn(); else cleanupLocal=fn; });
     void initNativePush({
       onToken: (token) => {
         setNativeToken(token);
@@ -412,6 +420,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
         sendNotificationRef.current(title, body, {
           tag: data.tag || 'push',
           silent: true,
+          fromPush: true,
           data: { ...data, matchId: data.matchId ? Number(data.matchId) : undefined },
         });
       },
@@ -426,6 +435,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
     return () => {
       cancelled = true;
       cleanup?.();
+      cleanupLocal?.();
     };
   }, []);
 
