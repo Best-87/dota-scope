@@ -21,7 +21,8 @@ const STATIC_ASSETS = [
 // ─── Install ──────────────────────────────────────────────────
 // Immediately skip waiting so newly deployed versions take over without delay
 self.addEventListener('install', (event) => {
-  self.skipWaiting();
+  // Sin skipWaiting: la nueva versión espera a que el usuario pulse
+  // «Actualizar» (mensaje SKIP_WAITING). Nada se aplica solo.
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
       return cache.addAll(STATIC_ASSETS).catch((err) => {

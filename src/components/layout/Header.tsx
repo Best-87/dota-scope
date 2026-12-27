@@ -12,7 +12,7 @@ import { getRankMedalIcons, getRankName } from '../../utils/formatting';
 export const Header: React.FC = () => {
   const navigate = useNavigate();
   const { player, accountId, setAccountId, playerHistory } = usePlayerContext();
-  const { isUpdateAvailable, updateApp, isUpdating } = usePwaUpdate();
+  const { isUpdateAvailable, updateApp, dismissUpdate, isUpdating } = usePwaUpdate();
   const [searchInput, setSearchInput] = useState('');
   // Search lives behind the person-search icon button (mobile and desktop)
   // and expands into a panel under the header, instead of a permanent row.
@@ -175,15 +175,26 @@ export const Header: React.FC = () => {
           <NotificationPanel />
 
           {/* PWA Update Button */}
-          {isUpdateAvailable && (
-            <button
-              onClick={updateApp}
-              disabled={isUpdating}
-              className="flex items-center justify-center w-[42px] h-[42px] rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-semibold transition shadow-sm animate-pulse"
-              title={isUpdating ? 'Actualizando...' : 'Actualizar App: nueva versión disponible'} aria-label="Actualizar App"
-            >
-              <RefreshCcw className={`w-4 h-4 ${isUpdating ? 'animate-spin' : ''}`} />
-            </button>
+          {isUpdateAvailable && !isNative && (
+            <span className="flex items-center gap-1.5">
+              <button
+                onClick={updateApp}
+                disabled={isUpdating}
+                className="flex h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#D6AD55]/60 bg-[#D6AD55] px-3 text-xs font-black text-black transition disabled:opacity-60"
+                title="Nueva versión disponible: actualizar ahora" aria-label="Actualizar ahora"
+              >
+                <RefreshCcw className={`w-4 h-4 ${isUpdating ? 'animate-spin' : ''}`} />
+                <span className="hidden sm:inline">{isUpdating ? 'Actualizando…' : 'Actualizar'}</span>
+              </button>
+              <button
+                onClick={dismissUpdate}
+                disabled={isUpdating}
+                className="flex h-[42px] items-center justify-center rounded-xl border border-white/15 px-2.5 text-xs font-semibold text-white/70 transition disabled:opacity-60"
+                title="Posponer la actualización" aria-label="Más tarde"
+              >
+                Más tarde
+              </button>
+            </span>
           )}
 
           <InstallAppButton compact />

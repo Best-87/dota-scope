@@ -1,6 +1,7 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.44';
+export const APP_VERSION = '1.8.45';
 export const APP_CHANGELOG: string[] = [
+  '[Web] Tú decides cuándo actualizar: la web ya no se actualiza ni se recarga sola; pulsa Actualizar o Más tarde.',
   '[Web] Notificaciones nativas de Windows como en Android: icono y badge DotaScope, sonido del sistema, acciones Abrir/Cerrar y aviso de confirmación al activar el permiso.',
   '[Web] El icono de rango ahora queda más a la derecha en la cabecera web, al final del bloque de perfil.',
   '[Web] Tu rango ahora se ve en la cabecera web, con la medalla y el nombre del rango a la derecha de tu foto de perfil.',
