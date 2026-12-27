@@ -163,18 +163,21 @@ async function run(env) {
     console.log('Falta FIREBASE_SERVICE_ACCOUNT'); return { ok: false, reason: 'sin credenciales' };
   }
   const byAccount = new Map();
+  let firestoreError = null;
+  let deviceCount = 0;
   try {
     const fsToken = await getAccessToken(sa, 'https://www.googleapis.com/auth/datastore');
     for (const d of await listDevices(sa, fsToken)) {
+      deviceCount++;
       if (!byAccount.has(d.steamId)) byAccount.set(d.steamId, []);
       byAccount.get(d.steamId).push(d);
     }
-  } catch (err) { console.log('Firestore no disponible:', err.message); }
+  } catch (err) { firestoreError = safeError(err); console.log('Firestore no disponible:', firestoreError); }
   if (byAccount.size === 0 && env.STEAM_ACCOUNT_ID && env.FCM_TOKENS) {
     byAccount.set(String(env.STEAM_ACCOUNT_ID),
       env.FCM_TOKENS.split(',').map((t) => t.trim()).filter(Boolean).map((token) => ({ name: null, token })));
   }
-  if (byAccount.size === 0) return { ok: true, devices: 0 };
+  if (byAccount.size === 0) return { ok: true, devices: deviceCount, ...(firestoreError ? { firestoreError } : {}) };
   const token = await getAccessToken(sa, 'https://www.googleapis.com/auth/firebase.messaging');
   const state = JSON.parse((await env.PUSH_STATE.get('state')) || '{"accounts":{}}');
   for (const [accountId, devices] of byAccount) {
@@ -184,7 +187,7 @@ async function run(env) {
     } catch (err) { console.log(`Error ${accountId}:`, err.message); }
   }
   await env.PUSH_STATE.put('state', JSON.stringify(state));
-  return { ok: true, players: byAccount.size };
+  return { ok: true, players: byAccount.size, devices: deviceCount, ...(firestoreError ? { firestoreError } : {}) };
 }
 
 export default {
