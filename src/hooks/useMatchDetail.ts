@@ -4,6 +4,8 @@ import type { MatchDetail } from '../api/types';
 import { useNotifications } from '../context/NotificationContext';
 import { getCachedMatchFromDb, saveCachedMatchToDb } from '../utils/matchCacheDb';
 import { rememberManualParse, forgetManualParse } from '../utils/manualParse';
+import { formatMatchNotificationBody } from '../utils/notifications';
+import { getHeroNameById } from '../utils/constants';
 
 export type MatchCacheSource = 'network' | 'indexeddb' | 'localstorage' | 'offline_fallback' | null;
 
@@ -236,10 +238,13 @@ export const useMatchDetail = (
             setCachedAt(null);
             setParseRequested(false);
             setParseJobStatus('¡Completado con éxito!'); forgetManualParse(numericId);
+            const me = updated.players?.find((pl) => String(pl.account_id) === String(currentAccountId));
             sendNotification(
               '🎉 ¡Partida Analizada con Éxito!',
-              `La partida #${numericId} ya cuenta con mapa de wards, items y autopsia táctica completa.`,
-              { tag: `parsed_${numericId}`, accountId: currentAccountId, data: { matchId: numericId }, force: true }
+              formatMatchNotificationBody({ profileName: me?.personaname, heroName: me ? getHeroNameById(me.hero_id) : null,
+                kills: me?.kills, deaths: me?.deaths, assists: me?.assists, player_slot: me?.player_slot,
+                radiant_win: updated.radiant_win, start_time: updated.start_time }, 'Análisis listo. Toca para verla.'),
+              { tag: `parsed_${numericId}`, accountId: currentAccountId, profileName: me?.personaname, data: { matchId: numericId }, force: true }
             );
           }
         } catch {
@@ -254,7 +259,7 @@ export const useMatchDetail = (
     } finally {
       setIsParsing(false);
     }
-  }, [isValidId, numericId, isParsing, permission, requestPermission, sendNotification, clearPollers]);
+  }, [isValidId, numericId, isParsing, permission, requestPermission, sendNotification, clearPollers, currentAccountId]);
 
   const refetch = useCallback(async () => {
     if (isValidId && numericId !== null) {

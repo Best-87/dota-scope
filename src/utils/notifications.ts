@@ -171,3 +171,27 @@ export function withProfileName(body: string, profileName?: string | null): stri
   if (!name || body.includes(name)) return body;
   return `${name} · ${body}`;
 }
+
+export interface MatchNotificationFields {
+  profileName?: string | null;
+  heroName?: string | null;
+  kills?: number | null;
+  deaths?: number | null;
+  assists?: number | null;
+  player_slot?: number | null;
+  radiant_win?: boolean | null;
+  start_time?: number | null;
+}
+export function formatMatchNotificationTime(startTimeSec?: number | null): string {
+  if (!startTimeSec) return '';
+  return new Intl.DateTimeFormat('es', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(startTimeSec * 1000));
+}
+/** Cuerpo único de aviso de partida: perfil, héroe, K/D/A, resultado y horario SP. */
+export function formatMatchNotificationBody(fields: MatchNotificationFields, suffix = 'Toca para ver el análisis.'): string {
+  const result = fields.radiant_win === undefined || fields.radiant_win === null || fields.player_slot === undefined || fields.player_slot === null
+    ? '' : ((fields.player_slot < 128) === fields.radiant_win ? 'Victoria' : 'Derrota');
+  const parts = [fields.profileName?.trim(), fields.heroName?.trim(),
+    `K/D/A ${fields.kills ?? '-'}/${fields.deaths ?? '-'}/${fields.assists ?? '-'}`,
+    result, formatMatchNotificationTime(fields.start_time)].filter(Boolean);
+  return `${parts.join(' · ')} · ${suffix}`;
+}

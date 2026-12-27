@@ -6,6 +6,7 @@
 // STEAM_ACCOUNT_ID como antes. Estado por jugador en PUSH_STATE_FILE.
 import { createSign } from 'node:crypto';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { matchBody } from '../worker/src/index.js';
 
 const stateFile = process.env.PUSH_STATE_FILE || '.push-state.json';
 const envAccountId = process.env.STEAM_ACCOUNT_ID;
@@ -184,7 +185,7 @@ async function checkAccount(accessToken, accountId, devices, prev, firestoreToke
     const won = (latest.player_slot < 128) === latest.radiant_win;
     alerts.push({
       title: won ? '⚔️ ¡Victoria registrada!' : '⚔️ Partida finalizada',
-      body: `${player?.profile?.personaname || `ID ${accountId}`} · K/D/A ${latest.kills}/${latest.deaths}/${latest.assists} · Toca para ver el análisis.`,
+      body: matchBody(player?.profile?.personaname || `ID ${accountId}`, latest, 'Toca para ver el análisis.'),
       data: {
         tag: `new_match_${latest.match_id}`, profileName: player?.profile?.personaname || `ID ${accountId}`,
         matchId: String(latest.match_id),
@@ -198,7 +199,7 @@ async function checkAccount(accessToken, accountId, devices, prev, firestoreToke
       if (typeof m.version === 'number' && m.version > 0 && fresh(m) && !prev.knownParsed.includes(m.match_id)) {
         alerts.push({
           title: '🔬 ¡Análisis listo!',
-          body: `${player?.profile?.personaname || `ID ${accountId}`} · La partida #${m.match_id} ya fue parseada. Toca para verla.`,
+          body: matchBody(player?.profile?.personaname || `ID ${accountId}`, m, 'Análisis listo. Toca para verla.'),
           data: {
             tag: `parsed_${m.match_id}`, profileName: player?.profile?.personaname || `ID ${accountId}`,
             matchId: String(m.match_id),

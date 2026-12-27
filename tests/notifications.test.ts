@@ -210,3 +210,11 @@ test('withProfileName garantiza nombre del perfil sin duplicar', () => {
   assert.equal(withProfileName('La partida ya fue parseada.', 'Visual'), 'Visual · La partida ya fue parseada.');
   assert.equal(withProfileName('Visual · La partida ya fue parseada.', 'Visual'), 'Visual · La partida ya fue parseada.');
 });
+
+import { formatMatchNotificationBody } from '../src/utils/notifications.ts';
+test('cuerpo local de partida incluye perfil, héroe, KDA, resultado y horario SP', () => {
+  const body = formatMatchNotificationBody({ profileName: 'XTM', heroName: 'Death Prophet', kills: 9, deaths: 3, assists: 12,
+    player_slot: 128, radiant_win: false, start_time: 1798312736 });
+  assert.match(body, /^XTM · Death Prophet · K\/D\/A 9\/3\/12 · Victoria · \d{2}\/\d{2},? \d{2}:\d{2} · Toca/);
+  assert.doesNotMatch(body, /Match #/);
+});

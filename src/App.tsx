@@ -13,6 +13,7 @@ import { getHeroNameById } from './utils/constants';
 import { getRankName } from './utils/formatting';
 import { loadManualParses, forgetManualParse } from './utils/manualParse';
 import { getMatch } from './api/opendota';
+import { formatMatchNotificationBody } from './utils/notifications';
 
 // Lazy-load heavier routes to make initial bundle tiny & startup instant
 const HeroesPage = lazy(() => import('./pages/HeroesPage'));
@@ -57,12 +58,9 @@ const MatchNotificationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const onNewMatch = useCallback((match: RecentMatch) => {
     const heroName = getHeroNameById(match.hero_id);
-    const result = match.player_slot !== undefined
-      ? ((match.player_slot < 128) === Boolean(match.radiant_win) ? '✅ Victoria' : '❌ Derrota')
-      : '';
     sendNotification(
       `⚔️ Nueva Partida: ${heroName}`,
-      `Match #${match.match_id} — ${heroName} (${result})`.trim(),
+      formatMatchNotificationBody({ profileName, heroName, ...match }),
       { tag: `new_match_${match.match_id}`, accountId, profileName, data: { matchId: match.match_id } }
     );
   }, [sendNotification, accountId, profileName]);
@@ -71,7 +69,7 @@ const MatchNotificationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     const heroName = getHeroNameById(match.hero_id);
     sendNotification(
       `🔬 Análisis Listo: ${heroName}`,
-      `El análisis completo de la partida #${match.match_id} con ${heroName} ya está disponible.`,
+      formatMatchNotificationBody({ profileName, heroName, ...match }, 'Análisis listo. Toca para verla.'),
       { tag: `parsed_${match.match_id}`, accountId, profileName, data: { matchId: match.match_id } }
     );
   }, [sendNotification, accountId, profileName]);
@@ -95,8 +93,13 @@ const MatchNotificationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
           const detail = await getMatch(pending.matchId);
           if (detail && typeof detail.version === 'number' && detail.version > 0) {
             forgetManualParse(pending.matchId);
-            sendNotification('🔬 ¡Análisis listo!', `La partida #${pending.matchId} ya fue parseada. Toca para verla.`,
-              { tag: `parsed_${pending.matchId}`, accountId: pending.accountId ?? accountId, data: { matchId: pending.matchId }, force: true });
+            const acct = pending.accountId ?? accountId;
+            const me = detail.players?.find((pl) => String(pl.account_id) === String(acct));
+            sendNotification('🔬 ¡Análisis listo!',
+              formatMatchNotificationBody({ profileName: me?.personaname || profileName, heroName: me ? getHeroNameById(me.hero_id) : null,
+                kills: me?.kills, deaths: me?.deaths, assists: me?.assists, player_slot: me?.player_slot,
+                radiant_win: detail.radiant_win, start_time: detail.start_time }, 'Análisis listo. Toca para verla.'),
+              { tag: `parsed_${pending.matchId}`, accountId: acct, profileName: me?.personaname || profileName, data: { matchId: pending.matchId }, force: true });
           }
         } catch {}
       }

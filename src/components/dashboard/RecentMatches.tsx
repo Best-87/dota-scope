@@ -27,6 +27,7 @@ import { getCachedMatchFromDb } from '../../utils/matchCacheDb';
 import { detectMatchMvp } from '../../utils/matchAnalytics';
 import { useNotifications } from '../../context/NotificationContext';
 import { rememberManualParse } from '../../utils/manualParse';
+import { formatMatchNotificationBody } from '../../utils/notifications';
 
 interface RecentMatchesProps {
   matches: RecentMatch[];
@@ -125,8 +126,14 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
             delete pollTimersRef.current[matchId];
             setParseStates((prev) => ({ ...prev, [matchId]: 'parsed' }));
             // Parseo manual: avisar siempre, sin restricción de antigüedad.
-            sendNotification('🔬 ¡Análisis listo!', `La partida #${matchId} ya fue parseada. Toca para verla.`,
-              { tag: `parsed_${matchId}`, accountId: currentAccountId, data: { matchId }, force: true });
+            const me = detail.players?.find((pl) => String(pl.account_id) === String(currentAccountId));
+            const row = matches.find((m) => m.match_id === matchId);
+            sendNotification('🔬 ¡Análisis listo!',
+              formatMatchNotificationBody({ profileName: me?.personaname, heroName: getHeroName(me?.hero_id ?? row?.hero_id ?? 0),
+                kills: me?.kills ?? row?.kills, deaths: me?.deaths ?? row?.deaths, assists: me?.assists ?? row?.assists,
+                player_slot: me?.player_slot ?? row?.player_slot, radiant_win: detail.radiant_win, start_time: detail.start_time },
+                'Análisis listo. Toca para verla.'),
+              { tag: `parsed_${matchId}`, accountId: currentAccountId, profileName: me?.personaname, data: { matchId }, force: true });
             return;
           }
         } catch {

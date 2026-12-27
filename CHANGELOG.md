@@ -2,6 +2,10 @@
 
 Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más reciente en `ota/latest.json` y la app la muestra antes de actualizar.
 
+## 1.8.17 — 2026-12-27
+
+- Notificaciones de partida y análisis listo, locales y del servidor, siempre con perfil, héroe, K/D/A, resultado y horario (America/Sao_Paulo).
+
 ## 1.8.16 — 2026-12-27
 
 - Campana más limpia: fuera el aviso de batería Samsung del panel de notificaciones.
