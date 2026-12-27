@@ -1,6 +1,7 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.22';
+export const APP_VERSION = '1.8.23';
 export const APP_CHANGELOG: string[] = [
+  'Notificaciones a pantalla completa estilo iFood, con identidad DotaScope: imagen del héroe, título, tiempo a la derecha y ajustes por secciones con interruptores.',
   'Cabecera más clara: tu foto de perfil actual con lupa para cambiar de jugador, sin botón de refrescar innecesario.',
   'Roles corregidos en Picks y Meta: Silencer e Invoker ya no salen Carry; se muestra la posición real que juegas (Mid, Offlane, Pos 4/5).',
   'Perfil con más espacio: la recomendación ya no ocupa una tarjeta, llega solo como notificación diaria.',
