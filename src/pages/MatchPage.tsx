@@ -15,6 +15,8 @@ import {
   MapPin,
   Database,
   RefreshCw,
+  Share2,
+  Trophy,
 } from 'lucide-react';
 import { useMatchDetail } from '../hooks/useMatchDetail';
 import { MobileTabSelect } from '../components/common/CustomSelect';
@@ -149,6 +151,11 @@ export const MatchPage: React.FC = () => {
     { label: 'Daño héroes', value: focusPlayer.hero_damage ? `${(focusPlayer.hero_damage/1000).toFixed(1)}k` : '—' },
   ] : [];
 
+  const mvp = match?.players?.length ? [...match.players].sort((a,b)=>((b.kills+b.assists)/(b.deaths+1))-((a.kills+a.assists)/(a.deaths+1)))[0] : null;
+  const shareMatch = async () => {
+    const text = `DotaScope · ${focusWon?'Victoria':'Derrota'} ${match?.radiant_score}-${match?.dire_score} · Partida ${matchId}`;
+    try { if (navigator.share) await navigator.share({title:'DotaScope',text,url:window.location.href}); else await navigator.clipboard.writeText(`${text} ${window.location.href}`); } catch {}
+  };
   if (!matchId || isNaN(matchId)) {
     return (
       <div className="text-center py-20">
@@ -242,15 +249,36 @@ export const MatchPage: React.FC = () => {
             ))}
           </div>
         )}
-        {takeaways.length > 0 && (
+        {takeaways.length > 0 && (<>
+          <h2 className="text-base font-black text-[#e8c15a]">{focusWon ? 'Por qué ganaste' : 'Por qué perdiste'}</h2>
           <ul className="space-y-1.5">
             {takeaways.map((t, i) => (
               <li key={i} className="flex items-start gap-2 text-sm text-gray-200">
                 <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[#d6ad55] shrink-0" /><span>{t}</span>
               </li>
             ))}
-          </ul>
+          </ul></>
         )}
+        {match.radiant_gold_adv && match.radiant_gold_adv.length>1 && (
+          <div>
+            <div className="text-[11px] uppercase tracking-wider text-[#d6ad55] mb-1">Ventaja de oro Radiant</div>
+            <svg viewBox="0 0 100 24" className="w-full h-14" preserveAspectRatio="none" aria-label="Gráfico de ventaja de oro">
+              <polyline fill="none" stroke="#d6ad55" strokeWidth="1.5" points={match.radiant_gold_adv.map((v,i)=>`${(i/(match.radiant_gold_adv!.length-1))*100},${12-Math.max(-11,Math.min(11,v/2000))}`).join(' ')} />
+            </svg>
+          </div>
+        )}
+        {mvp && (
+          <div className="flex items-center gap-3 rounded-xl bg-black/30 border border-[#d6ad55]/30 px-3 py-2">
+            <Trophy className="w-5 h-5 text-[#e8c15a]" /><HeroIcon heroId={mvp.hero_id} size="sm" />
+            <div className="text-sm"><b className="text-[#e8c15a]">MVP</b> <span className="text-white font-bold">{mvp.personaname || heroNameMap[mvp.hero_id] || 'Jugador'}</span> <span className="text-gray-400">· {heroNameMap[mvp.hero_id] ?? ''} · K/D/A {mvp.kills}/{mvp.deaths}/{mvp.assists}</span></div>
+          </div>
+        )}
+        <div className="flex flex-wrap gap-2">
+          {([['scoreboard','Detalles · Equipos'],['items','Build'],['autopsy','Impacto'],['gold_xp','Gráfico']] as const).map(([v,l])=>(
+            <button key={v} onClick={()=>setActiveTab(v)} className="px-3 py-2 rounded-full text-xs font-bold border border-[#d6ad55]/40 text-[#e8c15a] bg-black/30">{l}</button>
+          ))}
+          <button onClick={shareMatch} className="ml-auto inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-bold bg-[#d6ad55] text-black"><Share2 className="w-3.5 h-3.5" />Compartir</button>
+        </div>
       </section>
 
       {/* ── Parse Banner (visible en todas las tabs si la partida no está parseada) ── */}

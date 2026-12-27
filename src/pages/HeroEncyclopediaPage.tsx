@@ -1667,6 +1667,7 @@ const HeroDetailView: React.FC<HeroDetailViewProps> = ({
   const attackMax = (hero.base_attack_max || 0) + primaryBonus;
 
   // Abilities mapping from constants with defensive fallbacks
+  const [heroTab, setHeroTab] = useState<'bio'|'stats'|'skills'|'matchups'>('bio');
   const mapping = heroAbilitiesDict[hero.name] || heroAbilitiesDict[heroKey];
   const abilityKeys = mapping?.abilities || [];
   const talents = mapping?.talents || [];
@@ -1751,6 +1752,19 @@ const HeroDetailView: React.FC<HeroDetailViewProps> = ({
         </div>
       </div>
 
+      <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Secciones del héroe">
+        {([['bio','Bio'],['stats','Stats'],['skills','Skills'],['matchups','Matchups']] as const).map(([v,l])=>(
+          <button key={v} role="tab" aria-selected={heroTab===v} onClick={()=>setHeroTab(v)} className={`px-5 py-2.5 rounded-full text-sm font-bold shrink-0 border ${heroTab===v?'bg-[#d6ad55] text-black border-[#d6ad55]':'bg-black/30 text-gray-300 border-[#d6ad55]/30'}`}>{l}</button>
+        ))}
+      </div>
+      {heroTab==='bio' && (
+        <section className="df-card p-5 space-y-3">
+          <h2 className="text-lg font-black text-[#e8c15a]">Bio</h2>
+          <p className="text-sm text-gray-300 leading-relaxed">{nameEs} · {attrConfig.label} · {hero.attack_type==='Melee'?'Cuerpo a cuerpo':'A distancia'} · Roles: {(hero.roles||[]).map(r=>ROLE_TRANSLATIONS[r]||r).join(', ')||'—'}.</p>
+          <p className="text-xs text-gray-500">Datos reales de OpenDota. Sin lore inventado.</p>
+        </section>
+      )}
+      {heroTab==='stats' && (<>
       {/* Base Stats & Stat Growth Grid */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* Attributes & Growth Card */}
@@ -1917,6 +1931,10 @@ const HeroDetailView: React.FC<HeroDetailViewProps> = ({
         </div>
       </div>
 
+      <ItemPopularity heroId={hero.id} itemsDict={itemsDict} itemIdsDict={itemIdsDict} />
+      <HeroAntiBuildsSection hero={hero} />
+      </>)}
+      {heroTab==='skills' && (<>
       {/* Abilities Section */}
       <AbilitiesSection
         heroKey={heroKey}
@@ -1927,14 +1945,8 @@ const HeroDetailView: React.FC<HeroDetailViewProps> = ({
       {/* Talent Tree */}
       <TalentTree talents={talents} abilitiesDict={abilitiesDict} />
 
-      {/* Item Popularity Builds */}
-      <ItemPopularity heroId={hero.id} itemsDict={itemsDict} itemIdsDict={itemIdsDict} />
-
-      {/* Anti-Builds (Items recomendados para contrarrestar a este héroe) */}
-      <HeroAntiBuildsSection hero={hero} />
-
-      {/* Counters & Allies Section */}
-      <CountersAndAllies heroId={hero.id} heroesDict={heroesDict} />
+      </>)}
+      {heroTab==='matchups' && <CountersAndAllies heroId={hero.id} heroesDict={heroesDict} />}
     </div>
   );
 };
