@@ -2,6 +2,10 @@
 
 Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más reciente en `ota/latest.json` y la app la muestra antes de actualizar.
 
+## 1.8.16 — 2026-12-27
+
+- Campana más limpia: fuera el aviso de batería Samsung del panel de notificaciones.
+
 ## 1.8.15 — 2026-12-27
 
 - El sonido elegido del teléfono ahora sí se guarda y suena también con la app cerrada (requiere APK nueva).

@@ -354,16 +354,6 @@ export const NotificationPanel: React.FC = () => {
             )}
           </div>
 
-          {isNativeApp && (
-            <details className="px-3.5 py-2 border-t border-white/[0.06]">
-              <summary className="text-[11px] text-[#D6AD55]/90 cursor-pointer">Avisos con la app cerrada</summary>
-              <p className="text-[11px] leading-relaxed text-white/60 mt-1.5">
-                Llegan por push, sin dejar la app abierta. Si Samsung los retrasa:
-                Ajustes → Aplicaciones → DotaScope → Batería → <b>Sin restricciones</b>,
-                y en Notificaciones deja «Alertas DotaScope» activado con sonido.
-              </p>
-            </details>
-          )}
           <div className="px-3.5 py-2 border-t border-white/[0.06] flex items-center justify-between">
             <span className="text-[10px] text-white/35 font-medium">DotaScope v{APP_VERSION}</span>
             {isNativeApp && ota.state === 'downloading' && (
