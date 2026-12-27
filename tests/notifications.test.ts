@@ -74,6 +74,7 @@ test('shouldSendNotificationByPrefs filtra categorías según preferencias y per
       systemUpdates: false,
       rankChanges: false,
       vibration: false,
+      sound: false,
     }),
     true
   );
@@ -177,4 +178,14 @@ test('notificationIdForTag: estable por tag, distinto entre avisos', () => {
   assert.equal(notificationIdForTag('parsed_1'), notificationIdForTag('parsed_1'));
   assert.notEqual(notificationIdForTag('parsed_1'), notificationIdForTag('parsed_2'));
   assert.ok(notificationIdForTag('new_match_9') > 0);
+});
+
+import { shouldPlayNotificationSound, NOTIFICATION_SOUND_NOTES } from '../src/utils/notificationSound.ts';
+test('sonido PC: suena en web con preferencia activa, no en nativo ni silenciado', () => {
+  assert.equal(DEFAULT_NOTIFICATION_PREFS.sound, true);
+  assert.equal(shouldPlayNotificationSound({ native: false, soundEnabled: true }), true);
+  assert.equal(shouldPlayNotificationSound({ native: true, soundEnabled: true }), false);
+  assert.equal(shouldPlayNotificationSound({ native: false, soundEnabled: false }), false);
+  assert.equal(shouldPlayNotificationSound({ native: false, soundEnabled: true, silent: true }), false);
+  assert.deepEqual(NOTIFICATION_SOUND_NOTES.map((n) => n.frequency), [440, 659.25]);
 });

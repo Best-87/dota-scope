@@ -21,6 +21,7 @@ export interface NotificationPreferences {
   systemUpdates: boolean;
   rankChanges: boolean;
   vibration: boolean;
+  sound: boolean;
 }
 
 export const DEFAULT_NOTIFICATION_PREFS: NotificationPreferences = {
@@ -29,6 +30,7 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPreferences = {
   systemUpdates: true,
   rankChanges: true,
   vibration: true,
+  sound: true,
 };
 
 const PREFS_STORAGE_KEY = 'dotascope_notif_prefs';
@@ -45,6 +47,7 @@ export function loadNotificationPreferences(): NotificationPreferences {
       systemUpdates: typeof parsed.systemUpdates === 'boolean' ? parsed.systemUpdates : true,
       rankChanges: typeof parsed.rankChanges === 'boolean' ? parsed.rankChanges : true,
       vibration: typeof parsed.vibration === 'boolean' ? parsed.vibration : true,
+      sound: typeof parsed.sound === 'boolean' ? parsed.sound : true,
     };
   } catch {
     return { ...DEFAULT_NOTIFICATION_PREFS };

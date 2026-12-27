@@ -288,6 +288,15 @@ export const NotificationPanel: React.FC = () => {
                 />
               </label>
               <label className="flex items-center justify-between text-white/75 cursor-pointer">
+                <span>Sonido</span>
+                <input
+                  type="checkbox"
+                  checked={preferences.sound}
+                  onChange={(e) => updatePreference('sound', e.target.checked)}
+                  className="accent-[#D6AD55] w-4 h-4"
+                />
+              </label>
+              <label className="flex items-center justify-between text-white/75 cursor-pointer">
                 <span>Vibración</span>
                 <input
                   type="checkbox"

@@ -2,6 +2,11 @@
 
 Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más reciente en `ota/latest.json` y la app la muestra antes de actualizar.
 
+## 1.8.5 — 2026-12-27
+
+- La campana propia de DotaScope ahora también suena en PC cuando llega una notificación con la pestaña abierta.
+- Nuevo interruptor de sonido en los filtros de alertas para silenciarla cuando quieras.
+
 ## 1.8.4 — 2026-12-27
 
 - PC al día con el móvil: aviso de actualización con versión y cambios también en la web, sin cambiar el diseño de escritorio.

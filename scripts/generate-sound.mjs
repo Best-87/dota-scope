@@ -23,4 +23,6 @@ for (let i = 0; i < n; i++) {
 }
 mkdirSync('android/app/src/main/res/raw', { recursive: true });
 writeFileSync('android/app/src/main/res/raw/dotascope_chime.wav', data);
+mkdirSync('public/sounds', { recursive: true });
+writeFileSync('public/sounds/dotascope_chime.wav', data);
 console.log('[sound] dotascope_chime.wav', data.length, 'bytes');

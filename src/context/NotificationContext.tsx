@@ -25,6 +25,7 @@ import { getStoredFcmToken, initNativePush, isNativeApp, registerNativePush } fr
 import { ensureNotificationChannel, initLocalNotificationTap, scheduleNativeNotification, scheduleNativeTestNotification } from '../native/localTest';
 import { registerDevice } from '../native/deviceRegistry';
 import { checkForOtaUpdate } from '../native/ota';
+import { playNotificationSound, shouldPlayNotificationSound, unlockNotificationSound, NOTIFICATION_SOUND_URL } from '../utils/notificationSound';
 
 export type { NotifPermission, DotaNotification, NotificationPreferences };
 export { resolveNotificationRoute };
@@ -117,6 +118,8 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
     loadStored(currentAccountId)
   );
   const [activeToast, setActiveToast] = useState<DotaNotification | null>(null);
+  const preferencesRef = useRef(preferences);
+  preferencesRef.current = preferences;
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const scheduleToastDismiss = useCallback((id: string) => {
@@ -135,6 +138,12 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
         clearTimeout(toastTimerRef.current);
       }
     };
+  }, []);
+
+  // PC/web: desbloquear audio en la primera interacción (autoplay policy)
+  useEffect(() => {
+    if (isNativeApp()) return;
+    return unlockNotificationSound();
   }, []);
 
   // Sincronizar permiso nativo en vivo si el usuario lo cambia desde ajustes del navegador
@@ -221,6 +230,9 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
 
       if (targetUser === currentAccountId || (!targetUser && !currentAccountId)) {
         setNotifications(updated);
+        if (shouldPlayNotificationSound({ native: isNativeApp(), soundEnabled: preferencesRef.current.sound })) {
+          playNotificationSound();
+        }
       }
     };
 
@@ -316,6 +328,10 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
         if (!isNativeApp()) { setActiveToast(notif); scheduleToastDismiss(notif.id); }
       }
 
+      // 2a. PC/web: campana propia si la pestaña está abierta
+      const playChime = shouldPlayNotificationSound({ native: isNativeApp(), soundEnabled: preferences.sound, silent: options?.silent });
+      if (playChime) playNotificationSound();
+
       // 2. Vibración en móvil sólo si la preferencia está activa
       if (preferences.vibration && !options?.silent && typeof navigator !== 'undefined' && 'vibrate' in navigator) {
         try {
@@ -358,7 +374,8 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
                 tag: options?.tag || `dota_${targetUser || 'general'}_${Date.now()}`,
                 renotify: true,
                 requireInteraction: false,
-                silent: options?.silent ?? false,
+                silent: (options?.silent ?? false) || playChime,
+                sound: assetUrl(NOTIFICATION_SOUND_URL),
                 data: swData,
                 timestamp: Date.now(),
               } as NotificationOptions);
@@ -376,7 +393,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
             body,
             icon: assetUrl(notif.icon ?? NOTIFICATION_ICON),
             tag: options?.tag,
-            silent: options?.silent ?? false,
+            silent: (options?.silent ?? false) || playChime,
             data: swData,
           });
           n.onclick = () => {

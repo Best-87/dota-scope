@@ -14,7 +14,8 @@ const STATIC_ASSETS = [
   './icons/badge-96.png',
   './icons/icon-maskable-192.png',
   './icons/icon-maskable-512.png',
-  './icons/apple-touch-icon.png'
+  './icons/apple-touch-icon.png',
+  './sounds/dotascope_chime.wav'
 ];
 
 // ─── Install ──────────────────────────────────────────────────
@@ -211,6 +212,8 @@ async function checkMatchesInBackground() {
             renotify: true,
             data: { url: appUrl, matchId: m.match_id, accountId: monitoredAccountId },
             vibrate: [200, 100, 200],
+            sound: new URL('sounds/dotascope_chime.wav', self.registration.scope).href,
+            silent: false,
             actions: [{ action: 'open', title: 'Ver Análisis' }],
           });
 
@@ -244,6 +247,8 @@ async function checkMatchesInBackground() {
             renotify: true,
             data: { url: appUrl, matchId: m.match_id, accountId: monitoredAccountId },
             vibrate: [200, 100, 200],
+            sound: new URL('sounds/dotascope_chime.wav', self.registration.scope).href,
+            silent: false,
             actions: [{ action: 'open', title: 'Abrir Partida' }],
           });
 
@@ -353,6 +358,8 @@ self.addEventListener('push', (event) => {
       renotify: true,
       data: { url: targetUrl, matchId: data.matchId, accountId: data.accountId },
       vibrate: [200, 100, 200],
+            sound: new URL('sounds/dotascope_chime.wav', self.registration.scope).href,
+            silent: false,
       actions: [{ action: 'open', title: 'Ver Partida' }]
     })
   );
