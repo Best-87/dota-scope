@@ -2,6 +2,10 @@
 
 Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más reciente en `ota/latest.json` y la app la muestra antes de actualizar.
 
+## 1.8.33 — 2026-12-27
+
+- Fase 3, auditoría y rendimiento: Análisis Pro carga diferido también desde Perfil (JS inicial 536→477 KB, gzip 159,5→144,0 KB), avatares pro solo si faltan en caché, cambiar la query ya no remonta la pantalla, fuentes recortadas con preconnect, imágenes con decoding async, skeleton Dark Fantasy y microinteracciones con reduced-motion.
+
 ## 1.8.32 — 2026-12-27
 
 - «Cambios recientes» rediseñado estilo timeline oscuro/dorado: tarjeta de nueva versión (actual → nueva, conteos), versiones expandibles con insignia Instalada, categorías Novedades/Correcciones con mostrar todo/menos, versiones anteriores y botón Actualizar abajo.
