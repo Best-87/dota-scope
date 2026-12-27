@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import Loading from '../components/common/Loading';
 import { getHeroStats, getPatchConstants } from '../api/opendota';
+import { heroPositionLabel } from '../utils/positionDetector';
 
 // ==========================================
 // Types & Interfaces
@@ -552,7 +553,7 @@ const HeroCardItem: React.FC<HeroItemProps> = ({
         </div>
 
         <div className="flex items-center justify-between text-[11px] text-gray-400 mt-1">
-          <span className="truncate max-w-[90px]">{hero.roles[0] || 'Hero'}</span>
+          <span className="truncate max-w-[90px]">{heroPositionLabel(hero.id)}</span>
           <span className="font-mono text-[10px] text-gray-400">
             {formatNumber(hero.picks)} picks
           </span>

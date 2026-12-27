@@ -794,3 +794,32 @@ export function setPlayerManualPosition(
 
   return next;
 }
+
+/**
+ * Etiqueta de posición para un héroe en Picks/Pool/Meta.
+ * Nunca usar `roles[0]` de OpenDota: es un atributo (Carry/Nuker/Support),
+ * no la línea jugada — por eso Silencer e Invoker salían "Carry".
+ * Prioridad: posición real mayoritaria en las partidas del jugador;
+ * respaldo: rol principal competitivo del héroe (HERO_PRIMARY_ROLE).
+ */
+export function heroPositionLabel(
+  heroId: number,
+  matches?: readonly RecentMatch[]
+): string {
+  if (matches && matches.length > 0) {
+    const counts = new Map<DotaPosition, number>();
+    for (const m of matches) {
+      if (m.hero_id !== heroId) continue;
+      const pos = detectSoloMatchPosition(m).position;
+      if (pos) counts.set(pos, (counts.get(pos) ?? 0) + 1);
+    }
+    let best: DotaPosition | null = null;
+    let bestCount = 0;
+    for (const [pos, count] of counts) {
+      if (count > bestCount) { best = pos; bestCount = count; }
+    }
+    if (best) return POSITION_LABELS[best].shortName;
+  }
+  const primary = HERO_PRIMARY_ROLE[heroId];
+  return primary ? POSITION_LABELS[primary].shortName : '—';
+}

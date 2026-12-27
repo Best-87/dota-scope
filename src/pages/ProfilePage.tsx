@@ -44,7 +44,7 @@ import NemesisAndPrey from '../components/dashboard/NemesisAndPrey';
 import ProfileHistoryTab from '../components/profile/ProfileHistoryTab';
 import AnalysisPage from './AnalysisPage';
 import { useConstants } from '../hooks/useConstants';
-import { detectSoloMatchPosition, POSITION_LABELS } from '../utils/positionDetector';
+import { detectSoloMatchPosition, POSITION_LABELS, heroPositionLabel } from '../utils/positionDetector';
 import { aggregatePeriod } from '../utils/last7Days';
 
 export const ProfilePage: React.FC = () => {
@@ -982,7 +982,7 @@ export const ProfilePage: React.FC = () => {
                       <p className="text-xs text-slate-500">Sin picks todavía (mín. 3 partidas por héroe).</p>
                     ) : todaysPicks.map(({ hero, tag, tagColor, desc }) => {
                       const wr = Math.round((hero.win / hero.games) * 100);
-                      const role = heroes[hero.hero_id]?.roles?.[0] ?? '—';
+                      const role = heroPositionLabel(hero.hero_id, statsMatches);
                       return (
                         <button key={hero.hero_id} type="button" onClick={() => navigate('/draft')} className="w-full text-left flex gap-3 rounded-xl border border-white/[0.06] bg-[#0d0b09]/85 p-2.5 hover:border-[#D6AD55]/40 transition">
                           <img src={getHeroImg(hero.hero_id)} alt={getHeroName(hero.hero_id)} loading="lazy" className="w-24 h-[54px] rounded-lg object-cover shrink-0 border border-white/10" />

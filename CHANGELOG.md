@@ -2,6 +2,10 @@
 
 Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más reciente en `ota/latest.json` y la app la muestra antes de actualizar.
 
+## 1.8.20 — 2026-12-27
+
+- Roles de héroe corregidos en Picks de Hoy y Meta: se muestra la posición real jugada mayoritaria (respaldo: rol principal del héroe), no el atributo Carry/Nuker de OpenDota. Silencer e Invoker jugados mid ahora salen Mid.
+
 ## 1.8.19 — 2026-12-27
 
 - Perfil con más espacio: fuera la tarjeta «Recomendación de DotaScope»; la recomendación llega solo como notificación diaria. El análisis completo sigue en Rendimiento por posición.

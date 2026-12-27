@@ -243,3 +243,15 @@ test('setPlayerManualPosition intercambia roles sin colisiones y se sincroniza c
   assert.equal(laning.offlane?.player_slot, 0);
   assert.equal(laning.carry?.player_slot, 3);
 });
+
+test('heroPositionLabel: Silencer/Invoker jugados mid no salen Carry', async () => {
+  const { heroPositionLabel } = await import('../src/utils/positionDetector.ts');
+  const mid = (hero_id: number) => makeSoloMatch({ hero_id, lane: 2, lane_role: 2, last_hits: 220, gold_per_min: 550 });
+  assert.equal(heroPositionLabel(75, [mid(75), mid(75), mid(75)]), 'Mid');
+  assert.equal(heroPositionLabel(74, [mid(74), mid(74)]), 'Mid');
+  // Sin partidas: rol principal competitivo, nunca el atributo Carry de OpenDota
+  assert.equal(heroPositionLabel(74), 'Mid');
+  assert.equal(heroPositionLabel(75), 'Pos 5');
+  assert.equal(heroPositionLabel(1), 'Carry');
+  assert.equal(heroPositionLabel(7), 'Pos 4');
+});
