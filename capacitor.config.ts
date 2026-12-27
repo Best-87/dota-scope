@@ -9,6 +9,11 @@ const config: CapacitorConfig = {
     PushNotifications: {
       presentationOptions: ['badge', 'sound', 'alert'],
     },
+    CapacitorUpdater: {
+      // OTA manual auto-hospedado: la app chequea ota/latest.json en Pages.
+      autoUpdate: 'off',
+      statsUrl: '',
+    },
   },
 };
 

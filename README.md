@@ -103,3 +103,19 @@ Pega el workflow `android.yml` actualizado. La primera APK firmada así exige
 desinstalar la debug anterior una última vez; después actualiza encima.
 Si reinstalas, el token FCM cambia pero la APK se re-registra sola en
 Firestore al abrirla con tu Steam ID: no hay que tocar secretos.
+
+## Actualizaciones OTA de la APK
+
+La APK usa `@capgo/capacitor-updater` en modo manual auto-hospedado: al
+abrir, chequea `https://best-87.github.io/dota-scope/ota/latest.json`,
+descarga el bundle web nuevo (zip con checksum SHA-256) y lo aplica al
+reiniciar/background. Si un bundle no confirma `notifyAppReady()`, Capgo
+hace rollback al anterior. En la campana se ve la versión web y hay botón
+**Buscar actualización** (aplica de inmediato).
+
+- `npm run build` genera `dist/ota/bundle-<version>.zip` + `latest.json`
+  (`scripts/make-ota.mjs`); el deploy de Pages los publica.
+- **Cambios web** (pantallas, textos, lógica JS): llegan por OTA, sin
+  reinstalar.
+- **Cambios nativos** (icono, permisos, plugins, firma, versión Android):
+  requieren APK nueva.

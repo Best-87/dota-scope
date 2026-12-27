@@ -7,6 +7,7 @@ import {
   type DotaNotification,
 } from '../../hooks/usePushNotifications';
 import { formatTimeAgo } from '../../utils/formatting';
+import { checkForOtaUpdate, getOtaStatus, onOtaStatus, type OtaStatus } from '../../native/ota';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -98,6 +99,8 @@ export const NotificationPanel: React.FC = () => {
   const [showPrefs, setShowPrefs] = useState(false);
   const [testFeedback, setTestFeedback] = useState<string | null>(null);
   const [tokenCopied, setTokenCopied] = useState(false);
+  const [ota, setOta] = useState<OtaStatus>(getOtaStatus());
+  useEffect(() => onOtaStatus(setOta), []);
   const panelRef = useRef<HTMLDivElement>(null);
 
   // Close on outside click
@@ -283,6 +286,31 @@ export const NotificationPanel: React.FC = () => {
                   {tokenCopied ? '¡Copiado!' : 'Copiar token'}
                 </button>
               )}
+            </div>
+          )}
+
+
+          {isNativeApp && (
+            <div className="px-4 py-2 bg-slate-900 border-b border-slate-800 flex items-center gap-2">
+              <span className="text-[10px] text-gray-400 font-mono truncate flex-1">
+                {ota.state === 'ready'
+                  ? `Actualización ${ota.version} lista: reinicia la app`
+                  : ota.state === 'downloading'
+                    ? `Descargando actualización ${ota.version}…`
+                    : ota.state === 'checking'
+                      ? 'Buscando actualización…'
+                      : ota.state === 'error'
+                        ? `OTA: ${ota.message}`
+                        : `Versión web ${ota.currentVersion} · al día`}
+              </span>
+              <button
+                type="button"
+                disabled={ota.state === 'checking' || ota.state === 'downloading'}
+                onClick={() => void checkForOtaUpdate(true)}
+                className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-xs font-semibold transition shrink-0 disabled:opacity-50"
+              >
+                Buscar actualización
+              </button>
             </div>
           )}
 
