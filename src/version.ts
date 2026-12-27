@@ -1,6 +1,7 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.18';
+export const APP_VERSION = '1.8.19';
 export const APP_CHANGELOG: string[] = [
+  'Perfil con más espacio: la recomendación ya no ocupa una tarjeta, llega solo como notificación diaria.',
   'Picks de Hoy y Pool Personal reorganizados en una tarjeta: selector en móvil, dos columnas en PC.',
   'Recomendación diaria: un aviso al día a la hora que elijas en la campana, solo si hay algo útil (héroe caliente o racha a evitar). Tócalo para ver tus Picks.',
   'Notificaciones de partida con perfil, héroe, K/D/A, resultado y horario, también con la app abierta.',

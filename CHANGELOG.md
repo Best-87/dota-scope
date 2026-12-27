@@ -2,6 +2,10 @@
 
 Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más reciente en `ota/latest.json` y la app la muestra antes de actualizar.
 
+## 1.8.19 — 2026-12-27
+
+- Perfil con más espacio: fuera la tarjeta «Recomendación de DotaScope»; la recomendación llega solo como notificación diaria. El análisis completo sigue en Rendimiento por posición.
+
 ## 1.8.18 — 2026-12-27
 
 - Picks de Hoy y Pool Personal (30 días) reorganizados en una tarjeta: foto, rol, WR y motivo en Picks; filas compactas con partidas, WR y KDA en el Pool. Selector dorado en móvil, dos columnas en PC.

@@ -643,32 +643,6 @@ export const ProfilePage: React.FC = () => {
               </div>
               </div>
 
-              {/* Recomendación de DotaScope (solo si hay datos reales) */}
-              {(() => {
-                const best = [...rolePerf].sort((a, b) => b.wr - a.wr || b.games - a.games)[0];
-                if (!best) return null;
-                return (
-                  <div className="df-rec-bar shadow-xl flex-col sm:flex-row sm:items-center">
-                    <div>
-                      <div className="text-xs font-black uppercase tracking-wider text-[#D6AD55]">
-                        Recomendación de DotaScope
-                      </div>
-                      <p className="text-xs sm:text-sm text-[#F4F0E8]/90 mt-1">
-                        Tu mejor rendimiento reciente es en <strong>{best.label}</strong> con{' '}
-                        <strong className="text-emerald-400">{best.wr}%</strong> de victorias en{' '}
-                        <strong>{best.games}</strong> partidas (KDA {best.avgKda}).
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setMainTab('analysis')}
-                      className="df-btn-gold px-4 py-2.5 flex-shrink-0"
-                    >
-                      Ver detalles →
-                    </button>
-                  </div>
-                );
-              })()}
             </div>
           )}
 

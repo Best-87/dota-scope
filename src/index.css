@@ -150,16 +150,6 @@
   letter-spacing: 0.6px;
   margin-top: 4px;
 }
-.df-rec-bar {
-  padding: 16px 20px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  background: linear-gradient(90deg, rgba(214, 173, 85, 0.14), rgba(20, 20, 22, 0.95));
-  border: 1px solid rgba(214, 173, 85, 0.35);
-  border-radius: 14px;
-}
 .df-btn-gold {
   background: #d6ad55;
   color: #090a0d;
@@ -517,8 +507,7 @@ body {
   .df-tab { padding: 7px 10px; font-size: 11px; min-height: 40px; gap: 5px; }
   .df-input, .df-select { min-height: 40px; font-size: 12.5px; border-radius: 8px; }
   .df-btn-gold { min-height: 40px; padding: 8px 14px; }
-  .df-rec-bar { padding: 12px 14px; gap: 10px; border-radius: 12px; }
-  .df-pill-win, .df-pill-loss { padding: 2px 10px; font-size: 11px; }
+    .df-pill-win, .df-pill-loss { padding: 2px 10px; font-size: 11px; }
 
   .df-table th { padding: 7px 9px; font-size: 10.5px; }
   .df-table td { padding: 7px 9px; font-size: 12.5px; }
@@ -569,8 +558,7 @@ body {
 
   .df-table th { padding: 8px 10px; }
   .df-table td { padding: 8px 10px; }
-  .df-rec-bar { padding: 13px 18px; }
-
+  
   .p-8 { padding: 24px; }
   .p-6 { padding: 18px; }
   .sm\:p-6 { padding: 18px; }
@@ -608,8 +596,7 @@ body {
   .gap-4 { gap: 14px; }
   .gap-3 { gap: 12px; }
   .df-hero-banner { padding: 18px; border-radius: 16px; }
-  .df-rec-bar { padding: 14px 16px; border-radius: 14px; }
-  .df-kpi-grid-5 { gap: 8px; }
+    .df-kpi-grid-5 { gap: 8px; }
   .df-kpi-box { padding: 10px 4px; border-radius: 12px; }
 
   /* Tiny text floor for readability */
