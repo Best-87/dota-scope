@@ -133,6 +133,12 @@ export const ProfilePage: React.FC = () => {
   }, [accountId]);
 
   const [picksPoolView, setPicksPoolView] = useState<'picks' | 'pool'>('picks');
+  // Tap en la recomendación diaria (?picks=1): bajar a Picks de Hoy.
+  useEffect(() => {
+    if (searchParams.get('picks') !== '1') return;
+    const t = setTimeout(() => document.getElementById('picks-hoy')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 600);
+    return () => clearTimeout(t);
+  }, [searchParams, recentHeroes.length]);
   const [chartDays, setChartDays] = useState<7 | 14 | 21 | 30>(7);
   const [chartMode, setChartMode] = useState<'all' | 'ranked' | 'turbo'>('all');
   // Mobile "Últimos N días" card shares the desktop chart's mode/range state.
@@ -973,7 +979,7 @@ export const ProfilePage: React.FC = () => {
               ...heroPool.avoid.map((h) => ({ ...h, group: 'Evitar', tone: 'text-rose-300 border-rose-500/30 bg-rose-500/10' })),
             ].sort((a, b) => b.wr - a.wr || b.games - a.games);
             return (
-              <section className="order-5 df-card rounded-2xl p-4 lg:p-5 shadow-xl space-y-4">
+              <section id="picks-hoy" className="order-5 df-card rounded-2xl p-4 lg:p-5 shadow-xl space-y-4 scroll-mt-20">
                 <div className="flex items-center justify-between gap-3 flex-wrap">
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-[#D6AD55]" />

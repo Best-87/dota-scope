@@ -22,6 +22,8 @@ export interface NotificationPreferences {
   rankChanges: boolean;
   vibration: boolean;
   sound: boolean;
+  dailyRecommendation: boolean;
+  dailyRecommendationTime: string; // HH:mm America/Sao_Paulo
 }
 
 export const DEFAULT_NOTIFICATION_PREFS: NotificationPreferences = {
@@ -31,6 +33,8 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPreferences = {
   rankChanges: true,
   vibration: true,
   sound: true,
+  dailyRecommendation: true,
+  dailyRecommendationTime: '18:00',
 };
 
 const PREFS_STORAGE_KEY = 'dotascope_notif_prefs';
@@ -48,6 +52,8 @@ export function loadNotificationPreferences(): NotificationPreferences {
       rankChanges: typeof parsed.rankChanges === 'boolean' ? parsed.rankChanges : true,
       vibration: typeof parsed.vibration === 'boolean' ? parsed.vibration : true,
       sound: typeof parsed.sound === 'boolean' ? parsed.sound : true,
+      dailyRecommendation: typeof parsed.dailyRecommendation === 'boolean' ? parsed.dailyRecommendation : true,
+      dailyRecommendationTime: typeof parsed.dailyRecommendationTime === 'string' && /^\d{1,2}:\d{2}$/.test(parsed.dailyRecommendationTime) ? parsed.dailyRecommendationTime : '18:00',
     };
   } catch {
     return { ...DEFAULT_NOTIFICATION_PREFS };
@@ -76,6 +82,7 @@ export function shouldSendNotificationByPrefs(
   if (t.includes('new_match')) return prefs.newMatches;
   if (t.includes('rank_change')) return prefs.rankChanges;
   if (t.includes('parsed') || t.includes('parse_requested')) return prefs.parsedReplays;
+  if (t.includes('daily_recommendation')) return prefs.dailyRecommendation;
   if (t.includes('update') || t.includes('goal') || t.includes('system')) {
     return prefs.systemUpdates;
   }
@@ -123,6 +130,7 @@ export function resolveNotificationRoute(notif: DotaNotification): string | null
   const t = notif.tag ?? '';
   const accountId = notif.data?.accountId ?? notif.accountId;
   if (typeof accountId === 'number' && Number.isFinite(accountId) && accountId > 0) {
+    if (t.includes('daily_recommendation')) return `/profile/${accountId}?picks=1`;
     if (t.includes('profile') || t.includes('goal') || t.includes('rank_change')) {
       return `/profile/${accountId}`;
     }

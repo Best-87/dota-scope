@@ -1,6 +1,8 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.17';
+export const APP_VERSION = '1.8.18';
 export const APP_CHANGELOG: string[] = [
+  'Picks de Hoy y Pool Personal reorganizados en una tarjeta: selector en móvil, dos columnas en PC.',
+  'Recomendación diaria: un aviso al día a la hora que elijas en la campana, solo si hay algo útil (héroe caliente o racha a evitar). Tócalo para ver tus Picks.',
   'Notificaciones de partida con perfil, héroe, K/D/A, resultado y horario, también con la app abierta.',
   'Campana más limpia: fuera el aviso de batería Samsung del panel de notificaciones.',
   'El sonido elegido del teléfono ahora sí se guarda y suena también con la app cerrada (requiere APK nueva).',

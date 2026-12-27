@@ -29,6 +29,7 @@ function notifIcon(n: DotaNotification): string {
   if (t.includes('parse_requested')) return '⏳';
   if (t.includes('update')) return '🔄';
   if (t.includes('rank_change')) return '🏅';
+  if (t.includes('daily_recommendation')) return '🎯';
   if (t.includes('test')) return '🔔';
   return '🔔';
 }
@@ -291,6 +292,26 @@ export const NotificationPanel: React.FC = () => {
                   className="accent-[#D6AD55] w-4 h-4"
                 />
               </label>
+              <label className="flex items-center justify-between text-white/75 cursor-pointer">
+                <span>Recomendación diaria</span>
+                <input
+                  type="checkbox"
+                  checked={preferences.dailyRecommendation}
+                  onChange={(e) => updatePreference('dailyRecommendation', e.target.checked)}
+                  className="accent-[#D6AD55] w-4 h-4"
+                />
+              </label>
+              {preferences.dailyRecommendation && (
+                <label className="flex items-center justify-between text-white/75">
+                  <span>Hora del aviso</span>
+                  <input
+                    type="time"
+                    value={preferences.dailyRecommendationTime}
+                    onChange={(e) => e.target.value && updatePreference('dailyRecommendationTime', e.target.value)}
+                    className="rounded-lg bg-black/40 border border-white/15 text-white/85 px-2 py-1 text-xs [color-scheme:dark]"
+                  />
+                </label>
+              )}
               <label className="flex items-center justify-between text-white/75 cursor-pointer">
                 <span>Sonido</span>
                 <input

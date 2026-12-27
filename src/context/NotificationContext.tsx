@@ -27,6 +27,10 @@ import { registerAllProfiles } from '../native/deviceRegistry';
 import { restoreSoundPreference } from '../native/soundPreference';
 import { checkForOtaUpdate } from '../native/ota';
 import { playNotificationSound, shouldPlayNotificationSound, unlockNotificationSound, NOTIFICATION_SOUND_URL } from '../utils/notificationSound';
+import { buildDailyRecommendation, dailyRecommendationTag, isDailyRecommendationDue, saoPauloDateKey } from '../utils/dailyRecommendation';
+import { getRecentMatches } from '../api/opendota';
+import { didWin } from '../utils/formatting';
+import { getHeroNameById } from '../utils/constants';
 
 export type { NotifPermission, DotaNotification, NotificationPreferences };
 export { resolveNotificationRoute };
@@ -446,6 +450,51 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
   const sendNotificationRef = useRef(sendNotification);
   sendNotificationRef.current = sendNotification;
 
+  // Recomendación diaria: una vez al día a la hora elegida (SP), solo con
+  // señal útil. Con la app abierta se revisa cada minuto; con la app cerrada
+  // la manda el worker por FCM (preferencia registrada en Firestore).
+  useEffect(() => {
+    if (!currentAccountId || !preferences.dailyRecommendation) return;
+    let cancelled = false;
+    const check = async () => {
+      const key = `dotascope_daily_rec_sent_${currentAccountId}`;
+      let last: string | null = null;
+      try { last = localStorage.getItem(key); } catch {}
+      if (!isDailyRecommendationDue(new Date(), preferences.dailyRecommendationTime, last)) return;
+      try {
+        const recent = await getRecentMatches(currentAccountId);
+        if (cancelled) return;
+        const rec = buildDailyRecommendation(
+          (recent || []).map((m) => ({
+            hero_id: m.hero_id, start_time: m.start_time,
+            won: didWin(m.player_slot, m.radiant_win),
+            game_mode: m.game_mode, lobby_type: m.lobby_type,
+          })),
+          getHeroNameById,
+        );
+        // Marcar el día aunque no haya señal: no reintentar ni avisar por rutina.
+        try { localStorage.setItem(key, saoPauloDateKey()); } catch {}
+        if (!rec) return;
+        sendNotificationRef.current(rec.title, rec.body, {
+          tag: dailyRecommendationTag(),
+          accountId: currentAccountId,
+          data: { route: `/profile/${currentAccountId}?picks=1`, accountId: currentAccountId },
+        });
+      } catch { /* sin datos hoy: silencio */ }
+    };
+    void check();
+    const id = setInterval(() => void check(), 60_000);
+    const onVis = () => { if (document.visibilityState === 'visible') void check(); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => { cancelled = true; clearInterval(id); document.removeEventListener('visibilitychange', onVis); };
+  }, [currentAccountId, preferences.dailyRecommendation, preferences.dailyRecommendationTime]);
+
+  // Avisar al registro de dispositivos cuando cambia la recomendación diaria
+  // para que el worker sepa hora/activación con la app cerrada.
+  useEffect(() => {
+    try { window.dispatchEvent(new Event('dotascope-daily-rec-changed')); } catch {}
+  }, [preferences.dailyRecommendation, preferences.dailyRecommendationTime]);
+
   // APK (Capacitor/FCM): token, primer plano y toque que abre la partida.
   useEffect(() => {
     if (!isNativeApp()) return;
@@ -495,7 +544,8 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
     void registerAllProfiles(nativeToken, currentAccountId);
     const onSound = () => { void registerAllProfiles(nativeToken, currentAccountId, true); };
     window.addEventListener('dotascope-sound-changed', onSound);
-    return () => window.removeEventListener('dotascope-sound-changed', onSound);
+    window.addEventListener('dotascope-daily-rec-changed', onSound);
+    return () => { window.removeEventListener('dotascope-sound-changed', onSound); window.removeEventListener('dotascope-daily-rec-changed', onSound); };
   }, [nativeToken, currentAccountId]);
 
   const markRead = useCallback(

@@ -2,6 +2,11 @@
 
 Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más reciente en `ota/latest.json` y la app la muestra antes de actualizar.
 
+## 1.8.18 — 2026-12-27
+
+- Picks de Hoy y Pool Personal (30 días) reorganizados en una tarjeta: foto, rol, WR y motivo en Picks; filas compactas con partidas, WR y KDA en el Pool. Selector dorado en móvil, dos columnas en PC.
+- Recomendación diaria: una notificación al día a la hora elegida en la campana (defecto 18:00 America/Sao_Paulo), solo con señal útil (héroe caliente ≥65% en 30 días, 3+ derrotas seguidas con un héroe o racha general). Con la app cerrada la manda el servidor por FCM; tocarla abre Picks de Hoy. Se puede apagar en la campana.
+
 ## 1.8.17 — 2026-12-27
 
 - Notificaciones de partida y análisis listo, locales y del servidor, siempre con perfil, héroe, K/D/A, resultado y horario (America/Sao_Paulo).

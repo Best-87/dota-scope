@@ -8,6 +8,7 @@ export const FIREBASE_API_KEY = 'AIzaSyDuGfLrYPkOgFYJ2trfOk9oXdcyZwu2S2s';
 
 const REGISTRY_KEY = 'dotascope_device_registered_v4';
 import { loadSoundPreference } from './soundPreference';
+import { loadNotificationPreferences } from '../utils/notifications';
 const PROFILES_KEY = 'dotascope_registered_profiles';
 const REFRESH_KEY = 'dotascope_registry_refreshed_at';
 /** Perfiles (propio + amigos agregados) que deben recibir notificaciones en este dispositivo. */
@@ -40,13 +41,15 @@ export async function tokenHash(token: string): Promise<string> {
     .join('');
 }
 
-export function buildDeviceDocument(token: string, steamId: number, now = new Date(), channelId = loadSoundPreference().channelId) {
+export function buildDeviceDocument(token: string, steamId: number, now = new Date(), channelId = loadSoundPreference().channelId, ownProfile = true) {
   return {
     fields: {
       token: { stringValue: token },
       steamId: { stringValue: String(steamId) },
       platform: { stringValue: 'android' },
       channelId: { stringValue: channelId },
+      dailyRecommendation: { booleanValue: ownProfile && loadNotificationPreferences().dailyRecommendation },
+      dailyRecommendationTime: { stringValue: loadNotificationPreferences().dailyRecommendationTime },
       updatedAt: { timestampValue: now.toISOString() },
     },
   };
@@ -64,7 +67,7 @@ export function deviceDocumentUrl(hash: string): string {
  * Idempotente: si token+steamId ya se registraron en esta instalación, no repite.
  * Devuelve true si quedó registrado (ahora o antes).
  */
-export async function registerDevice(token: string, steamId: number, force = false): Promise<boolean> {
+export async function registerDevice(token: string, steamId: number, force = false, ownProfile = true): Promise<boolean> {
   rememberProfile(steamId);
   if (!token || !Number.isFinite(steamId) || steamId <= 0) {
     setStatus({ state: 'error', message: 'Falta token o Steam ID', at: Date.now() });
@@ -73,7 +76,8 @@ export async function registerDevice(token: string, steamId: number, force = fal
   try {
     setStatus({ state: 'registering' });
     const hash = await tokenHash(`${token}:${steamId}`);
-    const marker = `${hash}:${steamId}:${loadSoundPreference().channelId}`;
+    const prefs = loadNotificationPreferences();
+    const marker = `${hash}:${steamId}:${loadSoundPreference().channelId}:${prefs.dailyRecommendation}:${prefs.dailyRecommendationTime}`;
     const markers = new Set((localStorage.getItem(REGISTRY_KEY) || '').split(',').filter(Boolean));
     if (!force && markers.has(marker)) {
       setStatus({ state: 'registered', at: Date.now() });
@@ -83,14 +87,16 @@ export async function registerDevice(token: string, steamId: number, force = fal
     let res = await fetch(deviceDocumentUrl(hash), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(buildDeviceDocument(token, steamId)),
+      body: JSON.stringify(buildDeviceDocument(token, steamId, new Date(), loadSoundPreference().channelId, ownProfile)),
     });
     if (res.status === 403) {
       // Reglas Firestore aún sin channelId: registrar sin el campo (el push
       // usa el canal por defecto) hasta que se publiquen las reglas nuevas.
       channelRegistered = false;
-      const legacy = buildDeviceDocument(token, steamId) as { fields: Record<string, unknown> };
+      const legacy = buildDeviceDocument(token, steamId, new Date(), loadSoundPreference().channelId, ownProfile) as { fields: Record<string, unknown> };
       delete legacy.fields.channelId;
+      delete legacy.fields.dailyRecommendation;
+      delete legacy.fields.dailyRecommendationTime;
       res = await fetch(deviceDocumentUrl(hash), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -130,5 +136,5 @@ export async function registerAllProfiles(token: string, currentSteamId?: number
     force = forceAll || Date.now() - last > 24 * 60 * 60 * 1000;
     if (force) localStorage.setItem(REFRESH_KEY, String(Date.now()));
   } catch {}
-  for (const steamId of profiles) await registerDevice(token, steamId, force);
+  for (const steamId of profiles) await registerDevice(token, steamId, force, steamId === currentSteamId);
 }

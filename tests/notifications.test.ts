@@ -75,6 +75,8 @@ test('shouldSendNotificationByPrefs filtra categorías según preferencias y per
       rankChanges: false,
       vibration: false,
       sound: false,
+      dailyRecommendation: false,
+      dailyRecommendationTime: '18:00',
     }),
     true
   );

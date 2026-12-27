@@ -90,7 +90,9 @@ async function listDevices(sa, token) {
       const steamId = Number(doc.fields?.steamId?.integerValue ?? doc.fields?.steamId?.stringValue);
       const updatedAt = Date.parse(doc.fields?.updatedAt?.timestampValue || doc.updateTime || '') || 0;
       const channelId = doc.fields?.channelId?.stringValue;
-      if (t && steamId > 0) devices.push({ name: doc.name, token: t, steamId: String(steamId), updatedAt, channelId: /^[a-z0-9_]{3,64}$/.test(channelId || '') ? channelId : 'dotascope_alerts_v4' });
+      const dailyRecommendation = doc.fields?.dailyRecommendation?.booleanValue;
+      const dailyRecommendationTime = doc.fields?.dailyRecommendationTime?.stringValue;
+      if (t && steamId > 0) devices.push({ name: doc.name, token: t, steamId: String(steamId), updatedAt, dailyRecommendation, dailyRecommendationTime, channelId: /^[a-z0-9_]{3,64}$/.test(channelId || '') ? channelId : 'dotascope_alerts_v4' });
     }
     pageToken = data.nextPageToken || '';
   } while (pageToken);
@@ -210,6 +212,52 @@ async function fetchOpenDota(env, accountId, prev) {
     rankTier: player?.rank_tier ?? prev?.rankTier ?? null, source: 'opendota' };
 }
 
+// Recomendación diaria (app cerrada): misma señal que la app, una vez al día
+// a la hora elegida (America/Sao_Paulo), solo si hay señal útil.
+export function saoPauloParts(now = new Date()) {
+  const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
+  const parts = Object.fromEntries(fmt.formatToParts(now).map((x) => [x.type, x.value]));
+  return { dateKey: `${parts.year}-${parts.month}-${parts.day}`, minutes: (Number(parts.hour) % 24) * 60 + Number(parts.minute) };
+}
+export function dailyDue(now, time, lastSentKey) {
+  const { dateKey, minutes } = saoPauloParts(now);
+  if (lastSentKey === dateKey) return false;
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(time || '18:00'));
+  const target = m ? Math.min(23, +m[1]) * 60 + Math.min(59, +m[2]) : 18 * 60;
+  return minutes >= target;
+}
+export function buildDailyRecommendation(matches, nowSec = Math.floor(Date.now() / 1000)) {
+  const clean = (matches || []).filter((m) => m && m.hero_id > 0 && m.game_mode !== 19 && m.lobby_type !== 12 && m.radiant_win !== undefined)
+    .sort((a, b) => b.start_time - a.start_time);
+  if (clean.length < 3) return null;
+  const won = (m) => (m.player_slot < 128) === m.radiant_win;
+  const byHero = new Map();
+  for (const m of clean.filter((x) => nowSec - x.start_time <= 30 * 86400)) {
+    const e = byHero.get(m.hero_id) || { games: 0, wins: 0, recent: [] };
+    e.games++; if (won(m)) e.wins++; e.recent.push(won(m)); byHero.set(m.hero_id, e);
+  }
+  for (const [heroId, e] of byHero) {
+    const last = clean.find((m) => m.hero_id === heroId);
+    if (!last || nowSec - last.start_time > 7 * 86400) continue;
+    let streak = 0; for (const w of e.recent) { if (!w) streak++; else break; }
+    if (streak >= 3) return { kind: 'avoid_hero', heroId, body: `Evita ${heroName(heroId)} hoy: ${streak} derrotas seguidas con ese héroe. Toca para ver tus Picks de Hoy.` };
+  }
+  let best = null;
+  for (const [heroId, e] of byHero) {
+    if (e.games < 5) continue;
+    const wr = Math.round((e.wins / e.games) * 100);
+    if (wr >= 65 && (!best || wr > best.wr)) best = { heroId, games: e.games, wr };
+  }
+  if (best) return { kind: 'hot_hero', heroId: best.heroId, body: `Hoy juega ${heroName(best.heroId)}: vas ${best.wr}% en ${best.games} partidas (30 días). Toca para ver tus Picks de Hoy.` };
+  let streak = 0; const firstWon = won(clean[0]);
+  for (const m of clean) { if (won(m) === firstWon) streak++; else break; }
+  if (!firstWon && streak >= 3 && nowSec - clean[0].start_time <= 3 * 86400)
+    return { kind: 'losing_streak', heroId: null, body: `Llevas ${streak} derrotas seguidas. Hoy mejor un héroe cómodo de tu pool. Toca para ver tus Picks de Hoy.` };
+  if (firstWon && streak >= 4 && nowSec - clean[0].start_time <= 3 * 86400)
+    return { kind: 'hot_streak', heroId: null, body: `¡${streak} victorias seguidas! Sigue con tus Picks de Hoy. Toca para verlos.` };
+  return null;
+}
+
 async function checkAccount(sa, token, accountId, devices, prev, env, fsToken = null, allDevices = devices) {
   let fetched;
   try {
@@ -319,11 +367,49 @@ async function run(env) {
       const next = await checkAccount(sa, token, accountId, devices, state.accounts[accountId], env, fsToken, allDevices);
       if (next) {
         const { _alerts, _baseline, _error, _retryAfterSec, _source, ...clean } = next;
-        if (!_error || clean.lastMatchId) state.accounts[accountId] = clean;
+        if (!_error || clean.lastMatchId) state.accounts[accountId] = { ...clean, dailyRecSentKey: state.accounts[accountId]?.dailyRecSentKey };
         accountsDiag[accountId] = { lastMatchId: clean.lastMatchId, rankTier: clean.rankTier,
           knownParsed: (clean.knownParsed || []).length, knownUnparsed: (clean.knownUnparsed || []).length, baseline: !!_baseline, source: _source || null, alertsSent: _alerts || [], ...(_error ? { error: _error } : {}) };
       }
     } catch (err) { console.log(`Error ${accountId}:`, err.message); accountsDiag[accountId] = { error: safeError(err) }; }
+  }
+  // Recomendación diaria por FCM (app cerrada): solo perfiles con la
+  // preferencia activa registrada, una vez al día a su hora (SP).
+  const dailyDiag = {};
+  for (const [accountId, devices] of entries) {
+    const opted = devices.filter((d) => d.dailyRecommendation === true);
+    if (!opted.length) continue;
+    const time = opted[0].dailyRecommendationTime || '18:00';
+    const lastKey = state.accounts[accountId]?.dailyRecSentKey || null;
+    if (!dailyDue(new Date(), time, lastKey)) continue;
+    try {
+      let matches = [];
+      if (env.STEAM_API_KEY) {
+        const histRes = await fetch(`https://api.steampowered.com/IDOTA2Match_570/GetMatchHistory/v1/?key=${encodeURIComponent(env.STEAM_API_KEY)}&account_id=${accountId}&matches_requested=50`);
+        const hist = histRes.ok ? (await histRes.json())?.result : null;
+        for (const rm of (hist?.matches || []).slice(0, 30)) {
+          const me = (rm.players || []).find((pl) => String(pl.account_id) === String(accountId));
+          if (!me) continue;
+          const dRes = await fetch(`https://api.steampowered.com/IDOTA2Match_570/GetMatchDetails/v1/?key=${encodeURIComponent(env.STEAM_API_KEY)}&match_id=${rm.match_id}`);
+          if (!dRes.ok) continue;
+          const d = (await dRes.json())?.result || {};
+          matches.push({ hero_id: me.hero_id, start_time: rm.start_time, player_slot: me.player_slot, radiant_win: d.radiant_win, game_mode: d.game_mode, lobby_type: rm.lobby_type });
+        }
+      } else {
+        const fetched = await fetchOpenDota(env, accountId, state.accounts[accountId]);
+        matches = fetched.matches;
+      }
+      const rec = buildDailyRecommendation(matches);
+      const { dateKey } = saoPauloParts(new Date());
+      state.accounts[accountId] = { ...(state.accounts[accountId] || {}), dailyRecSentKey: dateKey };
+      dailyDiag[accountId] = rec ? rec.kind : 'sin_senal';
+      if (rec) {
+        const playerName = state.accounts[accountId]?.playerName;
+        const body = playerName && !/^ID /.test(playerName) ? `${playerName} · ${rec.body}` : rec.body;
+        await sendPush(sa, token, opted, '🎯 Recomendación de DotaScope', body,
+          { tag: `daily_recommendation_${dateKey}`, accountId: String(accountId), route: `/profile/${accountId}?picks=1` }, fsToken, allDevices);
+      }
+    } catch (err) { dailyDiag[accountId] = safeError(err); }
   }
   const prevDiag = prevDiagEarly;
   const had429 = Object.values(accountsDiag).some((a) => /429/.test(a.error || ''));
@@ -335,6 +421,7 @@ async function run(env) {
     apiKeyConfigured: !!env.OPENDOTA_API_KEY, steamKeyConfigured: !!env.STEAM_API_KEY,
     gateUntil: Date.now() + ((had429 && !env.STEAM_API_KEY) ? backoffMin * 60 * 1000 : ((env.STEAM_API_KEY || env.OPENDOTA_API_KEY) ? 60 * 1000 : 3 * 60 * 1000)),
     accounts: accountsDiag,
+    dailyRecommendation: dailyDiag,
     lastSent: diag.lastSent || prevDiag.lastSent || null,
     fcmErrors: [...(prevDiag.fcmErrors || []), ...diag.fcmErrors].slice(-5),
   };
