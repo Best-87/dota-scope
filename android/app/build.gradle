@@ -1,5 +1,15 @@
 apply plugin: 'com.android.application'
 
+// Nombre del APK compilado: DotaScope-v<versión de package.json>.apk
+def appVersion = new groovy.json.JsonSlurper().parse(file('../../package.json')).version
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        variant.outputs.each { output ->
+            output.outputFileName.set("DotaScope-v${appVersion}.apk")
+        }
+    }
+}
+
 android {
     namespace = "com.best87.dotascope"
     compileSdk = rootProject.ext.compileSdkVersion
