@@ -120,4 +120,4 @@ hace rollback al anterior. En la campana se ve la versión web y hay botón
 - **Cambios nativos** (icono, permisos, plugins, firma, versión Android):
   requieren APK nueva.
 
-<!-- ota v1.5 -->
+<!-- ota v1.5 redeploy -->
