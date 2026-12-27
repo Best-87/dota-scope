@@ -1,6 +1,7 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.13';
+export const APP_VERSION = '1.8.14';
 export const APP_CHANGELOG: string[] = [
+  'Elige tu sonido de notificación favorito del teléfono desde la campana (requiere APK nueva).',
   'Nuevo sonido de notificación, una marimba suave, y sin tarjeta duplicada de parseo en la partida.',
   'Guía breve en la campana para que Samsung no retrase los avisos con la app cerrada.',
   'Notificaciones con la app cerrada vía Steam: nombre del perfil, héroe, KDA, resultado y horario de la partida.',

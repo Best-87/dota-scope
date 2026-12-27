@@ -492,6 +492,9 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
   useEffect(() => {
     if (!isNativeApp() || !nativeToken || !currentAccountId) return;
     void registerAllProfiles(nativeToken, currentAccountId);
+    const onSound = () => { void registerAllProfiles(nativeToken, currentAccountId); };
+    window.addEventListener('dotascope-sound-changed', onSound);
+    return () => window.removeEventListener('dotascope-sound-changed', onSound);
   }, [nativeToken, currentAccountId]);
 
   const markRead = useCallback(

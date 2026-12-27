@@ -6,7 +6,8 @@ export const FIRESTORE_PROJECT_ID = 'dotascope-56879';
 // Clave pública de cliente (la misma de google-services.json, no es secreta).
 export const FIREBASE_API_KEY = 'AIzaSyDuGfLrYPkOgFYJ2trfOk9oXdcyZwu2S2s';
 
-const REGISTRY_KEY = 'dotascope_device_registered_v3';
+const REGISTRY_KEY = 'dotascope_device_registered_v4';
+import { loadSoundPreference } from './soundPreference';
 const PROFILES_KEY = 'dotascope_registered_profiles';
 const REFRESH_KEY = 'dotascope_registry_refreshed_at';
 /** Perfiles (propio + amigos agregados) que deben recibir notificaciones en este dispositivo. */
@@ -39,12 +40,13 @@ export async function tokenHash(token: string): Promise<string> {
     .join('');
 }
 
-export function buildDeviceDocument(token: string, steamId: number, now = new Date()) {
+export function buildDeviceDocument(token: string, steamId: number, now = new Date(), channelId = loadSoundPreference().channelId) {
   return {
     fields: {
       token: { stringValue: token },
       steamId: { stringValue: String(steamId) },
       platform: { stringValue: 'android' },
+      channelId: { stringValue: channelId },
       updatedAt: { timestampValue: now.toISOString() },
     },
   };
@@ -71,17 +73,28 @@ export async function registerDevice(token: string, steamId: number, force = fal
   try {
     setStatus({ state: 'registering' });
     const hash = await tokenHash(`${token}:${steamId}`);
-    const marker = `${hash}:${steamId}`;
+    const marker = `${hash}:${steamId}:${loadSoundPreference().channelId}`;
     const markers = new Set((localStorage.getItem(REGISTRY_KEY) || '').split(',').filter(Boolean));
     if (!force && markers.has(marker)) {
       setStatus({ state: 'registered', at: Date.now() });
       return true;
     }
-    const res = await fetch(deviceDocumentUrl(hash), {
+    let res = await fetch(deviceDocumentUrl(hash), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(buildDeviceDocument(token, steamId)),
     });
+    if (res.status === 403) {
+      // Reglas Firestore aún sin channelId: registrar sin el campo (el push
+      // usa el canal por defecto) hasta que se publiquen las reglas nuevas.
+      const legacy = buildDeviceDocument(token, steamId) as { fields: Record<string, unknown> };
+      delete legacy.fields.channelId;
+      res = await fetch(deviceDocumentUrl(hash), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(legacy),
+      });
+    }
     if (!res.ok) {
       let detail = '';
       try {

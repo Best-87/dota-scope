@@ -26,3 +26,16 @@ test('URL del documento en el proyecto correcto', () => {
   const url = deviceDocumentUrl('deadbeef');
   assert.ok(url.includes('projects/dotascope-56879/databases/(default)/documents/devices/deadbeef'));
 });
+
+import { channelIdForUri, preferenceFor } from '../src/native/soundPreference';
+test('canal por sonido elegido', () => {
+  assert.equal(preferenceFor('marimba').channelId, 'dotascope_alerts_v4');
+  assert.equal(preferenceFor('system').channelId, 'dotascope_system_v1');
+  assert.equal(preferenceFor('silent').channelId, 'dotascope_silent_v1');
+  const a = channelIdForUri('content://media/internal/audio/media/10');
+  assert.equal(a, channelIdForUri('content://media/internal/audio/media/10'));
+  assert.notEqual(a, channelIdForUri('content://media/internal/audio/media/11'));
+  assert.match(a, /^dotascope_custom_[a-z0-9]+$/);
+  const doc = buildDeviceDocument('abc123', 86745912, new Date(), a);
+  assert.equal(doc.fields.channelId.stringValue, a);
+});

@@ -9,6 +9,7 @@ import {
 import { formatTimeAgo } from '../../utils/formatting';
 import { getOtaStatus, onOtaStatus, applyOtaUpdate, dismissOtaUpdate, type OtaStatus } from '../../native/ota';
 import { APP_VERSION } from '../../version';
+import { loadSoundPreference, pickPhoneSound, setSoundMode, type SoundPreference } from '../../native/soundPreference';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -97,6 +98,7 @@ export const NotificationPanel: React.FC = () => {
   const [open, setOpen] = useState(false);
   const [showPrefs, setShowPrefs] = useState(false);
   const [ota, setOta] = useState<OtaStatus>(getOtaStatus());
+  const [soundPref, setSoundPref] = useState<SoundPreference>(() => loadSoundPreference());
   useEffect(() => onOtaStatus(setOta), []);
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -296,6 +298,26 @@ export const NotificationPanel: React.FC = () => {
                   className="accent-[#D6AD55] w-4 h-4"
                 />
               </label>
+              {isNativeApp && (
+                <div className="pt-1">
+                  <div className="flex items-center justify-between text-white/75">
+                    <span>Sonido de aviso</span>
+                    <span className="text-[11px] text-[#D6AD55] truncate max-w-[150px]">
+                      {soundPref.mode === 'custom' ? soundPref.title : soundPref.mode === 'system' ? 'Del sistema' : soundPref.mode === 'silent' ? 'Silencio' : 'Marimba DotaScope'}
+                    </span>
+                  </div>
+                  <div className="flex gap-1.5 mt-2">
+                    <button type="button" onClick={() => void pickPhoneSound().then((r) => { if (r) setSoundPref(r); })}
+                      className="flex-1 rounded-lg bg-[#D6AD55] text-black text-[11px] font-bold py-1.5">Elegir del teléfono</button>
+                    <button type="button" onClick={() => void setSoundMode('marimba').then(setSoundPref)}
+                      className="rounded-lg border border-white/15 text-white/70 text-[11px] font-semibold px-2 py-1.5">Marimba</button>
+                    <button type="button" onClick={() => void setSoundMode('system').then(setSoundPref)}
+                      className="rounded-lg border border-white/15 text-white/70 text-[11px] font-semibold px-2 py-1.5">Sistema</button>
+                    <button type="button" onClick={() => void setSoundMode('silent').then(setSoundPref)}
+                      className="rounded-lg border border-white/15 text-white/70 text-[11px] font-semibold px-2 py-1.5">Silencio</button>
+                  </div>
+                </div>
+              )}
               <label className="flex items-center justify-between text-white/75 cursor-pointer">
                 <span>Vibración</span>
                 <input

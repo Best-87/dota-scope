@@ -89,7 +89,8 @@ async function listDevices(sa, token) {
       const t = doc.fields?.token?.stringValue;
       const steamId = Number(doc.fields?.steamId?.integerValue ?? doc.fields?.steamId?.stringValue);
       const updatedAt = Date.parse(doc.fields?.updatedAt?.timestampValue || doc.updateTime || '') || 0;
-      if (t && steamId > 0) devices.push({ name: doc.name, token: t, steamId: String(steamId), updatedAt });
+      const channelId = doc.fields?.channelId?.stringValue;
+      if (t && steamId > 0) devices.push({ name: doc.name, token: t, steamId: String(steamId), updatedAt, channelId: /^[a-z0-9_]{3,64}$/.test(channelId || '') ? channelId : 'dotascope_alerts_v4' });
     }
     pageToken = data.nextPageToken || '';
   } while (pageToken);
@@ -108,8 +109,8 @@ async function sendPush(sa, token, devices, title, body, data) {
         notification: { title, body },
         data,
         android: { priority: 'high', ttl: '86400s', collapse_key: data.tag || 'dotascope',
-          notification: { icon: 'ic_stat_icon', color: '#D6AD55', channel_id: 'dotascope_alerts_v4',
-            tag: data.tag || 'dotascope', sound: 'dotascope_marimba', default_vibrate_timings: true,
+          notification: { icon: 'ic_stat_icon', color: '#D6AD55', channel_id: device.channelId || 'dotascope_alerts_v4',
+            tag: data.tag || 'dotascope', ...(device.channelId && device.channelId !== 'dotascope_alerts_v4' ? {} : { sound: 'dotascope_marimba' }), default_vibrate_timings: true,
             visibility: 'PUBLIC', click_action: 'FCM_PLUGIN_ACTIVITY' } },
       } }),
     });

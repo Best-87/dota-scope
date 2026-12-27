@@ -2,6 +2,10 @@
 
 Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más reciente en `ota/latest.json` y la app la muestra antes de actualizar.
 
+## 1.8.14 — 2026-12-27
+
+- Selector de sonido de notificación: elige cualquier sonido del teléfono con el selector nativo de Android, o marimba DotaScope, sonido del sistema o silencio, desde la campana. El canal elegido se registra en Firestore para que el push con la app cerrada suene igual (requiere APK nueva y publicar las reglas Firestore actualizadas).
+
 ## 1.8.13 — 2026-12-27
 
 - Nuevo sonido de notificación (marimba suave Sol→Do, canal v4; requiere APK nueva para el sonido nativo).
