@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { CustomSelect, MobileTabSelect } from '../common/CustomSelect';
+import ItemLinkedText from '../common/ItemLinkedText';
 import {
   AlertTriangle,
   Flame,
@@ -830,7 +831,7 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
                   {aiAnalysis.perRoleAdvice.map((item, i) => (
                     <div key={i} className="bg-[#0d0b09]/60 border border-[#D6AD55]/18 rounded-xl p-3 space-y-1.5">
                       <div className="text-xs font-bold text-red-400 font-mono">{item.role}</div>
-                      <p className="text-[11px] text-gray-300 leading-relaxed">{item.advice}</p>
+                      <p className="text-[11px] text-gray-300 leading-relaxed"><ItemLinkedText text={item.advice} /></p>
                     </div>
                   ))}
                 </div>
@@ -846,7 +847,7 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
                   {aiAnalysis.generalTips.map((tip, i) => (
                     <div key={i} className="flex items-start gap-3 bg-sky-950/20 border border-sky-500/20 rounded-xl px-4 py-2.5">
                       <ChevronRight className="w-4 h-4 text-sky-400 flex-shrink-0 mt-0.5" />
-                      <p className="text-xs sm:text-sm text-gray-300 leading-relaxed">{tip}</p>
+                      <p className="text-xs sm:text-sm text-gray-300 leading-relaxed"><ItemLinkedText text={tip} /></p>
                     </div>
                   ))}
                 </div>

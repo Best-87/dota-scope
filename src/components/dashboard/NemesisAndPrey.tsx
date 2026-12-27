@@ -4,6 +4,7 @@ import { Skull, Trophy, Calendar, ChevronRight } from 'lucide-react';
 import { getHeroes } from '../../api/opendota';
 import type { HeroStats } from '../../api/types';
 import HeroIcon from '../common/HeroIcon';
+import ItemLinkedText from '../common/ItemLinkedText';
 import { useConstants } from '../../hooks/useConstants';
 import { resolveHeroPortraitUrl } from '../../utils/formatting';
 
@@ -301,7 +302,7 @@ export const NemesisAndPrey: React.FC<NemesisAndPreyProps> = ({ accountId }) => 
                     {/* Tactical tip */}
                     <div className="mt-2.5 text-[11px] text-slate-400 leading-relaxed">
                       <span className="text-amber-400 font-bold">Consejo: </span>
-                      {tip}
+                      <ItemLinkedText text={tip} />
                     </div>
                   </div>
                 )}

@@ -30,6 +30,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { getItemConstants } from '../api/opendota';
+import { useSearchParams } from 'react-router-dom';
 
 // ─── API & TYPE DEFINITIONS ──────────────────────────────────────────────────
 
@@ -1174,7 +1175,9 @@ export const ItemsDatabasePage: React.FC = () => {
 
   // Filters & Search
   const [selectedCategory, setSelectedCategory] = useState<CategoryId>('all');
-  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [searchParams] = useSearchParams();
+  const [searchQuery, setSearchQuery] = useState<string>(() => searchParams.get('q') ?? '');
+  useEffect(()=>{const q=searchParams.get('q'); if(q) setSearchQuery(q);},[searchParams]);
   const [sortBy, setSortBy] = useState<'cost_asc' | 'cost_desc' | 'name_asc' | 'name_desc'>('cost_desc');
   const [onlyComponents, setOnlyComponents] = useState<boolean>(false);
   const [onlyBasics, setOnlyBasics] = useState<boolean>(false);

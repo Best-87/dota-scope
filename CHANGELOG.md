@@ -2,6 +2,10 @@
 
 Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más reciente en `ota/latest.json` y la app la muestra antes de actualizar.
 
+## 1.8.27 — 2026-12-27
+
+- Los nombres de ítems en consejos y tips del coach (Spirit Vessel, Eye of Skadi, Silver Edge y más) ahora son enlaces dorados que abren la Base de Ítems buscando ese objeto.
+
 ## 1.8.26 — 2026-12-27
 
 - Fase 2 de pulido visual Dark Fantasy: cabecera de Perfil más cinematográfica con mayor protagonismo del arte del héroe, Battle Report sin azul decorativo, tarjetas de Mis Héroes más elegantes y unificación de tarjetas, sombras y dorado en las seis secciones. Sin cambios de datos ni funciones.
