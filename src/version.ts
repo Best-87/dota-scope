@@ -1,6 +1,7 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.24';
+export const APP_VERSION = '1.8.25';
 export const APP_CHANGELOG: string[] = [
+  'El apartado Más ahora se abre a pantalla completa, como Dota 2 Hub, con tarjetas por secciones.',
   'Corregida la campana: el panel de notificaciones vuelve a abrir a pantalla completa en móvil y como panel en PC.',
   'Notificaciones a pantalla completa estilo iFood, con identidad DotaScope: imagen del héroe, título, tiempo a la derecha y ajustes por secciones con interruptores.',
   'Cabecera más clara: tu foto de perfil actual con lupa para cambiar de jugador, sin botón de refrescar innecesario.',

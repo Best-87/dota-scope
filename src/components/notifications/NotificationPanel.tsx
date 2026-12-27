@@ -66,22 +66,22 @@ const Toggle: React.FC<{ checked: boolean; onChange: (v: boolean) => void; label
     aria-checked={checked}
     aria-label={label}
     onClick={() => onChange(!checked)}
-    className={`relative h-8 w-[52px] shrink-0 rounded-full transition-colors ${checked ? 'bg-[#D6AD55]' : 'bg-white/15'}`}
+    className={`relative h-[22px] w-[40px] shrink-0 rounded-full border transition-all duration-200 ${checked ? 'bg-[#D6AD55]/90 border-[#ECCA7D]/60 shadow-[0_0_10px_rgba(214,173,85,0.25)]' : 'bg-white/[0.08] border-white/15'}`}
   >
-    <span className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all ${checked ? 'left-[24px]' : 'left-1'}`} />
+    <span className={`absolute top-[2px] h-4 w-4 rounded-full shadow transition-all duration-200 ${checked ? 'left-[21px] bg-[#171208]' : 'left-[3px] bg-white/70'}`} />
   </button>
 );
 
 const PrefRow: React.FC<{ label: string; checked: boolean; onChange: (v: boolean) => void }> = ({ label, checked, onChange }) => (
-  <div className="flex items-center justify-between gap-3 py-3">
-    <span className="text-[15px] text-white/90">{label}</span>
+  <div className="flex items-center justify-between gap-4 py-2.5 min-h-[40px]">
+    <span className="text-sm text-white/85 leading-snug">{label}</span>
     <Toggle checked={checked} onChange={onChange} label={label} />
   </div>
 );
 
 const Section: React.FC<{ title: string; desc?: string; children: React.ReactNode }> = ({ title, desc, children }) => (
-  <section className="border-b border-white/[0.07] px-5 py-5">
-    <h3 className="text-[17px] font-bold text-white">{title}</h3>
+  <section className="border-b border-white/[0.07] px-5 py-4">
+    <h3 className="text-[15px] font-bold text-[#ECCA7D] tracking-wide">{title}</h3>
     {desc && <p className="mt-1 text-sm leading-relaxed text-white/50">{desc}</p>}
     <div className="mt-1 divide-y divide-white/[0.05]">{children}</div>
   </section>

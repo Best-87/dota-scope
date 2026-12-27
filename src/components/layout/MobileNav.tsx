@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { NavLink, useParams, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -173,84 +174,35 @@ export const MobileNav: React.FC = () => {
 
   return (
     <>
-      {/* Backdrop overlay */}
-      {isOpen && (
-        <div
-          className="sm:hidden fixed inset-0 z-40 bg-black/80 backdrop-blur-sm transition-opacity"
-          aria-hidden="true"
-          data-swipe-block-open
-        />
-      )}
-
-      {/* Drawer Bottom Sheet */}
-      <div
-        ref={sheetRef}
-        className={`sm:hidden fixed left-0 right-0 bottom-0 z-50 bg-[#0E0C0A] border-t border-[#D6AD55]/35 rounded-t-3xl shadow-2xl transition-transform duration-300 ease-out max-h-[85vh] flex flex-col ${
-          isOpen ? 'translate-y-0' : 'translate-y-full'
-        }`}
-      >
-        <div className="flex items-center justify-between px-4 pt-4 pb-2.5 border-b border-white/[0.08]">
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse shadow-sm shadow-amber-500/50" />
-            <h3 className="text-xs font-black text-amber-300 uppercase tracking-widest font-mono">
-              Centro de Módulos
-            </h3>
-          </div>
-          <button
-            onClick={() => setIsOpen(false)}
-            className="p-1.5 rounded-xl bg-white/[0.05] border border-white/10 text-slate-400 hover:text-white transition"
-            aria-label="Cerrar"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="overflow-y-auto p-3 space-y-4 pb-8">
-          {menuSections.map((section) => (
-            <div key={section.title}>
-              <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-1 mb-2 font-mono">
-                {section.title}
-              </div>
-              <div className="space-y-1.5">
-                {section.items.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <NavLink
-                      key={item.label}
-                      to={item.to}
-                      onClick={() => setIsOpen(false)}
-                      className={({ isActive }) =>
-                        `flex items-center justify-between p-3 rounded-2xl border transition group ${
-                          item.disabled
-                            ? 'opacity-35 cursor-not-allowed pointer-events-none border-transparent bg-white/[0.02]'
-                            : isActive && item.to !== '/'
-                            ? 'bg-amber-500/15 border-amber-500/40 text-amber-200 shadow-md'
-                            : 'bg-[#171310]/95 hover:bg-[#201912] border-[#D6AD55]/15 text-slate-300'
-                        }`
-                      }
-                    >
-                      <div className="flex items-center gap-3.5 min-w-0">
-                        <div className="w-9 h-9 rounded-xl bg-[#0B0A08] border border-[#D6AD55]/25 flex items-center justify-center flex-shrink-0 group-hover:border-amber-500/40 transition">
-                          <Icon className="w-4 h-4 text-amber-400" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold truncate">
-                            {item.label}
-                          </div>
-                          <div className="text-[11px] text-slate-400 truncate mt-0.5">
-                            {item.description}
-                          </div>
-                        </div>
-                      </div>
-                      <ChevronRight className="w-4 h-4 text-slate-600 group-hover:text-amber-400 transition flex-shrink-0 ml-2" />
-                    </NavLink>
-                  );
-                })}
-              </div>
+      {isOpen && createPortal(
+        <div ref={sheetRef} role="dialog" aria-modal="true" aria-label="Centro de Módulos" data-swipe-block-open className="sm:hidden fixed inset-0 z-[80] flex flex-col bg-[#0D0A07]">
+          <div className="flex items-center justify-between px-4 pt-5 pb-3 border-b border-[#D6AD55]/20">
+            <div>
+              <h3 className="text-lg font-black text-[#ECCA7D] uppercase tracking-wide">Centro de Módulos</h3>
+              <p className="text-xs text-slate-400 mt-0.5">Herramientas y recursos para mejorar tu juego</p>
             </div>
-          ))}
-        </div>
-      </div>
+            <button onClick={() => setIsOpen(false)} className="p-2 rounded-xl bg-white/[0.05] border border-white/10 text-slate-300" aria-label="Cerrar"><X className="w-5 h-5" /></button>
+          </div>
+          <div className="flex-1 overflow-y-auto p-4 space-y-6 pb-24">
+            {menuSections.map((section) => (
+              <div key={section.title}>
+                <div className="text-[11px] font-black text-slate-400 uppercase tracking-widest px-1 mb-3">{section.title}</div>
+                <div className="grid grid-cols-2 gap-3">
+                  {section.items.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <NavLink key={item.label} to={item.to} onClick={() => setIsOpen(false)} className={({ isActive }) => `flex flex-col items-center text-center gap-2 p-4 rounded-2xl border transition min-h-[132px] justify-center ${isActive ? 'bg-amber-500/15 border-amber-500/40 text-amber-200' : 'bg-[#171310]/95 border-[#D6AD55]/20 text-slate-200'}`}>
+                        <div className="w-11 h-11 rounded-full bg-[#0B0A08] border border-[#D6AD55]/35 flex items-center justify-center"><Icon className="w-5 h-5 text-amber-400" /></div>
+                        <div className="text-xs font-black uppercase tracking-wide leading-tight">{item.label}</div>
+                        <div className="text-[11px] text-slate-400 leading-snug">{item.description}</div>
+                      </NavLink>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>, document.body)}
 
       {/* Fixed Bottom Navigation Bar */}
       <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0B0A08]/96 backdrop-blur-xl border-t border-[#D6AD55]/25 py-1 px-1.5 shadow-2xl">

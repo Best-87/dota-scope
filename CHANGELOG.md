@@ -2,6 +2,11 @@
 
 Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más reciente en `ota/latest.json` y la app la muestra antes de actualizar.
 
+## 1.8.25 — 2026-12-27
+
+- El apartado Más / Centro de Módulos ahora se abre a pantalla completa en móvil (portal al body), como Dota 2 Hub: título, secciones Principal / Dota 2 Hub / Aprender y Tácticas en tarjetas, misma navegación.
+- Interruptores de Gestionar notificaciones más pequeños y elegantes, oscuro/dorado, filas alineadas.
+
 ## 1.8.24 — 2026-12-27
 
 - Corregida la campana que no abría nada: el panel fijo quedaba atrapado dentro del header con backdrop-blur; ahora se renderiza en un portal al body, pantalla completa en móvil y panel en PC.
