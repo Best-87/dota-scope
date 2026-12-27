@@ -119,3 +119,5 @@ hace rollback al anterior. En la campana se ve la versión web y hay botón
   reinstalar.
 - **Cambios nativos** (icono, permisos, plugins, firma, versión Android):
   requieren APK nueva.
+
+<!-- ota v1.5 -->
