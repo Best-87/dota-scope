@@ -189,25 +189,25 @@ export const MobileNav: React.FC = () => {
     <>
       {isOpen && createPortal(
         <div ref={sheetRef} role="dialog" aria-modal="true" aria-label="Centro de Módulos" data-swipe-block-open className="fixed inset-0 z-[80] flex flex-col bg-[#0D0A07]">
-          <div className="flex items-center justify-between px-4 pt-5 pb-3 border-b border-[#D6AD55]/20">
+          <div className="flex items-center justify-between px-4 pt-4 pb-2.5 border-b border-[#D6AD55]/20">
             <div>
-              <h3 className="text-lg font-black text-[#ECCA7D] uppercase tracking-wide">Centro de Módulos</h3>
+              <h3 className="text-base font-black text-[#ECCA7D] uppercase tracking-wide">Centro de Módulos</h3>
               <p className="text-xs text-slate-400 mt-0.5">Herramientas y recursos para mejorar tu juego</p>
             </div>
             <button onClick={() => setIsOpen(false)} className="p-2 rounded-xl bg-white/[0.05] border border-white/10 text-slate-300" aria-label="Cerrar"><X className="w-5 h-5" /></button>
           </div>
-          <div className="flex-1 overflow-y-auto p-4 space-y-6 pb-24">
+          <div className="flex-1 overflow-y-auto p-3 space-y-4 pb-20">
             {menuSections.map((section) => (
               <div key={section.title}>
-                <div className="text-[11px] font-black text-slate-400 uppercase tracking-widest px-1 mb-3">{section.title}</div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="text-[11px] font-black text-slate-400 uppercase tracking-widest px-1 mb-2">{section.title}</div>
+                <div className="grid grid-cols-2 gap-2.5">
                   {section.items.map((item) => {
                     const Icon = item.icon;
                     return (
-                      <NavLink key={item.label} to={item.to} onClick={() => setIsOpen(false)} className={({ isActive }) => `flex flex-col items-center text-center gap-2 p-4 rounded-2xl border transition min-h-[132px] justify-center ${isActive ? 'bg-amber-500/15 border-amber-500/40 text-amber-200' : 'bg-[#171310]/95 border-[#D6AD55]/20 text-slate-200'}`}>
-                        <div className="w-11 h-11 rounded-full bg-[#0B0A08] border border-[#D6AD55]/35 flex items-center justify-center"><Icon className="w-5 h-5 text-amber-400" /></div>
+                      <NavLink key={item.label} to={item.to} onClick={() => setIsOpen(false)} className={({ isActive }) => `flex flex-col items-center text-center gap-1.5 p-3 rounded-2xl border transition min-h-[104px] justify-center ${isActive ? 'bg-amber-500/15 border-amber-500/40 text-amber-200' : 'bg-[#171310]/95 border-[#D6AD55]/20 text-slate-200'}`}>
+                        <div className="w-9 h-9 rounded-full bg-[#0B0A08] border border-[#D6AD55]/35 flex items-center justify-center"><Icon className="w-[18px] h-[18px] text-amber-400" /></div>
                         <div className="text-xs font-black uppercase tracking-wide leading-tight">{item.label}</div>
-                        <div className="text-[11px] text-slate-400 leading-snug">{item.description}</div>
+                        <div className="text-[10.5px] text-slate-400 leading-snug line-clamp-2">{item.description}</div>
                       </NavLink>
                     );
                   })}

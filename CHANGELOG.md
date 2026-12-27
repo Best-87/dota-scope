@@ -2,6 +2,10 @@
 
 Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más reciente en `ota/latest.json` y la app la muestra antes de actualizar.
 
+## 1.8.34 — 2026-12-27
+
+- Tarjetas de Más más pequeñas, como las de Dota 2 Hub (104px, iconos y espacios compactos): «Cambios recientes» se ve sin bajar tanto.
+
 ## 1.8.33 — 2026-12-27
 
 - Fase 3, auditoría y rendimiento: Análisis Pro carga diferido también desde Perfil (JS inicial 536→477 KB, gzip 159,5→144,0 KB), avatares pro solo si faltan en caché, cambiar la query ya no remonta la pantalla, fuentes recortadas con preconnect, imágenes con decoding async, skeleton Dark Fantasy y microinteracciones con reduced-motion.

@@ -1,6 +1,7 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.33';
+export const APP_VERSION = '1.8.34';
 export const APP_CHANGELOG: string[] = [
+  'Tarjetas de Más más pequeñas, como las de Dota 2 Hub: «Cambios recientes» ya no queda escondido abajo.',
   'Fase 3: la app abre más rápido (JS inicial 536→477 KB), Análisis carga solo cuando lo abres, menos consultas repetidas y transiciones más fluidas.',
   'Cambios recientes rediseñado estilo timeline: versiones expandibles, insignia Instalada, Novedades y Correcciones con conteos y botón Actualizar abajo.',
   'Sin banner flotante: la actualización avisa por la barra de estado y queda en NOTIFICACIONES; tócala y decide en Más → Cambios recientes con el botón Actualizar.',
