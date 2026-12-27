@@ -2,7 +2,6 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   User,
-  TrendingUp,
   Flame,
   ShieldAlert,
   ArrowRight,
@@ -41,7 +40,7 @@ const NemesisAndPrey = React.lazy(() => import('../components/dashboard/NemesisA
 const ProfileHistoryTab = React.lazy(() => import('../components/profile/ProfileHistoryTab'));
 const AnalysisPage = React.lazy(() => import('./AnalysisPage'));
 import { useConstants } from '../hooks/useConstants';
-import { detectSoloMatchPosition, POSITION_LABELS, heroPositionLabel } from '../utils/positionDetector';
+import { heroPositionLabel } from '../utils/positionDetector';
 import { aggregatePeriod } from '../utils/last7Days';
 import { fetchHeroesWithFallback, inPeriod, periodLabel, type PeriodDays } from '../utils/periodFallback';
 
@@ -224,33 +223,6 @@ export const ProfilePage: React.FC = () => {
   }, [recentHeroes]);
 
   // Rendimiento por rol usando el detector unificado de posiciones (Pos 1–5)
-  const rolePerf = useMemo(() => {
-    const acc: Record<number, { wins: number; games: number; kda: number[] }> = {};
-    for (const m of matches) {
-      const detected = detectSoloMatchPosition(m);
-      const role = detected.position;
-      if (!role) continue;
-      if (!acc[role]) acc[role] = { wins: 0, games: 0, kda: [] };
-      if (didWin(m.player_slot, m.radiant_win)) acc[role].wins++;
-      acc[role].games++;
-      if (m.deaths === 0) {
-        acc[role].kda.push(m.kills + m.assists);
-      } else {
-        acc[role].kda.push((m.kills + m.assists) / m.deaths);
-      }
-    }
-    return Object.entries(acc)
-      .filter(([, v]) => v.games >= 3)
-      .map(([roleStr, v]) => {
-        const role = Number(roleStr) as 1 | 2 | 3 | 4 | 5;
-        const wr = Math.round((v.wins / v.games) * 100);
-        const avgKda = v.kda.length > 0
-          ? (v.kda.reduce((s, x) => s + x, 0) / v.kda.length).toFixed(2)
-          : '0.00';
-        return { role, label: POSITION_LABELS[role]?.name || `Rol ${role}`, wr, games: v.games, wins: v.wins, avgKda };
-      })
-      .sort((a, b) => b.games - a.games);
-  }, [matches]);
 
   // Top héroes con métricas medias de GPM, XPM y KDA (desde matches recientes)
   const topHeroesExtended = useMemo(() => {
@@ -457,43 +429,10 @@ export const ProfilePage: React.FC = () => {
             );
           })()}
 
-          {/* Rendimiento por Posición — Prototipo Dark Fantasy */}
-          {rolePerf.length > 0 && (
+          {/* Tus héroes más jugados */}
+          {(
             <div className="order-3 space-y-3 lg:space-y-4">
-              <div className="grid grid-cols-1 xl:grid-cols-[1.55fr_1fr] gap-4 items-stretch">
-              <div className="df-card rounded-2xl p-5 sm:p-6 lg:p-4 shadow-xl space-y-4 lg:space-y-3">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-2">
-                    <TrendingUp className="w-4 h-4 text-[#D6AD55]" />
-                    <h2 className="df-section-title">
-                      Rendimiento por posición
-                    </h2>
-                    <span className="text-xs text-[#A6A09A] font-mono">(mín. 3 partidas)</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setMainTab('battlereport')}
-                    className="text-xs font-bold text-[#D6AD55] hover:text-[#f0cb7a] transition"
-                  >
-                    Ver en Battle Report →
-                  </button>
-                </div>
-
-                {(() => {
-                  const ranked = [...rolePerf].sort((a,b)=>b.wr-a.wr || b.games-a.games);
-                  const best = ranked[0]; const worst = ranked.length>1 ? ranked[ranked.length-1] : null;
-                  return (
-                    <div className="space-y-2.5">
-                      {best && <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-400/20 bg-emerald-400/[0.04] px-4 py-3"><span className="text-sm text-[#D8D2C6]">🏆 Mejor posición: <b className="text-[#F4F0E8]">Pos {best.role} · {best.label}</b></span><span className="font-mono font-black text-emerald-400">{best.wr}% <span className="text-[11px] text-[#A6A09A] font-normal">({best.games})</span></span></div>}
-                      {worst && <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-400/20 bg-rose-400/[0.04] px-4 py-3"><span className="text-sm text-[#D8D2C6]">⚠️ A mejorar: <b className="text-[#F4F0E8]">Pos {worst.role} · {worst.label}</b></span><span className="font-mono font-black text-rose-400">{worst.wr}% <span className="text-[11px] text-[#A6A09A] font-normal">({worst.games})</span></span></div>}
-                      <p className="text-xs text-[#8F887E]">Detalle completo por línea en Battle Report.</p>
-                    </div>
-                  );
-                })()}
-              </div>
-
-
-              {/* Tus héroes más jugados (datos reales de playerHeroes) */}
+              <div className="grid grid-cols-1 gap-4 items-stretch">
               <div className="df-card rounded-2xl p-5 sm:p-6 lg:p-4 shadow-xl space-y-4 lg:space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="df-section-title">Tus héroes más jugados</h2>
