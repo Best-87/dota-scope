@@ -2,6 +2,12 @@
 
 Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más reciente en `ota/latest.json` y la app la muestra antes de actualizar.
 
+## 1.8.7 — 2026-12-27
+
+- Las notificaciones ahora son solo de tu perfil: ver a otro jugador (pro, historial o búsqueda) ya no registra tu dispositivo para sus partidas.
+- Ya no llegan avisos de partidas antiguas: línea base silenciosa y solo eventos de las últimas 24 horas.
+- El servidor limpia registros duplicados o abandonados del mismo dispositivo.
+
 ## 1.8.6 — 2026-12-27
 
 - Las tarjetas de los mejores del mundo ahora muestran la foto real de cada jugador, cargada desde OpenDota.

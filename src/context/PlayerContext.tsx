@@ -19,6 +19,7 @@ export interface PlayerHistoryEntry {
 }
 
 const STORAGE_KEY = 'dotascope_account_id';
+const OWN_STORAGE_KEY = 'dotascope_own_account_id';
 const HISTORY_KEY = 'dota_player_history';
 const MAX_HISTORY = 5;
 
@@ -60,6 +61,8 @@ export interface PlayerContextValue {
   loading: boolean;
   error: Error | null;
   setAccountId: (id: number) => void;
+  ownAccountId: number | null;
+  setOwnAccountId: (id: number) => void;
   refetchPlayer: () => Promise<void>;
   refreshPlayer: () => Promise<void>;
   // History
@@ -93,6 +96,20 @@ export const PlayerProvider: React.FC<PlayerProviderProps> = ({
     return null;
   });
 
+  const [ownAccountId, setOwnAccountIdState] = useState<number | null>(() => {
+    try {
+      const own = localStorage.getItem(OWN_STORAGE_KEY);
+      if (own && !isNaN(Number(own))) return Number(own);
+      // Migración: la cuenta guardada antes de separar propio/visto era la del
+      // usuario; desde ahora ver otro perfil ya no la pisa.
+      const legacy = localStorage.getItem(STORAGE_KEY);
+      if (legacy && !isNaN(Number(legacy))) {
+        localStorage.setItem(OWN_STORAGE_KEY, legacy);
+        return Number(legacy);
+      }
+    } catch {}
+    return null;
+  });
   const [player, setPlayer] = useState<Player | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<Error | null>(null);
@@ -106,6 +123,12 @@ export const PlayerProvider: React.FC<PlayerProviderProps> = ({
       // Ignore storage errors
     }
   }, []);
+
+  const setOwnAccountId = useCallback((id: number) => {
+    setOwnAccountIdState(id);
+    setAccountId(id);
+    try { localStorage.setItem(OWN_STORAGE_KEY, String(id)); } catch {}
+  }, [setAccountId]);
 
   const clearHistory = useCallback(() => {
     setPlayerHistory([]);
@@ -214,12 +237,14 @@ export const PlayerProvider: React.FC<PlayerProviderProps> = ({
       loading,
       error,
       setAccountId,
+      ownAccountId,
+      setOwnAccountId,
       refetchPlayer,
       refreshPlayer: refetchPlayer,
       playerHistory,
       clearHistory,
     }),
-    [accountId, player, loading, error, setAccountId, refetchPlayer, playerHistory, clearHistory]
+    [accountId, player, loading, error, setAccountId, ownAccountId, setOwnAccountId, refetchPlayer, playerHistory, clearHistory]
   );
 
   return (

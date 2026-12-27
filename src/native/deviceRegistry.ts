@@ -6,7 +6,7 @@ export const FIRESTORE_PROJECT_ID = 'dotascope-56879';
 // Clave pública de cliente (la misma de google-services.json, no es secreta).
 export const FIREBASE_API_KEY = 'AIzaSyDuGfLrYPkOgFYJ2trfOk9oXdcyZwu2S2s';
 
-const REGISTRY_KEY = 'dotascope_device_registered_v2';
+const REGISTRY_KEY = 'dotascope_device_registered_v3';
 
 export type DeviceRegistrationStatus =
   | { state: 'idle' }

@@ -20,6 +20,7 @@ interface PollerState {
   lastChecked: number;
   knownParsed: number[]; // match IDs already seen as parsed
   lastRankTier?: number | null;
+  baselineAt?: number;
 }
 
 function loadState(accountId: number | null): PollerState {
@@ -107,10 +108,26 @@ export function useMatchPoller({
       const state = stateRef.current;
       const newest = matches[0];
 
-      // Detect new matches since last check
+      const fresh = (m: RecentMatch) => {
+        const ended = ((m.start_time || 0) + (m.duration || 0)) * 1000;
+        return ended > 0 && Date.now() - ended < 24 * 60 * 60 * 1000;
+      };
+      if (!state.baselineAt) {
+        // Sin línea base sembrada (p. ej. falló la primera carga): sembrar
+        // en silencio, nunca avisar partidas históricas.
+        state.baselineAt = Date.now();
+        state.lastMatchId = newest.match_id;
+        matches.slice(0, 10).forEach((m) => {
+          if ((m.version ?? 0) > 0 && !state.knownParsed.includes(m.match_id)) state.knownParsed.push(m.match_id);
+        });
+        state.lastChecked = Date.now();
+        saveState(accountId, state);
+        syncPollerStateToSw(accountId, state);
+        return;
+      }
       if (state.lastMatchId !== null && newest.match_id > state.lastMatchId) {
-        const newMatches = matches.filter((m) => m.match_id > (state.lastMatchId ?? 0));
-        newMatches.forEach((m) => onNewMatchRef.current(m));
+        matches.filter((m) => m.match_id > (state.lastMatchId ?? 0) && fresh(m))
+          .forEach((m) => onNewMatchRef.current(m));
       }
 
       // Detect newly parsed matches (version > 0 means parsed by OpenDota)
@@ -118,7 +135,7 @@ export function useMatchPoller({
         const isParsed = typeof m.version === 'number' && m.version > 0;
         if (isParsed && !state.knownParsed.includes(m.match_id)) {
           state.knownParsed.push(m.match_id);
-          onMatchParsedRef.current(m);
+          if (fresh(m)) onMatchParsedRef.current(m);
         }
       });
 
@@ -179,6 +196,7 @@ export function useMatchPoller({
               state.knownParsed.push(m.match_id);
             }
           });
+          state.baselineAt = Date.now();
           state.lastChecked = Date.now();
           saveState(accountId, state);
           syncPollerStateToSw(accountId, state);

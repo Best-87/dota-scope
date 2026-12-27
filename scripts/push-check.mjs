@@ -159,7 +159,8 @@ async function checkAccount(accessToken, accountId, devices, prev) {
     .slice(0, 10)
     .filter((m) => typeof m.version === 'number' && m.version > 0)
     .map((m) => m.match_id);
-  const next = { lastMatchId: latest?.match_id ?? null, rankTier, knownParsed: parsedIds };
+  const next = { lastMatchId: latest?.match_id ?? null, rankTier, knownParsed: parsedIds, baselineAt: prev?.baselineAt || Date.now() };
+  const fresh = (m) => { const e=((m.start_time||0)+(m.duration||0))*1000; return e>0 && Date.now()-e < 24*60*60*1000; };
   console.log('Diagnóstico push:', {
     accountId,
     devices: devices.length,
@@ -167,13 +168,13 @@ async function checkAccount(accessToken, accountId, devices, prev) {
     parsedIds,
     state: prev ? 'previo' : 'línea base',
   });
-  if (!prev) {
+  if (!prev?.baselineAt) {
     console.log(`Primera corrida para ${accountId}: línea base sin notificar.`);
     return next;
   }
 
   const alerts = [];
-  if (latest && prev.lastMatchId && latest.match_id !== prev.lastMatchId) {
+  if (latest && fresh(latest) && prev.lastMatchId && latest.match_id !== prev.lastMatchId) {
     const won = (latest.player_slot < 128) === latest.radiant_win;
     alerts.push({
       title: won ? '⚔️ ¡Victoria registrada!' : '⚔️ Partida finalizada',
@@ -188,7 +189,7 @@ async function checkAccount(accessToken, accountId, devices, prev) {
   }
   if (prev.knownParsed) {
     for (const m of list.slice(0, 10)) {
-      if (typeof m.version === 'number' && m.version > 0 && !prev.knownParsed.includes(m.match_id)) {
+      if (typeof m.version === 'number' && m.version > 0 && fresh(m) && !prev.knownParsed.includes(m.match_id)) {
         alerts.push({
           title: '🔬 ¡Análisis listo!',
           body: `La partida #${m.match_id} ya fue parseada. Toca para verla.`,

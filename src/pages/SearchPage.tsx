@@ -90,7 +90,7 @@ function loadProAvatars(): Record<number, string> {
 export const SearchPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { setAccountId, playerHistory, clearHistory } = usePlayerContext();
+  const { setAccountId, setOwnAccountId, playerHistory, clearHistory } = usePlayerContext();
 
   const [query, setQuery] = useState(searchParams.get('q') || '');
   const [results, setResults] = useState<SearchResult[]>([]);
@@ -133,7 +133,7 @@ export const SearchPage: React.FC = () => {
       }
       const steamAccountId = extractSteamIdFromUrl(fullUrl);
       if (steamAccountId && !isNaN(steamAccountId) && steamAccountId > 0) {
-        setAccountId(steamAccountId);
+        setOwnAccountId(steamAccountId);
         window.history.replaceState({}, '', window.location.pathname);
         navigate(`/profile/${steamAccountId}`);
       }
@@ -143,7 +143,7 @@ export const SearchPage: React.FC = () => {
     void onNativeSteamReturn((url) => {
       const steamAccountId = extractSteamIdFromUrl(url);
       if (steamAccountId && !isNaN(steamAccountId) && steamAccountId > 0) {
-        setAccountId(steamAccountId);
+        setOwnAccountId(steamAccountId);
         navigate(`/profile/${steamAccountId}`);
       }
     }).then((fn) => { cleanup = fn; });
@@ -157,7 +157,7 @@ export const SearchPage: React.FC = () => {
     const parsedId = parsePlayerId(trimmed);
     if (parsedId && !isNaN(Number(parsedId)) && parsedId.length <= 10) {
       const numId = Number(parsedId);
-      setAccountId(numId);
+      setOwnAccountId(numId);
       navigate(`/profile/${numId}`);
       return;
     }

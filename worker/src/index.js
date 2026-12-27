@@ -87,7 +87,8 @@ async function listDevices(sa, token) {
     for (const doc of data.documents || []) {
       const t = doc.fields?.token?.stringValue;
       const steamId = Number(doc.fields?.steamId?.integerValue ?? doc.fields?.steamId?.stringValue);
-      if (t && steamId > 0) devices.push({ name: doc.name, token: t, steamId: String(steamId) });
+      const updatedAt = Date.parse(doc.fields?.updatedAt?.timestampValue || doc.updateTime || '') || 0;
+      if (t && steamId > 0) devices.push({ name: doc.name, token: t, steamId: String(steamId), updatedAt });
     }
     pageToken = data.nextPageToken || '';
   } while (pageToken);
@@ -142,10 +143,15 @@ async function checkAccount(sa, token, accountId, devices, prev) {
   const latest = matches[0] ?? null;
   const rankTier = player?.rank_tier ?? prev?.rankTier ?? null;
   const parsedIds = matches.slice(0, 10).filter((m) => m.version > 0).map((m) => m.match_id);
-  const next = { lastMatchId: latest?.match_id ?? null, rankTier, knownParsed: parsedIds, _rankAt: player ? Date.now() : (prev?._rankAt || 0) };
-  if (!prev) return { ...next, _baseline: true }; // línea base sin notificar
+  const next = { lastMatchId: latest?.match_id ?? null, rankTier, knownParsed: parsedIds,
+    baselineAt: prev?.baselineAt || Date.now(), _rankAt: player ? Date.now() : (prev?._rankAt || 0) };
+  // Sin línea base sembrada (p. ej. OpenDota 429 en los primeros chequeos):
+  // sembrar en silencio. Nunca avisar partidas históricas.
+  if (!prev?.baselineAt) return { ...next, _baseline: true };
+  const fresh = (m) => { const ended = ((m.start_time || 0) + (m.duration || 0)) * 1000;
+    return ended > 0 && Date.now() - ended < 24 * 60 * 60 * 1000; };
   const alerts = [];
-  if (latest && prev.lastMatchId && latest.match_id !== prev.lastMatchId) {
+  if (latest && fresh(latest) && prev.lastMatchId && latest.match_id !== prev.lastMatchId) {
     const won = (latest.player_slot < 128) === latest.radiant_win;
     alerts.push({ title: won ? '⚔️ ¡Victoria registrada!' : '⚔️ Partida finalizada',
       body: `K/D/A ${latest.kills}/${latest.deaths}/${latest.assists} · Toca para ver el análisis.`,
@@ -153,7 +159,7 @@ async function checkAccount(sa, token, accountId, devices, prev) {
   }
   if (prev.knownParsed) {
     for (const m of matches.slice(0, 10)) {
-      if (m.version > 0 && !prev.knownParsed.includes(m.match_id)) {
+      if (m.version > 0 && fresh(m) && !prev.knownParsed.includes(m.match_id)) {
         alerts.push({ title: '🔬 ¡Análisis listo!', body: `La partida #${m.match_id} ya fue parseada. Toca para verla.`,
           data: { tag: `parsed_${m.match_id}`, matchId: String(m.match_id), accountId: String(accountId), route: `/match/${m.match_id}` } });
       }
@@ -177,7 +183,24 @@ async function run(env) {
   let deviceCount = 0;
   try {
     const fsToken = await getAccessToken(sa, 'https://www.googleapis.com/auth/datastore');
-    for (const d of await listDevices(sa, fsToken)) {
+    const all = await listDevices(sa, fsToken);
+    // Limpieza: mismo token registrado para varios perfiles (antes, ver un
+    // perfil ajeno registraba el dispositivo) -> queda el más reciente.
+    // Registros abandonados (>14 días sin actualizar) se borran.
+    const byToken = new Map();
+    for (const d of all) {
+      const cur = byToken.get(d.token);
+      if (!cur || d.updatedAt > cur.updatedAt) byToken.set(d.token, d);
+    }
+    for (const d of all) {
+      const stale = d.updatedAt && Date.now() - d.updatedAt > 14 * 24 * 60 * 60 * 1000;
+      if ((byToken.get(d.token) !== d || stale) && d.name) {
+        await fetch(`https://firestore.googleapis.com/v1/${d.name}`,
+          { method: 'DELETE', headers: { Authorization: `Bearer ${fsToken}` } }).catch(() => {});
+      }
+    }
+    for (const d of byToken.values()) {
+      if (d.updatedAt && Date.now() - d.updatedAt > 14 * 24 * 60 * 60 * 1000) continue;
       deviceCount++;
       if (!byAccount.has(d.steamId)) byAccount.set(d.steamId, []);
       byAccount.get(d.steamId).push(d);
