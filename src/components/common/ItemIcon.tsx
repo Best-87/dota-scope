@@ -64,7 +64,7 @@ export const ItemIcon: React.FC<ItemIconProps> = ({
           alt={displayName}
           onError={() => setHasError(true)}
           className="w-full h-full object-cover"
-          loading="lazy"
+          loading="lazy" decoding="async"
         />
       ) : (
         <span className="text-[10px] text-gray-500 font-mono">

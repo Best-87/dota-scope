@@ -103,7 +103,9 @@ export const SearchPage: React.FC = () => {
   // si falla, la tarjeta muestra iniciales.
   useEffect(() => {
     let cancelled = false;
-    void Promise.allSettled(DEMO_PLAYERS.map(async (p) => {
+    const missing = DEMO_PLAYERS.filter((p) => !loadProAvatars()[p.id]);
+    if (!missing.length) return;
+    void Promise.allSettled(missing.map(async (p) => {
       const player = await getPlayer(p.id);
       return { id: p.id, avatar: player.profile?.avatarfull || player.profile?.avatarmedium || '' };
     })).then((results) => {
@@ -382,7 +384,7 @@ export const SearchPage: React.FC = () => {
             >
               <div className="flex items-center gap-2.5">
                 {proAvatars[p.id] && !brokenAvatars[p.id] ? (
-                  <img src={proAvatars[p.id]} alt={p.name} loading="lazy"
+                  <img src={proAvatars[p.id]} alt={p.name} loading="lazy" decoding="async"
                     onError={() => setBrokenAvatars((prev) => ({ ...prev, [p.id]: true }))}
                     className="w-10 h-10 rounded-lg object-cover border border-white/10 group-hover:border-amber-500/50 flex-shrink-0 transition" />
                 ) : (

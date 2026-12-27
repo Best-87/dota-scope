@@ -408,7 +408,7 @@ const HeroPortrait: React.FC<{
           alt={name}
           onError={() => setError(true)}
           className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-          loading="lazy"
+          loading="lazy" decoding="async"
         />
       ) : (
         <span className="text-xs font-bold text-gray-400 tracking-wider">
@@ -438,7 +438,7 @@ const ItemPortrait: React.FC<{
           alt={name}
           onError={() => setError(true)}
           className="w-full h-full object-cover"
-          loading="lazy"
+          loading="lazy" decoding="async"
         />
       ) : (
         <span className="text-[10px] font-mono text-amber-500">
@@ -496,7 +496,7 @@ const AbilityPortrait: React.FC<{
           alt={name}
           onError={() => setImgSrcIndex((prev) => prev + 1)}
           className="w-full h-full object-cover transition-transform group-hover:scale-105"
-          loading="lazy"
+          loading="lazy" decoding="async"
         />
       ) : (
         <div className="w-full h-full flex flex-col items-center justify-center p-1 bg-gradient-to-br from-sky-950/80 via-slate-900 to-slate-950 border border-sky-500/20 text-center">

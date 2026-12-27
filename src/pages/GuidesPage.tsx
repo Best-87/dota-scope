@@ -84,7 +84,7 @@ export const HeroImage: React.FC<{ heroKey: string; name: string; className?: st
           alt={name}
           onError={() => setError(true)}
           className="w-full h-full object-cover transition-transform hover:scale-105"
-          loading="lazy"
+          loading="lazy" decoding="async"
         />
       ) : (
         <span className="text-xs font-bold text-gray-400">{name.slice(0, 2).toUpperCase()}</span>
@@ -111,7 +111,7 @@ export const ItemImage: React.FC<{ itemKey: string; name: string; className?: st
           alt={name}
           onError={() => setError(true)}
           className="w-full h-full object-cover"
-          loading="lazy"
+          loading="lazy" decoding="async"
         />
       ) : (
         <span className="text-[10px] font-bold text-amber-500">{name.slice(0, 2).toUpperCase()}</span>
@@ -453,7 +453,7 @@ const InteractiveDotaMap: React.FC = () => {
             src="./minimap.png"
             alt="Dota 2 Minimap"
             className="w-full h-full object-cover select-none pointer-events-none"
-            loading="lazy"
+            loading="lazy" decoding="async"
           />
 
           {/* Interactive Marker Pins */}

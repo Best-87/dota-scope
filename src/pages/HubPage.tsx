@@ -88,7 +88,7 @@ export const HubPage: React.FC = () => {
           alt=""
           aria-hidden="true"
           className="df-banner-art"
-          loading="lazy"
+          loading="lazy" decoding="async"
           onError={(e) => { e.currentTarget.style.display = 'none'; }}
         />
         <div className="relative z-10 flex items-center gap-4">

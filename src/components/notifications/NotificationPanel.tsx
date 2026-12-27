@@ -106,7 +106,7 @@ const NotificationItem: React.FC<{
       {!notif.read && <span className="absolute left-0 top-0 h-full w-[3px] bg-[#D6AD55]" />}
       <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[#D6AD55]/25 bg-[#171208] text-2xl">
         {img && imgOk ? (
-          <img src={img} alt="" className="h-full w-full object-cover" loading="lazy" onError={() => setImgOk(false)} />
+          <img src={img} alt="" className="h-full w-full object-cover" loading="lazy" decoding="async" onError={() => setImgOk(false)} />
         ) : (
           notifIcon(notif)
         )}

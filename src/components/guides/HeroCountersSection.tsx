@@ -35,7 +35,7 @@ const HeroThumb: React.FC<{ heroKey: string; name: string; className?: string }>
           alt={name}
           onError={() => setError(true)}
           className="w-full h-full object-cover transition-transform hover:scale-105"
-          loading="lazy"
+          loading="lazy" decoding="async"
         />
       ) : (
         <span className="text-xs font-bold text-gray-400">{name.slice(0, 2).toUpperCase()}</span>
@@ -63,7 +63,7 @@ const ItemThumb: React.FC<{ itemKey: string; name: string; className?: string }>
           alt={name}
           onError={() => setError(true)}
           className="w-full h-full object-cover"
-          loading="lazy"
+          loading="lazy" decoding="async"
         />
       ) : (
         <span className="text-[10px] font-bold text-amber-500">{name.slice(0, 2).toUpperCase()}</span>

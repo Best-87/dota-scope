@@ -231,7 +231,7 @@ export const NemesisAndPrey: React.FC<NemesisAndPreyProps> = ({ accountId }) => 
                         src={imgUrl}
                         alt={name}
                         className="w-full h-full object-cover"
-                        loading="lazy"
+                        loading="lazy" decoding="async"
                         onError={(e) => {
                           (e.currentTarget as HTMLImageElement).style.display = 'none';
                         }}
@@ -278,7 +278,7 @@ export const NemesisAndPrey: React.FC<NemesisAndPreyProps> = ({ accountId }) => 
                                   src={cImgUrl || cIconUrl}
                                   alt={cName}
                                   className="w-full h-full object-cover"
-                                  loading="lazy"
+                                  loading="lazy" decoding="async"
                                 />
                               ) : (
                                 <div className="w-full h-full flex items-center justify-center">

@@ -2202,7 +2202,7 @@ export const DraftPage: React.FC = () => {
                             src={heroImg}
                             alt={hero.localized_name}
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                            loading="lazy"
+                            loading="lazy" decoding="async"
                           />
                         </div>
 

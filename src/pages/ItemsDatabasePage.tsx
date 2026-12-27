@@ -843,7 +843,7 @@ export const ItemImage: React.FC<{
           alt={name}
           onError={() => setErrorCount((prev) => prev + 1)}
           className="w-full h-full object-cover transition-transform duration-200"
-          loading="lazy"
+          loading="lazy" decoding="async"
         />
       ) : (
         <div className="flex flex-col items-center justify-center text-amber-500/80 font-bold text-[10px]">
