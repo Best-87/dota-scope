@@ -1,6 +1,7 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.42';
+export const APP_VERSION = '1.8.43';
 export const APP_CHANGELOG: string[] = [
+  '[Web] El icono de rango ahora queda más a la derecha en la cabecera web, al final del bloque de perfil.',
   '[Web] Tu rango ahora se ve en la cabecera web, con la medalla y el nombre del rango a la derecha de tu foto de perfil.',
   '[Web] La notificación de actualización también llega a la web: aviso del navegador y fila en NOTIFICACIONES, una sola vez por versión y sin ventana flotante duplicada. Al tocarla se abre Cambios recientes para decidir cuándo actualizar.',
   '[Web] Cabecera web más limpia: fuera la lupa de cambiar jugador; queda solo la foto y el nombre del perfil actual. En Android se mantiene como estaba.',

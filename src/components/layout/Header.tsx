@@ -81,7 +81,7 @@ export const Header: React.FC = () => {
 
   return (
     <header ref={headerRef} className="sticky top-0 z-30 bg-[#0B0A08]/94 backdrop-blur-xl border-b border-[#D6AD55]/22 px-3 lg:px-6 py-2 transition-all shadow-lg shadow-black/50">
-      <div className="max-w-[1500px] mx-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-2 sm:gap-4">
+      <div className={`${isNative ? 'max-w-[1500px] mx-auto' : 'max-w-none'} flex flex-wrap items-center justify-between gap-x-2 gap-y-2 sm:gap-4`}>
         {/* Brand / Logo - High Polish Gaming Logo */}
         <Link
           to={accountId ? `/profile/${accountId}` : '/search'}
@@ -226,13 +226,13 @@ export const Header: React.FC = () => {
               ) : (
                 <span className="flex items-center justify-center w-8 h-8 rounded-[9px] bg-[#D6AD55]/15 text-[#ECCA7D] flex-shrink-0"><User className="w-4 h-4" /></span>
               )}
-              <span className="relative flex items-center justify-center w-8 h-8 flex-shrink-0" title={rankName} aria-label={`Rango: ${rankName}`}>
-                <img src={rankMedal.iconUrl} alt="" aria-hidden="true" className="w-8 h-8 object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]" />
-                {rankMedal.starUrl && <img src={rankMedal.starUrl} alt="" aria-hidden="true" className="absolute inset-0 m-auto w-8 h-8 object-contain pointer-events-none" />}
-              </span>
               <span className="hidden sm:flex min-w-0 flex-col leading-tight">
                 <span className="text-xs font-bold truncate">{player?.profile?.personaname || accountId || 'Sin perfil'}</span>
                 <span className="text-[10px] font-extrabold text-[#D6AD55] truncate">{rankName}</span>
+              </span>
+              <span className="relative ml-auto flex items-center justify-center w-8 h-8 flex-shrink-0" title={rankName} aria-label={`Rango: ${rankName}`}>
+                <img src={rankMedal.iconUrl} alt="" aria-hidden="true" className="w-8 h-8 object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]" />
+                {rankMedal.starUrl && <img src={rankMedal.starUrl} alt="" aria-hidden="true" className="absolute inset-0 m-auto w-8 h-8 object-contain pointer-events-none" />}
               </span>
             </Link>
           )}
