@@ -2,6 +2,10 @@
 
 Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más reciente en `ota/latest.json` y la app la muestra antes de actualizar.
 
+## 1.8.35 — 2026-12-27
+
+- Fase 4, optimización avanzada: Búsqueda, Battle Report, Historial y Némesis cargan solo cuando los abres (JS inicial 478→407 KB, gzip 145→128 KB), prefetch predictivo al tocar enlaces, restauración de scroll por sección, caché OpenDota acotada y sistema de movimiento/foco dorado con reduced-motion.
+
 ## 1.8.34 — 2026-12-27
 
 - Tarjetas de Más más pequeñas, como las de Dota 2 Hub (104px, iconos y espacios compactos): «Cambios recientes» se ve sin bajar tanto.
