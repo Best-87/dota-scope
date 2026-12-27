@@ -2,6 +2,10 @@
 
 Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más reciente en `ota/latest.json` y la app la muestra antes de actualizar.
 
+## 1.8.12 — 2026-12-27
+
+- Campana (APK): guía breve de batería Samsung (Sin restricciones) para avisos con la app cerrada; el push FCM ya entrega sin servicio en primer plano.
+
 ## 1.8.11 — 2026-12-27
 
 - Servidor push: Steam Web API (clave gratuita) como fuente principal de partidas nuevas, sin depender del límite por IP de OpenDota; OpenDota queda de respaldo para análisis/rango.
