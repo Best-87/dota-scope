@@ -302,7 +302,7 @@ export const PositionHeatmap: React.FC<PositionHeatmapProps> = ({
             src={minimapSrc}
             alt="Minimapa de Dota 2"
             className="absolute inset-0 w-full h-full object-cover select-none pointer-events-none"
-            loading="lazy"
+            loading="lazy" decoding="async"
           />
           <canvas
             ref={canvasRef}

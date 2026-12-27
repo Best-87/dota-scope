@@ -209,7 +209,7 @@ export const WardMap: React.FC<WardMapProps> = ({ match }) => {
             src="./minimap.png"
             alt="Dota 2 Minimap"
             className="w-full h-full object-cover select-none pointer-events-none"
-            loading="lazy"
+            loading="lazy" decoding="async"
           />
 
           {/* Render Wards placed in their exact in-game locations */}

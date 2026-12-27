@@ -42,7 +42,7 @@ import { MobileTabSelect } from '../components/common/CustomSelect';
 import Loading from '../components/common/Loading';
 import NemesisAndPrey from '../components/dashboard/NemesisAndPrey';
 import ProfileHistoryTab from '../components/profile/ProfileHistoryTab';
-import AnalysisPage from './AnalysisPage';
+const AnalysisPage = React.lazy(() => import('./AnalysisPage'));
 import { useConstants } from '../hooks/useConstants';
 import { detectSoloMatchPosition, POSITION_LABELS, heroPositionLabel } from '../utils/positionDetector';
 import { aggregatePeriod } from '../utils/last7Days';
@@ -371,7 +371,7 @@ export const ProfilePage: React.FC = () => {
   return (
     <div className="space-y-3.5 lg:space-y-4">
       {mainTab === 'analysis' ? (
-        <><AnalysisPage initialMatches={matches} initialRankings={rankings} /><ProfileHistoryTab variant="analysis" accountId={accountId} player={player} rankings={rankings} heroes={playerHeroes} counts={counts} countsLoading={playerLoading} matches={matches} matchesLoading={matchesLoading} loadingMore={loadingMore} hasMore={hasMore} onLoadMore={loadMore} /></>
+        <><React.Suspense fallback={<div className="df-skeleton" aria-label="Cargando análisis" />}><AnalysisPage initialMatches={matches} initialRankings={rankings} /><ProfileHistoryTab variant="analysis" accountId={accountId} player={player} rankings={rankings} heroes={playerHeroes} counts={counts} countsLoading={playerLoading} matches={matches} matchesLoading={matchesLoading} loadingMore={loadingMore} hasMore={hasMore} onLoadMore={loadMore} /></React.Suspense></>
       ) : mainTab === 'battlereport' ? (
         <><BattleReportTab matches={matches} heroes={heroes} /><ProfileHistoryTab variant="records" accountId={accountId} player={player} rankings={rankings} heroes={playerHeroes} counts={counts} countsLoading={playerLoading} matches={matches} matchesLoading={matchesLoading} loadingMore={loadingMore} hasMore={hasMore} onLoadMore={loadMore} /></>
       ) : mainTab === 'history' ? (
@@ -625,7 +625,7 @@ export const ProfilePage: React.FC = () => {
                         <div key={h.hero_id} className="text-center min-w-0">
                           <div className="relative h-16 lg:h-24 rounded-lg overflow-hidden border border-[#D6AD55]/30 bg-[#0d0b09]">
                             {art ? (
-                              <img src={art} alt={getHeroName(h.hero_id)} className="w-full h-full object-cover object-top" loading="lazy" />
+                              <img src={art} alt={getHeroName(h.hero_id)} className="w-full h-full object-cover object-top" loading="lazy" decoding="async" />
                             ) : (
                               <div className="w-full h-full flex items-center justify-center">
                                 <HeroIcon heroId={h.hero_id} size="lg" />
@@ -985,7 +985,7 @@ export const ProfilePage: React.FC = () => {
                       const role = heroPositionLabel(hero.hero_id, statsMatches);
                       return (
                         <button key={hero.hero_id} type="button" onClick={() => navigate('/draft')} className="w-full text-left flex gap-3 rounded-xl border border-white/[0.06] bg-[#0d0b09]/85 p-2.5 hover:border-[#D6AD55]/40 transition">
-                          <img src={getHeroImg(hero.hero_id)} alt={getHeroName(hero.hero_id)} loading="lazy" className="w-24 h-[54px] rounded-lg object-cover shrink-0 border border-white/10" />
+                          <img src={getHeroImg(hero.hero_id)} alt={getHeroName(hero.hero_id)} loading="lazy" decoding="async" className="w-24 h-[54px] rounded-lg object-cover shrink-0 border border-white/10" />
                           <span className="min-w-0 flex-1">
                             <span className="flex items-center gap-2 flex-wrap">
                               <span className="text-sm font-black text-white">{getHeroName(hero.hero_id)}</span>
