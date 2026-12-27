@@ -44,6 +44,19 @@ Settings → Triggers → Cron `*/1 * * * *` → Settings → Variables: secreto
   por tag en la app evita avisos duplicados si ambos corren.
 
 
-## Clave de OpenDota (recomendado)
+## Clave de Steam (recomendado, gratuita)
 
-Sin clave, OpenDota limita por IP compartida de Cloudflare (429). Crea una clave gratis en https://www.opendota.com/api-keys y agrégala como secreto `OPENDOTA_API_KEY` en el Worker (Settings → Variables and Secrets de runtime). Con clave se revisan todas las cuentas cada minuto.
+La clave de OpenDota es de pago; sin clave limita por IP compartida de
+Cloudflare (429) y los avisos con la app cerrada se retrasan. La Steam Web
+API es gratuita y pasa a ser la fuente principal de partidas nuevas:
+
+1. Entra en https://steamcommunity.com/dev/apikey con tu cuenta Steam,
+   dominio `best-87.github.io`, acepta y copia la clave. No la pegues en chats.
+2. Cloudflare → Workers & Pages → `dotascope-push2` → Settings →
+   Variables and Secrets (runtime) → Add → Secret, nombre exacto
+   `STEAM_API_KEY`, valor la clave → Deploy/Guardar.
+3. Verifica `https://dotascope-push2.rzamoraconde87.workers.dev/run`:
+   debe mostrar `steamKeyConfigured:true` y `source:"steam"` por cuenta.
+
+Con la clave se revisan todas las cuentas cada minuto, sin gate de OpenDota.
+OpenDota queda de respaldo (análisis parseado y rango).

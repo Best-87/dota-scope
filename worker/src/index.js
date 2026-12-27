@@ -3,7 +3,8 @@
 // revisa OpenDota por jugador y manda FCM (partida nueva / análisis listo /
 // cambio de rango). Estado por jugador en KV (binding PUSH_STATE).
 // Secreto requerido: FIREBASE_SERVICE_ACCOUNT (JSON completo de la cuenta
-// de servicio). Fallback opcional: STEAM_ACCOUNT_ID + FCM_TOKENS.
+// de servicio). STEAM_API_KEY (gratuita) = fuente principal de partidas;
+// sin ella se usa OpenDota (limitado por IP). Fallback: STEAM_ACCOUNT_ID + FCM_TOKENS.
 
 const b64url = (buf) =>
   btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -127,13 +128,63 @@ async function sendPush(sa, token, devices, title, body, data) {
   }
 }
 
-async function checkAccount(sa, token, accountId, devices, prev, env) {
+
+const HERO_NAMES = {"1":"Anti-Mage","2":"Axe","3":"Bane","4":"Bloodseeker","5":"Crystal Maiden","6":"Drow Ranger","7":"Earthshaker","8":"Juggernaut","9":"Mirana","10":"Morphling","11":"Shadow Fiend","12":"Phantom Lancer","13":"Puck","14":"Pudge","15":"Razor","16":"Sand King","17":"Storm Spirit","18":"Sven","19":"Tiny","20":"Vengeful Spirit","21":"Windranger","22":"Zeus","23":"Kunkka","25":"Lina","26":"Lion","27":"Shadow Shaman","28":"Slardar","29":"Tidehunter","30":"Witch Doctor","31":"Lich","32":"Riki","33":"Enigma","34":"Tinker","35":"Sniper","36":"Necrophos","37":"Warlock","38":"Beastmaster","39":"Queen of Pain","40":"Venomancer","41":"Faceless Void","42":"Wraith King","43":"Death Prophet","44":"Phantom Assassin","45":"Pugna","46":"Templar Assassin","47":"Viper","48":"Luna","49":"Dragon Knight","50":"Dazzle","51":"Clockwerk","52":"Leshrac","53":"Nature's Prophet","54":"Lifestealer","55":"Dark Seer","56":"Clinkz","57":"Omniknight","58":"Enchantress","59":"Huskar","60":"Night Stalker","61":"Broodmother","62":"Bounty Hunter","63":"Weaver","64":"Jakiro","65":"Batrider","66":"Chen","67":"Spectre","68":"Ancient Apparition","69":"Doom","70":"Ursa","71":"Spirit Breaker","72":"Gyrocopter","73":"Alchemist","74":"Invoker","75":"Silencer","76":"Outworld Destroyer","77":"Lycan","78":"Brewmaster","79":"Shadow Demon","80":"Lone Druid","81":"Chaos Knight","82":"Meepo","83":"Treant Protector","84":"Ogre Magi","85":"Undying","86":"Rubick","87":"Disruptor","88":"Nyx Assassin","89":"Naga Siren","90":"Keeper of the Light","91":"Io","92":"Visage","93":"Slark","94":"Medusa","95":"Troll Warlord","96":"Centaur Warrunner","97":"Magnus","98":"Timbersaw","99":"Bristleback","100":"Tusk","101":"Skywrath Mage","102":"Abaddon","103":"Elder Titan","104":"Legion Commander","105":"Techies","106":"Ember Spirit","107":"Earth Spirit","108":"Underlord","109":"Terrorblade","110":"Phoenix","111":"Oracle","112":"Winter Wyvern","113":"Arc Warden","114":"Monkey King","119":"Dark Willow","120":"Pangolier","121":"Grimstroke","123":"Hoodwink","126":"Void Spirit","128":"Snapfire","129":"Mars","131":"Ringmaster","135":"Dawnbreaker","136":"Marci","137":"Primal Beast","138":"Muerta","145":"Kez","155":"Largo"};
+export function heroName(id) { return HERO_NAMES[String(id)] || `Héroe #${id}`; }
+export function formatMatchTime(startTimeSec) {
+  if (!startTimeSec) return '';
+  return new Intl.DateTimeFormat('es', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(startTimeSec * 1000));
+}
+export function matchBody(playerName, m, suffix) {
+  const won = (m.player_slot < 128) === m.radiant_win;
+  const parts = [playerName, heroName(m.hero_id), `K/D/A ${m.kills ?? '-'}/${m.deaths ?? '-'}/${m.assists ?? '-'}`,
+    m.radiant_win === undefined ? '' : (won ? 'Victoria' : 'Derrota'), formatMatchTime(m.start_time)].filter(Boolean);
+  return `${parts.join(' · ')} · ${suffix}`;
+}
+
+// Steam Web API (clave gratuita): fuente principal de partidas nuevas.
+// OpenDota limita por IP compartida de Cloudflare (429); Steam limita por clave.
+async function fetchSteam(env, accountId, prev) {
+  const key = env.STEAM_API_KEY;
+  const histRes = await fetch(`https://api.steampowered.com/IDOTA2Match_570/GetMatchHistory/v1/?key=${encodeURIComponent(key)}&account_id=${accountId}&matches_requested=10`);
+  if (!histRes.ok) throw new Error(`Steam history=${histRes.status}`);
+  const hist = (await histRes.json())?.result;
+  if (hist?.status !== 1) throw new Error(`Steam history status=${hist?.status} ${hist?.statusDetail || ''}`);
+  const raw = hist.matches || [];
+  const matches = [];
+  for (const rm of raw.slice(0, 10)) {
+    const me = (rm.players || []).find((pl) => String(pl.account_id) === String(accountId));
+    const base = { match_id: rm.match_id, start_time: rm.start_time, lobby_type: rm.lobby_type,
+      player_slot: me?.player_slot ?? 0, hero_id: me?.hero_id ?? 0 };
+    // Detalle (KDA, resultado, duración, modo) solo para las 3 más recientes.
+    if (matches.length < 3) {
+      const dRes = await fetch(`https://api.steampowered.com/IDOTA2Match_570/GetMatchDetails/v1/?key=${encodeURIComponent(key)}&match_id=${rm.match_id}`);
+      if (dRes.ok) {
+        const d = (await dRes.json())?.result || {};
+        const dm = (d.players || []).find((pl) => String(pl.account_id) === String(accountId)) || {};
+        Object.assign(base, { duration: d.duration, game_mode: d.game_mode, radiant_win: d.radiant_win,
+          kills: dm.kills, deaths: dm.deaths, assists: dm.assists, hero_id: dm.hero_id ?? base.hero_id, player_slot: dm.player_slot ?? base.player_slot });
+      }
+    }
+    matches.push(base);
+  }
+  let playerName = prev?.playerName || null;
+  if (!playerName || /^ID /.test(playerName)) {
+    const steam64 = (BigInt(accountId) + 76561197960265728n).toString();
+    const sRes = await fetch(`https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/?key=${encodeURIComponent(key)}&steamids=${steam64}`);
+    if (sRes.ok) playerName = (await sRes.json())?.response?.players?.[0]?.personaname || playerName;
+  }
+  return { matches, playerName: playerName || `ID ${accountId}`, rankTier: prev?.rankTier ?? null, source: 'steam' };
+}
+
+async function fetchOpenDota(env, accountId, prev) {
   const odHeaders = { headers: { 'User-Agent': 'DotaScope-Push/1.8 (+https://best-87.github.io/dota-scope/)', Accept: 'application/json' } };
   const apiKey = env?.OPENDOTA_API_KEY ? `?api_key=${encodeURIComponent(env.OPENDOTA_API_KEY)}` : '';
   const matchesRes = await fetch(`https://api.opendota.com/api/players/${accountId}/recentMatches${apiKey}`, odHeaders);
   if (!matchesRes.ok) {
-    const retry = Number(matchesRes.headers.get('retry-after')) || 0;
-    return { ...(prev || {}), _error: `OpenDota matches=${matchesRes.status}`, _retryAfterSec: retry };
+    const err = new Error(`OpenDota matches=${matchesRes.status}`);
+    err.retryAfterSec = Number(matchesRes.headers.get('retry-after')) || 0;
+    throw err;
   }
   const list = await matchesRes.json();
   let player = null;
@@ -141,12 +192,30 @@ async function checkAccount(sa, token, accountId, devices, prev, env) {
     const playerRes = await fetch(`https://api.opendota.com/api/players/${accountId}${apiKey}`, odHeaders);
     if (playerRes.ok) player = await playerRes.json();
   }
-  const matches = (Array.isArray(list) ? list : []).filter((m) => m.game_mode !== 19 && m.lobby_type !== 12);
+  return { matches: Array.isArray(list) ? list : [], player,
+    playerName: player?.profile?.personaname || prev?.playerName || `ID ${accountId}`,
+    rankTier: player?.rank_tier ?? prev?.rankTier ?? null, source: 'opendota' };
+}
+
+async function checkAccount(sa, token, accountId, devices, prev, env) {
+  let fetched;
+  try {
+    fetched = env?.STEAM_API_KEY ? await fetchSteam(env, accountId, prev) : await fetchOpenDota(env, accountId, prev);
+  } catch (err) {
+    if (env?.STEAM_API_KEY) {
+      try { fetched = await fetchOpenDota(env, accountId, prev); }
+      catch { return { ...(prev || {}), _error: safeError(err), _source: 'steam' }; }
+    } else {
+      return { ...(prev || {}), _error: safeError(err), _retryAfterSec: err.retryAfterSec || 0, _source: 'opendota' };
+    }
+  }
+  const { player, playerName, rankTier, source } = fetched;
+  const list = fetched.matches;
+  const matches = list.filter((m) => m.game_mode !== 19 && m.lobby_type !== 12);
   const latest = matches[0] ?? null;
-  const rankTier = player?.rank_tier ?? prev?.rankTier ?? null;
-  const playerName = player?.profile?.personaname || prev?.playerName || `ID ${accountId}`;
-  const parsedIds = matches.slice(0, 10).filter((m) => m.version > 0).map((m) => m.match_id);
-  const unparsedIds = matches.slice(0, 10).filter((m) => !(m.version > 0)).map((m) => m.match_id);
+  // Steam no indica parseo: conservar el estado conocido de OpenDota.
+  const parsedIds = source === 'steam' ? (prev?.knownParsed || []) : matches.slice(0, 10).filter((m) => m.version > 0).map((m) => m.match_id);
+  const unparsedIds = source === 'steam' ? (prev?.knownUnparsed || []) : matches.slice(0, 10).filter((m) => !(m.version > 0)).map((m) => m.match_id);
   const next = { lastMatchId: latest?.match_id ?? null, rankTier, knownParsed: parsedIds, knownUnparsed: unparsedIds,
     baselineAt: prev?.baselineAt || Date.now(), playerName, _rankAt: player ? Date.now() : (prev?._rankAt || 0) };
   // Sin línea base sembrada (p. ej. OpenDota 429 en los primeros chequeos):
@@ -158,7 +227,7 @@ async function checkAccount(sa, token, accountId, devices, prev, env) {
   if (latest && fresh(latest) && prev.lastMatchId && latest.match_id !== prev.lastMatchId) {
     const won = (latest.player_slot < 128) === latest.radiant_win;
     alerts.push({ title: won ? '⚔️ ¡Victoria registrada!' : '⚔️ Partida finalizada',
-      body: `${playerName} · K/D/A ${latest.kills}/${latest.deaths}/${latest.assists} · Toca para ver el análisis.`,
+      body: matchBody(playerName, latest, 'Toca para ver el análisis.'),
       data: { tag: `new_match_${latest.match_id}`, profileName: playerName, matchId: String(latest.match_id), accountId: String(accountId), route: `/match/${latest.match_id}` } });
   }
   if (prev.knownParsed) {
@@ -167,7 +236,7 @@ async function checkAccount(sa, token, accountId, devices, prev, env) {
       // vieja): avisar siempre. Solo lo nunca visto exige frescura 24h.
       const wasUnparsed = (prev.knownUnparsed || []).includes(m.match_id);
       if (m.version > 0 && (wasUnparsed || fresh(m)) && !prev.knownParsed.includes(m.match_id)) {
-        alerts.push({ title: '🔬 ¡Análisis listo!', body: `${playerName} · La partida #${m.match_id} ya fue parseada. Toca para verla.`,
+        alerts.push({ title: '🔬 ¡Análisis listo!', body: matchBody(playerName, m, 'Análisis listo. Toca para verla.'),
           data: { tag: `parsed_${m.match_id}`, profileName: playerName, matchId: String(m.match_id), accountId: String(accountId), route: `/match/${m.match_id}` } });
       }
     }
@@ -177,7 +246,7 @@ async function checkAccount(sa, token, accountId, devices, prev, env) {
       data: { tag: `rank_change_${rankTier}`, profileName: playerName, accountId: String(accountId), route: `/profile/${accountId}` } });
   }
   for (const a of [...new Map(alerts.map((x) => [x.data.tag, x])).values()]) await sendPush(sa, token, devices, a.title, a.body, a.data);
-  return { ...next, _alerts: alerts.map((a) => a.data.tag) };
+  return { ...next, _alerts: alerts.map((a) => a.data.tag), _source: source };
 }
 
 async function run(env) {
@@ -219,7 +288,7 @@ async function run(env) {
   const token = await getAccessToken(sa, 'https://www.googleapis.com/auth/firebase.messaging');
   const state = JSON.parse((await env.PUSH_STATE.get('state')) || '{"accounts":{}}');
   const prevDiagEarly = JSON.parse((await env.PUSH_STATE.get('diag')) || '{}');
-  if (Date.now() < (prevDiagEarly.gateUntil || 0)) {
+  if (!env.STEAM_API_KEY && Date.now() < (prevDiagEarly.gateUntil || 0)) { // con clave Steam el gate de OpenDota no aplica
     return { ok: true, players: byAccount.size, devices: deviceCount,
       diagnostics: { ...prevDiagEarly, gatedUntil: new Date(prevDiagEarly.gateUntil).toISOString() } };
   }
@@ -228,15 +297,15 @@ async function run(env) {
   // rotando. Con OPENDOTA_API_KEY el límite es por clave y se revisan todas.
   const entries = [...byAccount.entries()];
   const startIdx = entries.length ? (prevDiagEarly.rrIndex || 0) % entries.length : 0;
-  const toCheck = env.OPENDOTA_API_KEY ? entries : [entries[startIdx]].filter(Boolean);
+  const toCheck = (env.STEAM_API_KEY || env.OPENDOTA_API_KEY) ? entries : [entries[startIdx]].filter(Boolean);
   for (const [accountId, devices] of toCheck) {
     try {
       const next = await checkAccount(sa, token, accountId, devices, state.accounts[accountId], env);
       if (next) {
-        const { _alerts, _baseline, _error, _retryAfterSec, ...clean } = next;
+        const { _alerts, _baseline, _error, _retryAfterSec, _source, ...clean } = next;
         if (!_error || clean.lastMatchId) state.accounts[accountId] = clean;
         accountsDiag[accountId] = { lastMatchId: clean.lastMatchId, rankTier: clean.rankTier,
-          knownParsed: (clean.knownParsed || []).length, knownUnparsed: (clean.knownUnparsed || []).length, baseline: !!_baseline, alertsSent: _alerts || [], ...(_error ? { error: _error } : {}) };
+          knownParsed: (clean.knownParsed || []).length, knownUnparsed: (clean.knownUnparsed || []).length, baseline: !!_baseline, source: _source || null, alertsSent: _alerts || [], ...(_error ? { error: _error } : {}) };
       }
     } catch (err) { console.log(`Error ${accountId}:`, err.message); accountsDiag[accountId] = { error: safeError(err) }; }
   }
@@ -247,8 +316,8 @@ async function run(env) {
     lastCheck: new Date().toISOString(),
     rrIndex: startIdx + 1,
     backoffStreak: had429 ? (prevDiag.backoffStreak || 0) + 1 : 0,
-    apiKeyConfigured: !!env.OPENDOTA_API_KEY,
-    gateUntil: Date.now() + (had429 ? backoffMin * 60 * 1000 : (env.OPENDOTA_API_KEY ? 60 * 1000 : 3 * 60 * 1000)),
+    apiKeyConfigured: !!env.OPENDOTA_API_KEY, steamKeyConfigured: !!env.STEAM_API_KEY,
+    gateUntil: Date.now() + ((had429 && !env.STEAM_API_KEY) ? backoffMin * 60 * 1000 : ((env.STEAM_API_KEY || env.OPENDOTA_API_KEY) ? 60 * 1000 : 3 * 60 * 1000)),
     accounts: accountsDiag,
     lastSent: diag.lastSent || prevDiag.lastSent || null,
     fcmErrors: [...(prevDiag.fcmErrors || []), ...diag.fcmErrors].slice(-5),

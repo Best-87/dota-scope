@@ -2,6 +2,11 @@
 
 Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más reciente en `ota/latest.json` y la app la muestra antes de actualizar.
 
+## 1.8.11 — 2026-12-27
+
+- Servidor push: Steam Web API (clave gratuita) como fuente principal de partidas nuevas, sin depender del límite por IP de OpenDota; OpenDota queda de respaldo para análisis/rango.
+- Cada notificación de partida trae nombre del perfil, héroe, K/D/A, resultado y horario (America/Sao_Paulo).
+
 ## 1.8.10 — 2026-12-27
 
 - Sin notificaciones duplicadas: parseo manual, poller y push comparten el mismo aviso por partida.
