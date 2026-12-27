@@ -13,9 +13,15 @@ const ATTEMPTED_KEY = 'dotascope_ota_attempted';
 const STATUS_KEY = 'dotascope_ota_status';
 const DISMISSED_KEY = 'dotascope_ota_dismissed';
 const DISMISS_MS = 24*60*60*1000;
+const NOTIFIED_KEY = 'dotascope_ota_notified_version';
 
 export interface OtaLatest {
   version: string;
+  /** Número de versión visible (semver), ej. 1.8.0. */
+  appVersion?: string;
+  releaseDate?: string;
+  /** Qué cambios trae la actualización. */
+  changelog?: string[];
   url: string;
   checksum?: string;
   builtAt?: string;
@@ -26,7 +32,7 @@ export type OtaStatus =
   | { state: 'checking'; currentVersion: string }
   | { state: 'up-to-date'; currentVersion: string }
   | { state: 'available'; currentVersion: string; version: string; latest: OtaLatest }
-  | { state: 'downloading'; currentVersion: string; version: string }
+  | { state: 'downloading'; currentVersion: string; version: string; latest?: OtaLatest }
   | { state: 'ready'; currentVersion: string; version: string }
   | { state: 'error'; currentVersion: string; message: string };
 
@@ -58,12 +64,48 @@ export function parseOtaLatest(data: unknown): OtaLatest | null {
   const d = data as Record<string, unknown>;
   if (typeof d.version !== 'string' || !d.version.trim()) return null;
   if (typeof d.url !== 'string' || !d.url.startsWith('https://')) return null;
+  const changelog = Array.isArray(d.changelog)
+    ? d.changelog.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).map((x) => x.trim().slice(0, 300)).slice(0, 8)
+    : typeof d.changelog === 'string' && d.changelog.trim()
+      ? [d.changelog.trim().slice(0, 300)]
+      : undefined;
   return {
     version: d.version.trim(),
+    appVersion: typeof d.appVersion === 'string' && d.appVersion.trim() ? d.appVersion.trim() : undefined,
+    releaseDate: typeof d.releaseDate === 'string' && d.releaseDate.trim() ? d.releaseDate.trim() : undefined,
+    changelog: changelog?.length ? changelog : undefined,
     url: d.url,
     checksum: typeof d.checksum === 'string' ? d.checksum : undefined,
     builtAt: typeof d.builtAt === 'string' ? d.builtAt : undefined,
   };
+}
+
+/** Aviso en barra de estado: una sola vez por versión y respeta el filtro de avisos del sistema. */
+export function shouldNotifyOtaUpdate(latest: OtaLatest, notifiedVersion: string | null, systemUpdates = true): boolean {
+  return systemUpdates && notifiedVersion !== latest.version;
+}
+
+async function notifyOtaInStatusBar(latest: OtaLatest): Promise<void> {
+  try {
+    let systemUpdates = true;
+    try {
+      const prefs = JSON.parse(localStorage.getItem('dotascope_notif_prefs') || 'null');
+      if (prefs && typeof prefs.systemUpdates === 'boolean') systemUpdates = prefs.systemUpdates;
+    } catch { /* ignore */ }
+    let notified: string | null = null;
+    try { notified = localStorage.getItem(NOTIFIED_KEY); } catch { /* ignore */ }
+    if (!shouldNotifyOtaUpdate(latest, notified, systemUpdates)) return;
+    const { scheduleNativeNotification } = await import('./localTest');
+    const v = latest.appVersion || latest.version;
+    const summary = latest.changelog?.[0] || 'Mejoras y correcciones de DotaScope.';
+    await scheduleNativeNotification(
+      `✨ DotaScope v${v} disponible`,
+      `${summary} Toca para ver qué cambia y decidir cuándo actualizar.`,
+      `ota_update_${latest.version}`,
+      {},
+    );
+    try { localStorage.setItem(NOTIFIED_KEY, latest.version); } catch { /* ignore */ }
+  } catch { /* el banner in-app sigue siendo la vía principal */ }
 }
 
 /** Hay actualización si la versión publicada difiere de la activa. */
@@ -119,6 +161,7 @@ export async function checkForOtaUpdate(manual = false): Promise<OtaStatus> {
       }
     } catch { /* ignore */ }
     setStatus({ state: 'available', currentVersion: current, version: latest.version, latest });
+    void notifyOtaInStatusBar(latest);
     return status;
   } catch (err) {
     setStatus({
@@ -150,7 +193,7 @@ export async function initOta(): Promise<void> {
 export async function applyOtaUpdate(): Promise<void> {
   if (status.state !== 'available') return;
   const { latest, currentVersion } = status;
-  setStatus({ state: 'downloading', currentVersion, version: latest.version });
+  setStatus({ state: 'downloading', currentVersion, version: latest.version, latest });
   try {
     const bundle = await CapacitorUpdater.download({ url: latest.url, version: latest.version, checksum: latest.checksum });
     try { localStorage.setItem(ATTEMPTED_KEY, latest.version); localStorage.removeItem(DISMISSED_KEY); } catch { /* ignore */ }

@@ -24,6 +24,7 @@ import {
 import { getStoredFcmToken, initNativePush, isNativeApp, registerNativePush } from '../native/push';
 import { ensureNotificationChannel, initLocalNotificationTap, scheduleNativeNotification, scheduleNativeTestNotification } from '../native/localTest';
 import { registerDevice } from '../native/deviceRegistry';
+import { checkForOtaUpdate } from '../native/ota';
 
 export type { NotifPermission, DotaNotification, NotificationPreferences };
 export { resolveNotificationRoute };
@@ -411,7 +412,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
     };
     void ensureNotificationChannel();
     let cleanupLocal: (() => void) | undefined;
-    void initLocalNotificationTap((data) => openRoute(routeFromData(data))).then((fn)=>{ if(cancelled) fn(); else cleanupLocal=fn; });
+    void initLocalNotificationTap((data) => { if ((data.tag || '').startsWith('ota_update_')) { void checkForOtaUpdate(true); return; } openRoute(routeFromData(data)); }).then((fn)=>{ if(cancelled) fn(); else cleanupLocal=fn; });
     void initNativePush({
       onToken: (token) => {
         setNativeToken(token);

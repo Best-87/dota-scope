@@ -18,6 +18,23 @@ const sha = (process.env.GITHUB_SHA || process.env.OTA_SHA || '').slice(0, 7);
 const version = process.env.OTA_VERSION || (sha ? `${pkg.version}-${sha}` : `${pkg.version}-${Date.now().toString(36)}`);
 const baseUrl = process.env.OTA_BASE_URL || 'https://best-87.github.io/dota-scope/ota';
 
+// Changelog: entrada más reciente de CHANGELOG.md (## x.y.z — fecha + bullets).
+// Si no hay, cae al mensaje de commit / genérico para que latest.json nunca
+// publique una actualización sin decir qué trae.
+function latestChangelog() {
+  try {
+    const md = readFileSync(join(root, 'CHANGELOG.md'), 'utf8');
+    const m = md.match(/^##\s+(\d+\.\d+\.\d+)(?:\s*[—-]\s*(.+))?\s*$([\s\S]*?)(?=^##\s+|(?![\s\S]))/m);
+    if (m) {
+      const notes = [...m[3].matchAll(/^[-*]\s+(.+)$/gm)].map((x) => x[1].trim()).filter(Boolean).slice(0, 8);
+      if (notes.length) return { appVersion: m[1], releaseDate: (m[2] || '').trim() || undefined, changelog: notes };
+    }
+  } catch { /* sin CHANGELOG */ }
+  const msg = (process.env.OTA_CHANGELOG || process.env.GITHUB_COMMIT_MESSAGE || '').trim();
+  return { appVersion: pkg.version, changelog: msg ? [msg.split('\n')[0]] : ['Mejoras y correcciones de DotaScope.'] };
+}
+const release = latestChangelog();
+
 // CRC32
 const table = new Int32Array(256);
 for (let n = 0; n < 256; n++) {
@@ -96,9 +113,12 @@ writeFileSync(join(otaDir, zipName), zip);
 const checksum = createHash('sha256').update(zip).digest('hex');
 const latest = {
   version,
+  appVersion: release.appVersion,
+  ...(release.releaseDate ? { releaseDate: release.releaseDate } : {}),
+  changelog: release.changelog,
   url: `${baseUrl}/${zipName}`,
   checksum,
   builtAt: new Date().toISOString(),
 };
 writeFileSync(join(otaDir, 'latest.json'), JSON.stringify(latest, null, 2) + '\n');
-console.log(`[ota] ${zipName} ${(zip.length / 1024).toFixed(0)} KB, ${files.length} archivos, version ${version}`);
+console.log(`[ota] ${zipName} ${(zip.length / 1024).toFixed(0)} KB, ${files.length} archivos, version ${version}, app ${release.appVersion}, ${release.changelog.length} notas`);

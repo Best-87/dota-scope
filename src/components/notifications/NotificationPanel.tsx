@@ -7,7 +7,8 @@ import {
   type DotaNotification,
 } from '../../hooks/usePushNotifications';
 import { formatTimeAgo } from '../../utils/formatting';
-import { getOtaStatus, onOtaStatus, type OtaStatus } from '../../native/ota';
+import { getOtaStatus, onOtaStatus, applyOtaUpdate, dismissOtaUpdate, type OtaStatus } from '../../native/ota';
+import { APP_VERSION } from '../../version';
 import { getDeviceRegistrationStatus, onDeviceRegistrationStatus, type DeviceRegistrationStatus } from '../../native/deviceRegistry';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -265,21 +266,53 @@ export const NotificationPanel: React.FC = () => {
           )}
 
 
-          {isNativeApp && (
-            <div className="px-3 py-1.5 bg-slate-900 border-b border-slate-800 flex items-center gap-2">
-              <span className="text-[10px] text-gray-400 font-mono truncate flex-1">
-                {ota.state === 'ready'
-                  ? `Actualizando a ${ota.version}…`
-                  : ota.state === 'downloading'
-                    ? `Descargando actualización ${ota.version}…`
-                    : ota.state === 'checking'
-                      ? 'Buscando actualización…'
-                      : ota.state === 'error'
-                        ? `OTA: ${ota.message}`
-                        : `Versión ${ota.currentVersion} · actualizaciones automáticas`}
+          {/* Versión actual siempre visible + actualización con changelog */}
+          <div className="px-3 py-2 bg-slate-900 border-b border-slate-800">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] text-gray-300 font-semibold">DotaScope v{APP_VERSION}</span>
+              <span className="text-[10px] text-gray-500 font-mono truncate">
+                {!isNativeApp
+                  ? 'versión web'
+                  : ota.state === 'ready'
+                    ? `Actualizando a v${ota.version}…`
+                    : ota.state === 'downloading'
+                      ? `Descargando v${ota.latest?.appVersion || ota.version}…`
+                      : ota.state === 'checking'
+                        ? 'Buscando actualización…'
+                        : ota.state === 'available'
+                          ? `Nueva: v${ota.latest.appVersion || ota.version}`
+                          : ota.state === 'error'
+                            ? `OTA: ${ota.message}`
+                            : 'Estás al día'}
               </span>
             </div>
-          )}
+            {isNativeApp && ota.state === 'available' && (
+              <div className="mt-2 rounded-xl border border-[#D6AD55]/40 bg-[#14100B] p-2.5">
+                <p className="text-[11px] font-bold text-[#D6AD55]">✨ v{ota.latest.appVersion || ota.version} disponible — qué cambia</p>
+                {(ota.latest.changelog ?? []).length > 0 ? (
+                  <ul className="mt-1 space-y-1">
+                    {(ota.latest.changelog ?? []).map((n, i) => (
+                      <li key={i} className="text-[11px] text-white/80 leading-relaxed flex gap-1.5">
+                        <span className="text-[#D6AD55] shrink-0">•</span><span>{n}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-[11px] text-white/70 mt-1">Mejoras y correcciones de DotaScope.</p>
+                )}
+                <div className="flex gap-2 mt-2">
+                  <button type="button" onClick={() => void applyOtaUpdate()}
+                    className="flex-1 rounded-lg bg-[#D6AD55] text-black text-[11px] font-bold py-1.5">
+                    Actualizar ahora
+                  </button>
+                  <button type="button" onClick={dismissOtaUpdate}
+                    className="flex-1 rounded-lg border border-white/20 text-white/80 text-[11px] font-semibold py-1.5">
+                    Más tarde
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
 
 
           {/* Collapsible Notification Preferences */}
