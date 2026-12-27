@@ -24,8 +24,21 @@ function parseServiceAccount(raw) {
     } catch {
       // Try unescaping a JSON string pasted without proper quoting.
       const unescaped = value.replace(/\\"/g, '"').replace(/\\n/g, '\n');
-      if (unescaped === value) throw new Error('FIREBASE_SERVICE_ACCOUNT no es JSON válido');
-      value = unescaped;
+      if (unescaped !== value) { value = unescaped; continue; }
+      // Last resort: phone pastes often truncate/mangle JSON. Extract fields.
+      const field = (name) => {
+        const m = value.match(new RegExp(`"${name}"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"`));
+        if (!m) return null;
+        try { return JSON.parse(`"${m[1]}"`); } catch { return m[1].replace(/\\n/g, '\n'); }
+      };
+      const extracted = {
+        project_id: field('project_id'),
+        client_email: field('client_email'),
+        private_key: field('private_key'),
+      };
+      if (extracted.project_id && extracted.client_email && extracted.private_key) return extracted;
+      const missing = Object.entries(extracted).filter(([, v]) => !v).map(([k]) => k).join(', ');
+      throw new Error(`FIREBASE_SERVICE_ACCOUNT no es JSON válido (faltan: ${missing || 'formato'})`);
     }
   }
   throw new Error('FIREBASE_SERVICE_ACCOUNT no es JSON válido');
