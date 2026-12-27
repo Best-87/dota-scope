@@ -14,9 +14,10 @@ import {
   Flame,
   ShieldAlert,
 } from 'lucide-react';
-import { searchPlayers } from '../api/opendota';
+import { getPlayer, searchPlayers } from '../api/opendota';
 import type { SearchResult } from '../api/types';
 import { parsePlayerId, toAccountId } from '../utils/steamId';
+import { playerInitials } from '../utils/playerInitials';
 import { usePlayerContext } from '../context/PlayerContext';
 import Loading from '../components/common/Loading';
 import { isNativeApp } from '../native/push';
@@ -81,6 +82,11 @@ function timeAgo(ts: number): string {
   return `${days}d`;
 }
 
+const PRO_AVATAR_CACHE_KEY = 'dotascope_pro_avatars_v1';
+function loadProAvatars(): Record<number, string> {
+  try { return JSON.parse(localStorage.getItem(PRO_AVATAR_CACHE_KEY) || '{}'); } catch { return {}; }
+}
+
 export const SearchPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -90,6 +96,30 @@ export const SearchPage: React.FC = () => {
   const [results, setResults] = useState<SearchResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [proAvatars, setProAvatars] = useState<Record<number, string>>(() => loadProAvatars());
+  const [brokenAvatars, setBrokenAvatars] = useState<Record<number, boolean>>({});
+
+  // Fotos reales de los pro desde OpenDota (sin datos inventados);
+  // si falla, la tarjeta muestra iniciales.
+  useEffect(() => {
+    let cancelled = false;
+    void Promise.allSettled(DEMO_PLAYERS.map(async (p) => {
+      const player = await getPlayer(p.id);
+      return { id: p.id, avatar: player.profile?.avatarfull || player.profile?.avatarmedium || '' };
+    })).then((results) => {
+      if (cancelled) return;
+      const next: Record<number, string> = {};
+      for (const r of results) if (r.status === 'fulfilled' && r.value.avatar) next[r.value.id] = r.value.avatar;
+      if (Object.keys(next).length) {
+        setProAvatars((prev) => {
+          const merged = { ...prev, ...next };
+          try { localStorage.setItem(PRO_AVATAR_CACHE_KEY, JSON.stringify(merged)); } catch {}
+          return merged;
+        });
+      }
+    });
+    return () => { cancelled = true; };
+  }, []);
 
   // ── Detect Steam OpenID return ──────────────────────────────────────────────
   useEffect(() => {
@@ -350,8 +380,19 @@ export const SearchPage: React.FC = () => {
               onClick={() => handleSelectPlayer(p.id)}
               className="bg-[#0e121a]/80 hover:bg-[#141924] border border-white/[0.06] hover:border-amber-500/40 rounded-xl p-4 text-left transition group shadow-sm"
             >
-              <div className="font-bold text-sm text-slate-100 group-hover:text-amber-300 truncate transition-colors">
-                {p.name}
+              <div className="flex items-center gap-2.5">
+                {proAvatars[p.id] && !brokenAvatars[p.id] ? (
+                  <img src={proAvatars[p.id]} alt={p.name} loading="lazy"
+                    onError={() => setBrokenAvatars((prev) => ({ ...prev, [p.id]: true }))}
+                    className="w-10 h-10 rounded-lg object-cover border border-white/10 group-hover:border-amber-500/50 flex-shrink-0 transition" />
+                ) : (
+                  <div className="w-10 h-10 rounded-lg bg-amber-500/10 border border-amber-500/25 flex items-center justify-center text-amber-300 font-black text-xs flex-shrink-0">
+                    {playerInitials(p.name)}
+                  </div>
+                )}
+                <div className="font-bold text-sm text-slate-100 group-hover:text-amber-300 truncate transition-colors">
+                  {p.name}
+                </div>
               </div>
               <div className="text-xs text-amber-400 font-bold mt-0.5">{p.role}</div>
               <div className="text-[11px] text-slate-400 font-mono mt-1.5 flex justify-between items-center">

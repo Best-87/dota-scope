@@ -189,3 +189,11 @@ test('sonido PC: suena en web con preferencia activa, no en nativo ni silenciado
   assert.equal(shouldPlayNotificationSound({ native: false, soundEnabled: true, silent: true }), false);
   assert.deepEqual(NOTIFICATION_SOUND_NOTES.map((n) => n.frequency), [440, 659.25]);
 });
+
+import { playerInitials } from '../src/utils/playerInitials.ts';
+test('playerInitials: respaldo cuando no hay foto pro', () => {
+  assert.equal(playerInitials('Arteezy'), 'A');
+  assert.equal(playerInitials('Miracle-'), 'M');
+  assert.equal(playerInitials('Cr1t-'), 'C');
+  assert.equal(playerInitials(''), '?');
+});

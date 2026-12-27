@@ -2,6 +2,10 @@
 
 Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más reciente en `ota/latest.json` y la app la muestra antes de actualizar.
 
+## 1.8.6 — 2026-12-27
+
+- Las tarjetas de los mejores del mundo ahora muestran la foto real de cada jugador, cargada desde OpenDota.
+
 ## 1.8.5 — 2026-12-27
 
 - La campana propia de DotaScope ahora también suena en PC cuando llega una notificación con la pestaña abierta.
