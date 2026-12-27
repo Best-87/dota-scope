@@ -23,7 +23,7 @@ import {
 } from '../utils/notifications';
 import { getStoredFcmToken, initNativePush, isNativeApp, registerNativePush } from '../native/push';
 import { ensureNotificationChannel, initLocalNotificationTap, scheduleNativeNotification, scheduleNativeTestNotification } from '../native/localTest';
-import { registerDevice } from '../native/deviceRegistry';
+import { registerAllProfiles } from '../native/deviceRegistry';
 import { checkForOtaUpdate } from '../native/ota';
 import { playNotificationSound, shouldPlayNotificationSound, unlockNotificationSound, NOTIFICATION_SOUND_URL } from '../utils/notificationSound';
 
@@ -460,7 +460,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
   // Se repite solo si cambia el token (reinstalación) o el jugador activo.
   useEffect(() => {
     if (!isNativeApp() || !nativeToken || !currentAccountId) return;
-    void registerDevice(nativeToken, currentAccountId);
+    void registerAllProfiles(nativeToken, currentAccountId);
   }, [nativeToken, currentAccountId]);
 
   const markRead = useCallback(

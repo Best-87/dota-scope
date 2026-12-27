@@ -7,6 +7,11 @@ export const FIRESTORE_PROJECT_ID = 'dotascope-56879';
 export const FIREBASE_API_KEY = 'AIzaSyDuGfLrYPkOgFYJ2trfOk9oXdcyZwu2S2s';
 
 const REGISTRY_KEY = 'dotascope_device_registered_v3';
+const PROFILES_KEY = 'dotascope_registered_profiles';
+const REFRESH_KEY = 'dotascope_registry_refreshed_at';
+/** Perfiles (propio + amigos agregados) que deben recibir notificaciones en este dispositivo. */
+export function loadRegisteredProfiles(): number[] { try { const v=JSON.parse(localStorage.getItem(PROFILES_KEY)||'[]'); return Array.isArray(v)?v.filter((n)=>Number.isFinite(n)&&n>0):[]; } catch { return []; } }
+function rememberProfile(steamId:number){ try{ const list=loadRegisteredProfiles(); if(!list.includes(steamId)){list.push(steamId); localStorage.setItem(PROFILES_KEY, JSON.stringify(list.slice(-20)));} }catch{} }
 
 export type DeviceRegistrationStatus =
   | { state: 'idle' }
@@ -57,7 +62,8 @@ export function deviceDocumentUrl(hash: string): string {
  * Idempotente: si token+steamId ya se registraron en esta instalación, no repite.
  * Devuelve true si quedó registrado (ahora o antes).
  */
-export async function registerDevice(token: string, steamId: number): Promise<boolean> {
+export async function registerDevice(token: string, steamId: number, force = false): Promise<boolean> {
+  rememberProfile(steamId);
   if (!token || !Number.isFinite(steamId) || steamId <= 0) {
     setStatus({ state: 'error', message: 'Falta token o Steam ID', at: Date.now() });
     return false;
@@ -67,7 +73,7 @@ export async function registerDevice(token: string, steamId: number): Promise<bo
     const hash = await tokenHash(`${token}:${steamId}`);
     const marker = `${hash}:${steamId}`;
     const markers = new Set((localStorage.getItem(REGISTRY_KEY) || '').split(',').filter(Boolean));
-    if (markers.has(marker)) {
+    if (!force && markers.has(marker)) {
       setStatus({ state: 'registered', at: Date.now() });
       return true;
     }
@@ -92,4 +98,20 @@ export async function registerDevice(token: string, steamId: number): Promise<bo
     setStatus({ state: 'error', message: err instanceof Error ? err.message : 'Error de red', at: Date.now() });
     return false;
   }
+}
+
+/** Re-registra TODOS los perfiles guardados (propio + amigos) con el token
+ *  actual. Así, si el token rota o pasan días, ningún amigo queda sin avisos
+ *  ni su registro vence por antigüedad. Refresco forzado máx. 1 vez/día. */
+export async function registerAllProfiles(token: string, currentSteamId?: number | null): Promise<void> {
+  if (currentSteamId) rememberProfile(currentSteamId);
+  const profiles = loadRegisteredProfiles();
+  if (!token || !profiles.length) return;
+  let force = false;
+  try {
+    const last = Number(localStorage.getItem(REFRESH_KEY) || 0);
+    force = Date.now() - last > 24 * 60 * 60 * 1000;
+    if (force) localStorage.setItem(REFRESH_KEY, String(Date.now()));
+  } catch {}
+  for (const steamId of profiles) await registerDevice(token, steamId, force);
 }
