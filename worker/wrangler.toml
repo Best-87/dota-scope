@@ -1,6 +1,8 @@
 name = "dotascope-push2"
 main = "src/index.js"
 compatibility_date = "2026-12-26"
+# No borrar variables/secretos puestos en el dashboard al redesplegar desde Git.
+keep_vars = true
 
 # Revisa OpenDota cada 1 minuto: aviso 1-2 min después del parseo.
 [triggers]
