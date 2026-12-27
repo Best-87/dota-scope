@@ -371,9 +371,9 @@ export const ProfilePage: React.FC = () => {
   return (
     <div className="space-y-3.5 lg:space-y-4">
       {mainTab === 'analysis' ? (
-        <AnalysisPage initialMatches={matches} initialRankings={rankings} />
+        <><AnalysisPage initialMatches={matches} initialRankings={rankings} /><ProfileHistoryTab variant="analysis" accountId={accountId} player={player} rankings={rankings} heroes={playerHeroes} counts={counts} countsLoading={playerLoading} matches={matches} matchesLoading={matchesLoading} loadingMore={loadingMore} hasMore={hasMore} onLoadMore={loadMore} /></>
       ) : mainTab === 'battlereport' ? (
-        <BattleReportTab matches={matches} heroes={heroes} />
+        <><BattleReportTab matches={matches} heroes={heroes} /><ProfileHistoryTab variant="records" accountId={accountId} player={player} rankings={rankings} heroes={playerHeroes} counts={counts} countsLoading={playerLoading} matches={matches} matchesLoading={matchesLoading} loadingMore={loadingMore} hasMore={hasMore} onLoadMore={loadMore} /></>
       ) : mainTab === 'history' ? (
         <ProfileHistoryTab
           accountId={accountId}

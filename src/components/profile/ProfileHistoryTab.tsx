@@ -10,6 +10,7 @@ import RecentMatches from '../dashboard/RecentMatches';
 import PlayerBreakdownStats from '../dashboard/PlayerBreakdownStats';
 
 interface ProfileHistoryTabProps {
+  variant?: 'history'|'analysis'|'records';
   accountId: number;
   player: Player | null;
   rankings: HeroRanking[];
@@ -35,6 +36,7 @@ export const ProfileHistoryTab: React.FC<ProfileHistoryTabProps> = ({
   loadingMore,
   hasMore,
   onLoadMore,
+  variant='history',
 }) => {
   const { getHeroName } = useConstants();
   const [ratings, setRatings] = useState<
@@ -83,12 +85,12 @@ export const ProfileHistoryTab: React.FC<ProfileHistoryTabProps> = ({
 
   return (
     <div className="space-y-6">
-      <div>
+      {variant==='history' && (<div>
         <h1 className="df-page-title">Historial de Partidas</h1>
         <p className="df-page-sub">Todas tus partidas en un solo lugar</p>
-      </div>
+      </div>)}
 
-      {/* 1. Historial de Rango */}
+      {variant==='records' && (<>{/* 1. Historial de Rango */}
       <div className="space-y-2.5">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-2">
@@ -129,7 +131,8 @@ export const ProfileHistoryTab: React.FC<ProfileHistoryTabProps> = ({
         </div>
       </div>
 
-      {/* 2. Mejores Rankings de Héroes */}
+      </>)}
+      {variant==='analysis' && (<>{/* 2. Mejores Rankings de Héroes */}
       {topRankings.length > 0 && (
         <div className="space-y-2.5">
           <div className="flex items-center gap-2">
@@ -218,14 +221,15 @@ export const ProfileHistoryTab: React.FC<ProfileHistoryTabProps> = ({
 
       <PlayerBreakdownStats counts={counts} loading={countsLoading} accountId={accountId} />
 
-      {/* 4. Partidas Recientes */}
+      </>)}
+      {variant==='history' && (<>{/* 4. Partidas Recientes */}
       <RecentMatches
         matches={matches}
         loading={matchesLoading}
         hasMore={hasMore}
         onLoadMore={onLoadMore}
         loadingMore={loadingMore}
-      />
+      /></>)}
     </div>
   );
 };
