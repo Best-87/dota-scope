@@ -55,22 +55,27 @@ public class SoundPickerPlugin extends Plugin {
             : data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI);
         JSObject ret = new JSObject();
         ret.put("cancelled", false);
-        if (uri == null) {
+        boolean silent = uri == null;
+        boolean isDefault = false;
+        String title = null;
+        if (silent) {
             ret.put("silent", true);
         } else {
             ret.put("uri", uri.toString());
             Ringtone ringtone = RingtoneManager.getRingtone(getContext(), uri);
-            ret.put("title", ringtone != null ? ringtone.getTitle(getContext()) : "Sonido del teléfono");
+            title = ringtone != null ? ringtone.getTitle(getContext()) : "Sonido del teléfono";
+            ret.put("title", title);
             Uri defaultUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
-            ret.put("isDefault", defaultUri != null && defaultUri.equals(uri));
+            isDefault = defaultUri != null && defaultUri.equals(uri);
+            ret.put("isDefault", isDefault);
         }
         // Respaldo nativo: si el WebView pierde localStorage (OTA/reinstalación
         // parcial), la preferencia se restaura desde SharedPreferences.
+        // No leer de JSObject: getBoolean/getString lanzan JSONException.
         getContext().getSharedPreferences("dotascope", Context.MODE_PRIVATE).edit()
-            .putString("sound_mode", Boolean.TRUE.equals(ret.getBoolean("silent")) ? "silent"
-                : Boolean.TRUE.equals(ret.getBoolean("isDefault")) ? "system" : "custom")
+            .putString("sound_mode", silent ? "silent" : isDefault ? "system" : "custom")
             .putString("sound_uri", uri != null ? uri.toString() : null)
-            .putString("sound_title", ret.getString("title"))
+            .putString("sound_title", title)
             .apply();
         call.resolve(ret);
     }
