@@ -323,7 +323,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
                             <div className="h-2.5 rounded-sm bg-[#241d15] overflow-hidden">
                               <div
                                 className={`h-full rounded-full ${
-                                  'bg-[#5B8DD9]'
+                                  'bg-[#D6AD55]'
                                 }`}
                                 style={{ width: `${Math.max(6, pct)}%` }}
                               />
