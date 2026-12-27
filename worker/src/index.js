@@ -9,8 +9,39 @@ const b64url = (buf) =>
   btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const b64urlStr = (s) => b64url(new TextEncoder().encode(s));
 
+function parseServiceAccount(raw) {
+  if (!raw) return {};
+  let value = raw.trim();
+  // Dashboard pastes sometimes wrap/escape the JSON (quoted string, \n literals).
+  for (let i = 0; i < 3; i++) {
+    try {
+      const parsed = JSON.parse(value);
+      if (typeof parsed === 'string') { value = parsed.trim(); continue; }
+      if (parsed && typeof parsed.private_key === 'string') {
+        parsed.private_key = parsed.private_key.replace(/\\n/g, '\n');
+      }
+      return parsed || {};
+    } catch {
+      // Try unescaping a JSON string pasted without proper quoting.
+      const unescaped = value.replace(/\\"/g, '"').replace(/\\n/g, '\n');
+      if (unescaped === value) throw new Error('FIREBASE_SERVICE_ACCOUNT no es JSON válido');
+      value = unescaped;
+    }
+  }
+  throw new Error('FIREBASE_SERVICE_ACCOUNT no es JSON válido');
+}
+
+function safeError(err) {
+  // Never echo secret material; keep only a short diagnostic.
+  return String(err?.message || err || 'error desconocido')
+    .replace(/-----BEGIN[\s\S]*?-----END[^-]*-----/g, '[redacted]')
+    .replace(/"private_key"\s*:\s*"[^"]*"/g, '"private_key":"[redacted]"')
+    .slice(0, 500);
+}
+
 async function importKey(pem) {
-  const body = pem.replace(/-----BEGIN PRIVATE KEY-----/, '').replace(/-----END PRIVATE KEY-----/, '').replace(/\s/g, '');
+  const normalized = String(pem).replace(/\\n/g, '\n');
+  const body = normalized.replace(/-----BEGIN PRIVATE KEY-----/, '').replace(/-----END PRIVATE KEY-----/, '').replace(/[^A-Za-z0-9+/=]/g, '');
   const der = Uint8Array.from(atob(body), (c) => c.charCodeAt(0));
   return crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
 }
@@ -114,7 +145,7 @@ async function checkAccount(sa, token, accountId, devices, prev) {
 }
 
 async function run(env) {
-  const sa = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT || '{}');
+  const sa = parseServiceAccount(env.FIREBASE_SERVICE_ACCOUNT);
   if (!sa.project_id || !sa.client_email || !sa.private_key) {
     console.log('Falta FIREBASE_SERVICE_ACCOUNT'); return { ok: false, reason: 'sin credenciales' };
   }
@@ -144,11 +175,18 @@ async function run(env) {
 }
 
 export default {
-  async scheduled(event, env, ctx) { ctx.waitUntil(run(env)); },
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(run(env).catch((err) => console.log('run error:', safeError(err))));
+  },
   async fetch(request, env) {
     // GET /health y GET /run (prueba manual)
-    const url = new URL(request.url);
-    if (url.pathname === '/run') return Response.json(await run(env));
-    return Response.json({ ok: true, service: 'dotascope-push', cron: '*/1 * * * *' });
+    try {
+      const url = new URL(request.url);
+      if (url.pathname === '/run') return Response.json(await run(env));
+      return Response.json({ ok: true, service: 'dotascope-push', cron: '*/1 * * * *' });
+    } catch (err) {
+      console.log('fetch error:', safeError(err));
+      return Response.json({ ok: false, error: safeError(err) }, { status: 500 });
+    }
   },
 };
