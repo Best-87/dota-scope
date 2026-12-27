@@ -2,6 +2,10 @@
 
 Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más reciente en `ota/latest.json` y la app la muestra antes de actualizar.
 
+## 1.8.26 — 2026-12-27
+
+- Fase 2 de pulido visual Dark Fantasy: cabecera de Perfil más cinematográfica con mayor protagonismo del arte del héroe, Battle Report sin azul decorativo, tarjetas de Mis Héroes más elegantes y unificación de tarjetas, sombras y dorado en las seis secciones. Sin cambios de datos ni funciones.
+
 ## 1.8.25 — 2026-12-27
 
 - El apartado Más / Centro de Módulos ahora se abre a pantalla completa en móvil (portal al body), como Dota 2 Hub: título, secciones Principal / Dota 2 Hub / Aprender y Tácticas en tarjetas, misma navegación.
