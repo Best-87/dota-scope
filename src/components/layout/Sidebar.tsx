@@ -4,7 +4,6 @@ import { APP_VERSION } from '../../version';
 import {
   Shield,
   User,
-  Search,
   BookOpen,
   GraduationCap,
   Sword,
@@ -164,14 +163,6 @@ export const Sidebar: React.FC = () => {
         </Link>
         <p className="hidden lg:block px-3.5 pt-2.5 pb-2.5 text-[10px] text-white/35 font-medium">DotaScope v{APP_VERSION}</p>
         <div className="pb-1.5"><InstallAppButton /></div>
-        <Link
-          to="/search"
-          className={itemClass(location.pathname === '/search', false)}
-          title="Cambiar Jugador"
-        >
-          <Search className="w-[18px] h-[18px] flex-shrink-0 text-[#A99B7E] group-hover:text-[#ECCA7D]" />
-          <span className="hidden lg:inline truncate">Cambiar Jugador</span>
-        </Link>
       </div>
     </aside>
   );
