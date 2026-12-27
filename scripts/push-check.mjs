@@ -10,21 +10,30 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 const stateFile = process.env.PUSH_STATE_FILE || '.push-state.json';
 const envAccountId = process.env.STEAM_ACCOUNT_ID;
 const envTokens = (process.env.FCM_TOKENS || '').split(',').map((t) => t.trim()).filter(Boolean);
-const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || '{}');
+function annotate(level, title, message) {
+  const esc = (v) => String(v ?? '').replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+  console.log(`::${level} title=${esc(title)}::${esc(message)}`);
+}
 
-if (!serviceAccount.project_id) {
-  console.log('Falta FIREBASE_SERVICE_ACCOUNT; nada que hacer.');
+let serviceAccount = {};
+try {
+  serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || '{}');
+} catch (err) {
+  annotate('error', 'Push check: FIREBASE_SERVICE_ACCOUNT inválido', err.message);
   process.exit(0);
 }
 
-async function getAccessToken() {
+if (!serviceAccount.project_id || !serviceAccount.client_email || !serviceAccount.private_key) {
+  annotate('warning', 'Push check sin credenciales Firebase', 'Falta FIREBASE_SERVICE_ACCOUNT completo; nada que hacer.');
+  process.exit(0);
+}
+
+async function getAccessToken(scope) {
   const now = Math.floor(Date.now() / 1000);
   const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })).toString('base64url');
   const claim = Buffer.from(JSON.stringify({
     iss: serviceAccount.client_email,
-    scope:
-      'https://www.googleapis.com/auth/firebase.messaging ' +
-      'https://www.googleapis.com/auth/datastore',
+    scope,
     aud: 'https://oauth2.googleapis.com/token',
     iat: now,
     exp: now + 3600,
@@ -53,13 +62,13 @@ async function listDevices(accessToken) {
   const devices = [];
   let pageToken = '';
   do {
-    const url = `${firestoreBase}/devices?pageSize=300${pageToken ? `&pageToken=${pageToken}` : ''}`;
+    const url = `${firestoreBase}/devices?pageSize=300${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`;
     const res = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
     if (!res.ok) throw new Error(`Firestore list ${res.status}: ${await res.text()}`);
     const data = await res.json();
     for (const doc of data.documents || []) {
       const token = doc.fields?.token?.stringValue;
-      const steamId = Number(doc.fields?.steamId?.integerValue);
+      const steamId = Number(doc.fields?.steamId?.integerValue ?? doc.fields?.steamId?.stringValue);
       if (token && Number.isFinite(steamId) && steamId > 0) {
         devices.push({ name: doc.name, token, steamId: String(steamId) });
       }
@@ -79,7 +88,9 @@ async function deleteDevice(accessToken, name) {
 /** Envía a los tokens de un jugador; limpia de Firestore los tokens muertos. */
 async function sendPush(accessToken, devices, title, body, data) {
   for (const device of devices) {
-    const res = await fetch(
+    let res;
+    try {
+      res = await fetch(
       `https://fcm.googleapis.com/v1/projects/${serviceAccount.project_id}/messages:send`,
       {
         method: 'POST',
@@ -93,11 +104,15 @@ async function sendPush(accessToken, devices, title, body, data) {
           },
         }),
       }
-    );
+      );
+    } catch (err) {
+      annotate('error', 'Push check: FCM no respondió', err.message);
+      continue;
+    }
     console.log(`FCM ${res.status} ${title}`);
     if (!res.ok) {
       const text = await res.text();
-      console.log(text);
+      annotate('error', `Push check: FCM ${res.status}`, text.slice(0, 500));
       if (device.name && /UNREGISTERED|INVALID_ARGUMENT/.test(text)) {
         console.log('Token muerto: lo borro de Firestore.');
         await deleteDevice(accessToken, device.name);
@@ -120,16 +135,23 @@ function loadState() {
 }
 
 async function checkAccount(accessToken, accountId, devices, prev) {
-  const [matchesRes, playerRes] = await Promise.all([
-    fetch(`https://api.opendota.com/api/players/${accountId}/recentMatches`),
-    fetch(`https://api.opendota.com/api/players/${accountId}`),
-  ]);
-  if (!matchesRes.ok || !playerRes.ok) {
-    console.log(`OpenDota no respondió para ${accountId} (${matchesRes.status}/${playerRes.status}).`);
+  let matches;
+  let player;
+  try {
+    const [matchesRes, playerRes] = await Promise.all([
+      fetch(`https://api.opendota.com/api/players/${accountId}/recentMatches`),
+      fetch(`https://api.opendota.com/api/players/${accountId}`),
+    ]);
+    if (!matchesRes.ok || !playerRes.ok) {
+      annotate('warning', 'Push check: OpenDota no respondió', `${accountId}: ${matchesRes.status}/${playerRes.status}`);
+      return prev ?? null;
+    }
+    matches = await matchesRes.json();
+    player = await playerRes.json();
+  } catch (err) {
+    annotate('warning', 'Push check: error consultando OpenDota', `${accountId}: ${err.message}`);
     return prev ?? null;
   }
-  const matches = await matchesRes.json();
-  const player = await playerRes.json();
   const list = Array.isArray(matches) ? matches : [];
   const latest = list[0] ?? null;
   const rankTier = player?.rank_tier ?? null;
@@ -192,32 +214,54 @@ async function checkAccount(accessToken, accountId, devices, prev) {
   return next;
 }
 
-const accessToken = await getAccessToken();
-
-// Agrupar dispositivos por Steam ID (Firestore manda; secretos = fallback).
+// Firestore y FCM usan tokens OAuth separados: si el scope datastore es
+// rechazado (API no habilitada, permisos o base en modo incompatible), el
+// fallback de secretos sigue funcionando con el token de mensajería.
 const byAccount = new Map();
 try {
-  const devices = await listDevices(accessToken);
-  for (const d of devices) {
-    if (!byAccount.has(d.steamId)) byAccount.set(d.steamId, []);
-    byAccount.get(d.steamId).push(d);
+  const firestoreToken = await getAccessToken('https://www.googleapis.com/auth/datastore');
+  try {
+    const devices = await listDevices(firestoreToken);
+    for (const d of devices) {
+      if (!byAccount.has(d.steamId)) byAccount.set(d.steamId, []);
+      byAccount.get(d.steamId).push(d);
+    }
+    console.log(`Firestore: ${devices.length} dispositivo(s), ${byAccount.size} jugador(es).`);
+  } catch (err) {
+    annotate('warning', 'Push check: Firestore no disponible, uso fallback', err.message);
+    byAccount.clear();
   }
-  console.log(`Firestore: ${devices.length} dispositivo(s), ${byAccount.size} jugador(es).`);
 } catch (err) {
-  console.log('Firestore no disponible, uso fallback de secretos:', err.message);
+  annotate('warning', 'Push check: OAuth Firestore falló, uso fallback', err.message);
 }
 if (byAccount.size === 0 && envAccountId && envTokens.length) {
   byAccount.set(String(envAccountId), envTokens.map((token) => ({ name: null, token })));
   console.log('Fallback: secretos FCM_TOKENS + STEAM_ACCOUNT_ID.');
 }
 if (byAccount.size === 0) {
-  console.log('Sin dispositivos registrados ni fallback; nada que hacer.');
+  annotate('warning', 'Push check sin dispositivos', 'Sin dispositivos en Firestore ni fallback de secretos; nada que hacer.');
+  process.exit(0);
+}
+
+let accessToken;
+try {
+  accessToken = await getAccessToken('https://www.googleapis.com/auth/firebase.messaging');
+} catch (err) {
+  annotate('error', 'Push check: OAuth FCM falló', err.message);
   process.exit(0);
 }
 
 const state = loadState();
 for (const [accountId, devices] of byAccount) {
-  const next = await checkAccount(accessToken, accountId, devices, state.accounts[accountId]);
-  if (next) state.accounts[accountId] = next;
+  try {
+    const next = await checkAccount(accessToken, accountId, devices, state.accounts[accountId]);
+    if (next) state.accounts[accountId] = next;
+  } catch (err) {
+    annotate('error', 'Push check: error por jugador', `${accountId}: ${err.message}`);
+  }
 }
-writeFileSync(stateFile, JSON.stringify(state));
+try {
+  writeFileSync(stateFile, JSON.stringify(state));
+} catch (err) {
+  annotate('warning', 'Push check: no pude guardar estado', err.message);
+}
