@@ -13,9 +13,6 @@ import {
   Share2,
   ChevronRight,
   Check,
-  Trophy,
-  Clock,
-  Crosshair,
 } from 'lucide-react';
 import { usePlayer } from '../hooks/usePlayer';
 import { usePlayerContext } from '../context/PlayerContext';
@@ -399,10 +396,6 @@ export const ProfilePage: React.FC = () => {
           {/* Player Summary Card with Cinematic Hero Art & Official Rank Medal */}
           {(() => {
             const medal = getRankMedalIcons(player?.rank_tier ?? null);
-            const featuredHeroId = lastMatch?.hero_id ?? playerHeroes[0]?.hero_id;
-            const featuredArt = featuredHeroId
-              ? resolveHeroFullBodyUrl(heroes, featuredHeroId) || resolveHeroPortraitUrl(heroes, featuredHeroId)
-              : null;
             const kdaVal =
               statsMatches.length > 0
                 ? (
@@ -431,113 +424,33 @@ export const ProfilePage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="df-hero-banner">
-                  {featuredArt && (
-                    <>
-                      <img
-                        src={featuredArt}
-                        alt=""
-                        aria-hidden="true"
-                        className="df-banner-art"
-                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                      />
-                      <div
-                        className="pointer-events-none absolute inset-0"
-                        style={{
-                          background:
-                            'linear-gradient(90deg, rgba(10,9,8,0.96) 30%, rgba(16,13,10,0.72) 62%, rgba(10,9,8,0.12) 100%)',
-                        }}
-                      />
-                    </>
-                  )}
-
-                  <div className="relative z-10 flex items-center justify-between gap-3 lg:gap-4">
-                    <div className="flex items-center gap-3 lg:gap-4 min-w-0">
+                <div className="rounded-[22px] border border-[#D6AD55]/25 bg-[#100E0B] px-5 py-5 lg:px-7 lg:py-6 shadow-[0_18px_45px_rgba(0,0,0,0.35)]">
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-4 min-w-0">
                       {player?.profile?.avatarfull && (
-                        <img
-                          src={player.profile.avatarfull}
-                          alt={player.profile.personaname}
-                          className="w-14 h-14 lg:w-16 lg:h-16 rounded-[12px] lg:rounded-[14px] border-2 border-[#D6AD55] object-cover flex-shrink-0 shadow-[0_0_24px_rgba(214,173,85,0.25)]"
-                        />
+                        <img src={player.profile.avatarfull} alt={player.profile.personaname} className="w-16 h-16 lg:w-[72px] lg:h-[72px] rounded-full border-2 border-[#D6AD55]/70 object-cover flex-shrink-0" />
                       )}
                       <div className="min-w-0">
                         <div className="flex items-baseline gap-2 flex-wrap">
-                          <span className="text-xl lg:text-2xl font-black text-[#F4F0E8] tracking-tight truncate">
-                            {player?.profile?.personaname || `Jugador #${accountId}`}
-                          </span>
-                          <span className="text-xs lg:text-sm font-mono text-[#A6A09A]">#{accountId}</span>
+                          <span className="text-[22px] lg:text-[28px] font-black text-[#F4F0E8] tracking-tight truncate">{player?.profile?.personaname || `Jugador #${accountId}`}</span>
+                          <span className="text-xs font-mono text-[#8F887E]">#{accountId}</span>
                         </div>
-                        <div className="flex items-center gap-2 text-[13px] lg:text-sm font-extrabold text-[#D6AD55] mt-0.5 lg:mt-1">
-                          <span>★ {getRankName(player?.rank_tier ?? null)}</span>
-                          {player?.leaderboard_rank ? (
-                            <span className="text-xs font-mono text-[#A6A09A]">
-                              · Top #{player.leaderboard_rank}
-                            </span>
-                          ) : null}
+                        <div className="text-[15px] lg:text-base font-extrabold text-[#E08A4C] mt-1">
+                          {getRankName(player?.rank_tier ?? null)}{player?.leaderboard_rank ? <span className="text-xs font-mono text-[#A6A09A]"> · Top #{player.leaderboard_rank}</span> : null}
                         </div>
                       </div>
                     </div>
-
-                    {/* Official Valve Rank Medal Emblem */}
-                    <div
-                      className="relative w-12 h-12 lg:w-16 lg:h-16 flex-shrink-0 flex items-center justify-center"
-                      title={getRankName(player?.rank_tier ?? null)}
-                    >
-                      <img
-                        src={medal.iconUrl}
-                        alt={getRankName(player?.rank_tier ?? null)}
-                        className="w-11 h-11 lg:w-14 lg:h-14 object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)]"
-                      />
-                      {medal.starUrl && (
-                        <img
-                          src={medal.starUrl}
-                          alt=""
-                          aria-hidden="true"
-                          className="absolute inset-0 m-auto w-11 h-11 lg:w-14 lg:h-14 object-contain pointer-events-none"
-                        />
-                      )}
+                    <div className="relative w-14 h-14 lg:w-[72px] lg:h-[72px] flex-shrink-0" title={getRankName(player?.rank_tier ?? null)}>
+                      <img src={medal.iconUrl} alt={getRankName(player?.rank_tier ?? null)} className="w-full h-full object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)]" />
+                      {medal.starUrl && <img src={medal.starUrl} alt="" aria-hidden="true" className="absolute inset-0 w-full h-full object-contain pointer-events-none" />}
                     </div>
                   </div>
-
-                  <div className="relative z-10 df-kpi-grid-5">
-                    <div className="df-kpi-box">
-                      <Swords className="df-kpi-icon w-5 h-5" aria-hidden="true" />
-                      <div className="df-kpi-val text-[#F4F0E8]">{totalMatches}</div>
-                      <div className="df-kpi-lbl">Partidas</div>
-                    </div>
-                    <div className="df-kpi-box">
-                      <Trophy className="df-kpi-icon w-5 h-5" aria-hidden="true" />
-                      <div className="df-kpi-val text-[#F4F0E8]">{winLoss?.win || 0}</div>
-                      <div className="df-kpi-lbl">Victorias</div>
-                    </div>
-                    <div className="df-kpi-box">
-                      <div className="relative w-[42px] h-[42px] lg:w-14 lg:h-14" role="img" aria-label={`Win rate ${overallWr}%`}>
-                        <svg viewBox="0 0 40 40" className="w-full h-full -rotate-90">
-                          <circle cx="20" cy="20" r="16" fill="none" stroke="rgba(214,173,85,0.18)" strokeWidth="4" />
-                          <circle
-                            cx="20" cy="20" r="16" fill="none" stroke="#D6AD55" strokeWidth="4"
-                            strokeLinecap="round"
-                            strokeDasharray={`${(Math.min(100, Number(overallWr)) / 100) * 100.53} 100.53`}
-                          />
-                        </svg>
-                        <span className="absolute inset-0 flex items-center justify-center text-[13px] font-black font-mono text-[#F4F0E8]">
-                          {overallWr}%
-                        </span>
-                      </div>
-                      <div className="df-kpi-lbl">Win Rate</div>
-                    </div>
-                    <div className="df-kpi-box">
-                      <Crosshair className="df-kpi-icon w-5 h-5" aria-hidden="true" />
-                      <div className="df-kpi-val text-[#F4F0E8]">{kdaVal}</div>
-                      <div className="df-kpi-lbl">KDA</div>
-                    </div>
-                    <div className="df-kpi-box">
-                      <Clock className="df-kpi-icon w-5 h-5" aria-hidden="true" />
-                      <div className="df-kpi-val text-[#F4F0E8]">
-                        {avgDurSec > 0 ? formatDuration(avgDurSec) : 'N/D'}
-                      </div>
-                      <div className="df-kpi-lbl">Duración prom.</div>
-                    </div>
+                  <div className="border-t border-white/[0.07] mt-5 pt-4 grid grid-cols-3 sm:grid-cols-5 gap-4">
+                    <div><div className={`text-[22px] lg:text-[26px] font-black font-mono leading-none ${Number(overallWr)>=50?'text-emerald-400':'text-rose-400'}`}>{overallWr}%</div><div className="text-xs text-[#A6A09A] mt-1.5">Win Rate</div></div>
+                    <div><div className="text-[22px] lg:text-[26px] font-black font-mono leading-none text-[#F4F0E8]">{totalMatches}</div><div className="text-xs text-[#A6A09A] mt-1.5">Partidas</div></div>
+                    <div><div className="text-[22px] lg:text-[26px] font-black font-mono leading-none text-[#F4F0E8]">{winLoss?.win || 0}–{winLoss?.lose || 0}</div><div className="text-xs text-[#A6A09A] mt-1.5">V–D</div></div>
+                    <div className="hidden sm:block"><div className="text-[22px] lg:text-[26px] font-black font-mono leading-none text-[#F4F0E8]">{kdaVal}</div><div className="text-xs text-[#A6A09A] mt-1.5">KDA</div></div>
+                    <div className="hidden sm:block"><div className="text-[22px] lg:text-[26px] font-black font-mono leading-none text-[#F4F0E8]">{avgDurSec > 0 ? formatDuration(avgDurSec) : 'N/D'}</div><div className="text-xs text-[#A6A09A] mt-1.5">Duración prom.</div></div>
                   </div>
                 </div>
               </div>
@@ -559,51 +472,24 @@ export const ProfilePage: React.FC = () => {
                   </div>
                   <button
                     type="button"
-                    onClick={() => setMainTab('analysis')}
+                    onClick={() => setMainTab('battlereport')}
                     className="text-xs font-bold text-[#D6AD55] hover:text-[#f0cb7a] transition"
                   >
-                    Ver análisis completo →
+                    Ver en Battle Report →
                   </button>
                 </div>
 
-                <div className="grid grid-cols-5 gap-1.5 lg:gap-3">
-                  {[...rolePerf].sort((a, b) => a.role - b.role).map((r) => (
-                    <div
-                      key={r.role}
-                      className="bg-[#090A0D] border border-[#D6AD55]/20 rounded-xl p-2 lg:p-4 text-center flex flex-col justify-between gap-1 lg:gap-2 hover:border-[#D6AD55]/45 transition min-w-0"
-                    >
-                      <div
-                        className="mx-auto w-7 h-9 lg:w-9 lg:h-11 flex flex-col items-center justify-center rounded-md border font-black leading-none"
-                        style={{
-                          color: POSITION_LABELS[r.role]?.color || '#D6AD55',
-                          borderColor: `${POSITION_LABELS[r.role]?.color || '#D6AD55'}66`,
-                          background: `${POSITION_LABELS[r.role]?.color || '#D6AD55'}14`,
-                        }}
-                        title={r.label}
-                      >
-                        <span className="text-base">{r.role}</span>
-                        <span className="text-[8px] uppercase tracking-wider opacity-80">Pos</span>
-                      </div>
-                      <div className="text-[9px] lg:text-[11px] font-bold uppercase tracking-wide lg:tracking-wider text-[#A6A09A] truncate">
-                        {POSITION_LABELS[r.role]?.shortName || r.label}
-                      </div>
-                      <div
-                        className={`text-base lg:text-2xl font-black font-mono ${
-                          r.wr >= 55
-                            ? 'text-emerald-400'
-                            : r.wr >= 45
-                              ? 'text-[#D6AD55]'
-                              : 'text-rose-400'
-                        }`}
-                      >
-                        {r.wr}%
-                      </div>
-                      <div className="text-[9px] lg:text-[11px] font-mono text-[#A6A09A] leading-tight">
-                        {r.wins}V-{r.games - r.wins}D · KDA {r.avgKda}
-                      </div>
+                {(() => {
+                  const ranked = [...rolePerf].sort((a,b)=>b.wr-a.wr || b.games-a.games);
+                  const best = ranked[0]; const worst = ranked.length>1 ? ranked[ranked.length-1] : null;
+                  return (
+                    <div className="space-y-2.5">
+                      {best && <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-400/20 bg-emerald-400/[0.04] px-4 py-3"><span className="text-sm text-[#D8D2C6]">🏆 Mejor posición: <b className="text-[#F4F0E8]">Pos {best.role} · {best.label}</b></span><span className="font-mono font-black text-emerald-400">{best.wr}% <span className="text-[11px] text-[#A6A09A] font-normal">({best.games})</span></span></div>}
+                      {worst && <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-400/20 bg-rose-400/[0.04] px-4 py-3"><span className="text-sm text-[#D8D2C6]">⚠️ A mejorar: <b className="text-[#F4F0E8]">Pos {worst.role} · {worst.label}</b></span><span className="font-mono font-black text-rose-400">{worst.wr}% <span className="text-[11px] text-[#A6A09A] font-normal">({worst.games})</span></span></div>}
+                      <p className="text-xs text-[#8F887E]">Detalle completo por línea en Battle Report.</p>
                     </div>
-                  ))}
-                </div>
+                  );
+                })()}
               </div>
 
 
