@@ -861,3 +861,13 @@ export async function getHeroItemPopularity(
   heroItemPopularityCache.set(heroId, data);
   return data;
 }
+
+/** Fetches hero lore constants (/constants/hero_lore). */
+export async function getHeroLoreConstants(): Promise<Record<string, string>> {
+  return fetchWithRetry<Record<string, string>>(`${BASE_URL}/constants/hero_lore`);
+}
+
+/** Fetches numeric ability ID mapping (/constants/ability_ids). */
+export async function getAbilityIdsConstants(): Promise<Record<string, string>> {
+  return fetchWithRetry<Record<string, string>>(`${BASE_URL}/constants/ability_ids`);
+}

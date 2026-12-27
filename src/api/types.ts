@@ -150,6 +150,7 @@ export interface MatchPlayer extends RecentMatch {
   name?: string;
   rank_tier?: number | null;
   benchmarks?: Record<string, { raw: number; pct: number }>;
+  damage_taken?: number;
 
   // Position heatmap (only in parsed matches)
   // Format: { "row": { "col": count } } — Dota 2 map cell grid 0..127 or world coords
@@ -161,6 +162,15 @@ export interface PickBan {
   hero_id: number;
   team: number;
   order: number;
+}
+
+export interface MatchObjective {
+  time: number;
+  type: string;
+  team?: number;
+  key?: string;
+  slot?: number;
+  player_slot?: number;
 }
 
 export interface MatchDetail {
@@ -186,6 +196,8 @@ export interface MatchDetail {
   tower_status_radiant?: number;
   tower_status_dire?: number;
   skill?: number | null;
+  objectives?: MatchObjective[];
+  average_rank?: number | null;
 }
 
 export interface HeroStats {
