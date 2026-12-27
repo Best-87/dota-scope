@@ -127,20 +127,22 @@ async function sendPush(sa, token, devices, title, body, data) {
 
 async function checkAccount(sa, token, accountId, devices, prev) {
   const odHeaders = { headers: { 'User-Agent': 'DotaScope-Push/1.8 (+https://best-87.github.io/dota-scope/)', Accept: 'application/json' } };
-  const [matchesRes, playerRes] = await Promise.all([
-    fetch(`https://api.opendota.com/api/players/${accountId}/recentMatches`, odHeaders),
-    fetch(`https://api.opendota.com/api/players/${accountId}`, odHeaders),
-  ]);
-  if (!matchesRes.ok || !playerRes.ok) {
-    return { ...(prev || {}), _error: `OpenDota matches=${matchesRes.status} player=${playerRes.status}` };
+  const matchesRes = await fetch(`https://api.opendota.com/api/players/${accountId}/recentMatches`, odHeaders);
+  if (!matchesRes.ok) {
+    const retry = Number(matchesRes.headers.get('retry-after')) || 0;
+    return { ...(prev || {}), _error: `OpenDota matches=${matchesRes.status}`, _retryAfterSec: retry };
   }
   const list = await matchesRes.json();
-  const player = await playerRes.json();
+  let player = null;
+  if (!prev?._rankAt || Date.now() - prev._rankAt > 30 * 60 * 1000) {
+    const playerRes = await fetch(`https://api.opendota.com/api/players/${accountId}`, odHeaders);
+    if (playerRes.ok) player = await playerRes.json();
+  }
   const matches = Array.isArray(list) ? list : [];
   const latest = matches[0] ?? null;
-  const rankTier = player?.rank_tier ?? null;
+  const rankTier = player?.rank_tier ?? prev?.rankTier ?? null;
   const parsedIds = matches.slice(0, 10).filter((m) => m.version > 0).map((m) => m.match_id);
-  const next = { lastMatchId: latest?.match_id ?? null, rankTier, knownParsed: parsedIds };
+  const next = { lastMatchId: latest?.match_id ?? null, rankTier, knownParsed: parsedIds, _rankAt: player ? Date.now() : (prev?._rankAt || 0) };
   if (!prev) return { ...next, _baseline: true }; // línea base sin notificar
   const alerts = [];
   if (latest && prev.lastMatchId && latest.match_id !== prev.lastMatchId) {
@@ -188,21 +190,28 @@ async function run(env) {
   if (byAccount.size === 0) return { ok: true, devices: deviceCount, ...(firestoreError ? { firestoreError } : {}) };
   const token = await getAccessToken(sa, 'https://www.googleapis.com/auth/firebase.messaging');
   const state = JSON.parse((await env.PUSH_STATE.get('state')) || '{"accounts":{}}');
+  const prevDiagEarly = JSON.parse((await env.PUSH_STATE.get('diag')) || '{}');
+  if (Date.now() < (prevDiagEarly.gateUntil || 0)) {
+    return { ok: true, players: byAccount.size, devices: deviceCount,
+      diagnostics: { ...prevDiagEarly, gatedUntil: new Date(prevDiagEarly.gateUntil).toISOString() } };
+  }
   const accountsDiag = {};
   for (const [accountId, devices] of byAccount) {
     try {
       const next = await checkAccount(sa, token, accountId, devices, state.accounts[accountId]);
       if (next) {
-        const { _alerts, _baseline, _error, ...clean } = next;
+        const { _alerts, _baseline, _error, _retryAfterSec, ...clean } = next;
         if (!_error || clean.lastMatchId) state.accounts[accountId] = clean;
         accountsDiag[accountId] = { lastMatchId: clean.lastMatchId, rankTier: clean.rankTier,
           knownParsed: (clean.knownParsed || []).length, baseline: !!_baseline, alertsSent: _alerts || [], ...(_error ? { error: _error } : {}) };
       }
     } catch (err) { console.log(`Error ${accountId}:`, err.message); accountsDiag[accountId] = { error: safeError(err) }; }
   }
-  const prevDiag = JSON.parse((await env.PUSH_STATE.get('diag')) || '{}');
+  const prevDiag = prevDiagEarly;
+  const had429 = Object.values(accountsDiag).some((a) => /429/.test(a.error || ''));
   const diagnostics = {
     lastCheck: new Date().toISOString(),
+    gateUntil: Date.now() + (had429 ? 5 * 60 * 1000 : 2 * 60 * 1000),
     accounts: accountsDiag,
     lastSent: diag.lastSent || prevDiag.lastSent || null,
     fcmErrors: [...(prevDiag.fcmErrors || []), ...diag.fcmErrors].slice(-5),
