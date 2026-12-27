@@ -4,6 +4,10 @@ Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más r
 
 **Plataforma de cada nota (obligatorio):** `[Web]` = solo navegador/PWA (PC y móvil web), `[Android]` = solo APK Android (incluye push/servidor para la APK), `[Ambas]` = Web y Android. Toda nota nueva debe empezar con una de estas tres etiquetas; si un cambio mezcla plataformas, se divide en notas separadas.
 
+## 1.8.44 — 2026-12-27
+
+- [Web] Notificaciones nativas de Windows como en Android: toast del sistema vía service worker con icono 512 y badge DotaScope, imagen del héroe cuando aplica, sonido del sistema según tu preferencia (sin doble campana), acciones Abrir/Cerrar, tap que abre la partida o Cambios recientes y aviso de confirmación al conceder el permiso. El panel pide activar los avisos de Windows.
+
 ## 1.8.43 — 2026-12-27
 
 - [Web] El icono de rango ahora queda más a la derecha en la cabecera web, al final del bloque de perfil y pegado al borde derecho. En Android (APK) la cabecera se mantiene como estaba.

@@ -136,6 +136,8 @@ function parseSwRetryAfterMs(headerVal) {
   return null;
 }
 
+
+
 async function notifyClientsOfEmission(payload) {
   try {
     const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
@@ -206,7 +208,7 @@ async function checkMatchesInBackground() {
           const appUrl = new URL(`#/match/${m.match_id}`, self.registration.scope).href;
           await self.registration.showNotification(title, {
             body,
-            icon: new URL('icons/icon-192.png', self.registration.scope).href,
+            icon: new URL('icons/icon-512.png', self.registration.scope).href,
             badge: new URL('icons/badge-96.png', self.registration.scope).href,
             tag,
             renotify: true,
@@ -214,7 +216,7 @@ async function checkMatchesInBackground() {
             vibrate: [200, 100, 200],
             sound: new URL('sounds/dotascope_marimba.wav', self.registration.scope).href,
             silent: false,
-            actions: [{ action: 'open', title: 'Ver Análisis' }],
+            actions: [{ action: 'open', title: 'Ver Análisis' }, { action: 'dismiss', title: 'Cerrar' }], lang: 'es', dir: 'auto', timestamp: Date.now(),
           });
 
           await notifyClientsOfEmission({
@@ -241,7 +243,7 @@ async function checkMatchesInBackground() {
 
           await self.registration.showNotification(title, {
             body,
-            icon: new URL('icons/icon-192.png', self.registration.scope).href,
+            icon: new URL('icons/icon-512.png', self.registration.scope).href,
             badge: new URL('icons/badge-96.png', self.registration.scope).href,
             tag,
             renotify: true,
@@ -249,7 +251,7 @@ async function checkMatchesInBackground() {
             vibrate: [200, 100, 200],
             sound: new URL('sounds/dotascope_marimba.wav', self.registration.scope).href,
             silent: false,
-            actions: [{ action: 'open', title: 'Abrir Partida' }],
+            actions: [{ action: 'open', title: 'Abrir Partida' }, { action: 'dismiss', title: 'Cerrar' }], lang: 'es', dir: 'auto', timestamp: Date.now(),
           });
 
           await notifyClientsOfEmission({
@@ -352,21 +354,22 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title || 'DotaScope', {
       body: data.body,
-      icon: new URL('icons/icon-192.png', self.registration.scope).href,
+      icon: new URL('icons/icon-512.png', self.registration.scope).href,
       badge: new URL('icons/badge-96.png', self.registration.scope).href,
       tag: data.tag || `dotascope-${Date.now()}`,
       renotify: true,
       data: { url: targetUrl, matchId: data.matchId, accountId: data.accountId },
       vibrate: [200, 100, 200],
             sound: new URL('sounds/dotascope_marimba.wav', self.registration.scope).href,
-            silent: false,
-      actions: [{ action: 'open', title: 'Ver Partida' }]
+            silent: Boolean(data.silent),
+      actions: [{ action: 'open', title: 'Ver Partida' }, { action: 'dismiss', title: 'Cerrar' }], lang: 'es', dir: 'auto', timestamp: Date.now(), image: data.image || undefined
     })
   );
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  if (event.action === 'dismiss') return;
   const rawPath = event.notification.data?.url || './';
   let targetUrl;
   try {

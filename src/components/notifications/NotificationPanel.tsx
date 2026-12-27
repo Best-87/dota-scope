@@ -324,7 +324,7 @@ export const NotificationPanel: React.FC = () => {
                 {(permission === 'default' || permission === 'denied') && (
                   <div className="flex items-center justify-between gap-3 border-b border-white/[0.07] px-5 py-3.5">
                     <span className="text-sm text-white/65">
-                      {permission === 'default' ? 'Activa los avisos de tus partidas' : 'Avisos bloqueados en ajustes'}
+                      {permission === 'default' ? (isNativeApp ? 'Activa los avisos de tus partidas' : 'Activa los avisos de Windows') : (isNativeApp ? 'Avisos bloqueados en ajustes' : 'Avisos de Windows bloqueados en el navegador')}
                     </span>
                     {permission === 'default' && (
                       <button type="button" onClick={requestPermission}

@@ -302,6 +302,28 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
     try {
       const result = await Notification.requestPermission();
       setPermission(result as NotifPermission);
+      if (result === 'granted' && 'serviceWorker' in navigator) {
+        // Confirmación inmediata estilo Windows/Android: toast nativo con
+        // icono, badge, sonido del sistema y acciones.
+        const reg = await navigator.serviceWorker.ready.catch(() => null);
+        const base = `${window.location.origin}${window.location.pathname}`;
+        await reg?.showNotification('🔔 DotaScope — avisos activados', {
+          body: 'Recibirás tus partidas, análisis y actualizaciones aquí.',
+          icon: new URL('icons/icon-512.png', base).href,
+          badge: new URL('icons/badge-96.png', base).href,
+          tag: 'dotascope_permission_granted',
+          renotify: true,
+          silent: false,
+          lang: 'es',
+          dir: 'auto',
+          timestamp: Date.now(),
+          data: { url: `${base}#/hub?mas=cambios` },
+          actions: [
+            { action: 'open', title: 'Abrir DotaScope' },
+            { action: 'dismiss', title: 'Cerrar' },
+          ],
+        } as NotificationOptions).catch(() => {});
+      }
       return result as NotifPermission;
     } catch {
       return 'denied';
@@ -370,7 +392,8 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
       }
 
       // 2a. PC/web: campana propia si la pestaña está abierta
-      const playChime = !options?.inboxOnly && shouldPlayNotificationSound({ native: isNativeApp(), soundEnabled: preferences.sound, silent: options?.silent });
+      const willShowNativeWeb = !options?.inboxOnly && !isNativeApp() && typeof Notification !== 'undefined' && Notification.permission === 'granted';
+      const playChime = !willShowNativeWeb && !options?.inboxOnly && shouldPlayNotificationSound({ native: isNativeApp(), soundEnabled: preferences.sound, silent: options?.silent });
       if (playChime) playNotificationSound();
 
       // 2. Vibración en móvil sólo si la preferencia está activa
@@ -411,11 +434,14 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
                 icon: assetUrl(notif.icon ?? NOTIFICATION_ICON),
                 badge: assetUrl(NOTIFICATION_BADGE),
                 vibrate: preferences.vibration && !options?.silent ? [200, 100, 200] : undefined,
-                actions: [{ action: 'open', title: 'Abrir DotaScope' }],
+                actions: [{ action: 'open', title: 'Abrir DotaScope' }, { action: 'dismiss', title: 'Cerrar' }],
+                image: notif.icon && notif.icon !== NOTIFICATION_ICON ? assetUrl(notif.icon) : undefined,
+                lang: 'es',
+                dir: 'auto',
                 tag: tag || `dota_${targetUser || 'general'}_${Date.now()}`,
                 renotify: true,
                 requireInteraction: false,
-                silent: (options?.silent ?? false) || playChime,
+                silent: (options?.silent ?? false) || !preferences.sound,
                 sound: assetUrl(NOTIFICATION_SOUND_URL),
                 data: swData,
                 timestamp: Date.now(),
@@ -435,7 +461,9 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
             body,
             icon: assetUrl(notif.icon ?? NOTIFICATION_ICON),
             tag,
-            silent: (options?.silent ?? false) || playChime,
+            silent: (options?.silent ?? false) || !preferences.sound,
+            lang: 'es',
+            dir: 'auto',
             data: swData,
           });
           n.onclick = () => {
