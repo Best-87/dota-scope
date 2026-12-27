@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isOtaUpdateAvailable, parseOtaLatest, shouldNotifyOtaUpdate } from '../src/native/ota.ts';
+import { isOtaUpdateAvailable, otaUpdateInboxContent, parseOtaLatest, shouldNotifyOtaUpdate } from '../src/native/ota.ts';
 
 test('parseOtaLatest acepta latest.json válido', () => {
   const latest = parseOtaLatest({
@@ -44,4 +44,15 @@ test('shouldNotifyOtaUpdate: una vez por versión y respeta preferencias', () =>
   assert.equal(shouldNotifyOtaUpdate(latest, '1.8.0-abc'), false);
   assert.equal(shouldNotifyOtaUpdate(latest, '1.7.0-xyz'), true);
   assert.equal(shouldNotifyOtaUpdate(latest, null, false), false);
+});
+
+test('otaUpdateInboxContent: fila de bandeja con versión, resumen y tag único', () => {
+  const latest = { version: '1.8.31-abc', appVersion: '1.8.31', changelog: ['Cambios recientes en Más.'], url: 'https://x/y.zip' };
+  const c = otaUpdateInboxContent(latest);
+  assert.equal(c.title, '✨ DotaScope v1.8.31 disponible');
+  assert.match(c.body, /Cambios recientes en Más\./);
+  assert.match(c.body, /Toca para ver qué cambia en Más/);
+  assert.equal(c.tag, 'ota_update_1.8.31-abc');
+  const bare = otaUpdateInboxContent({ version: '1.8.31-abc', url: 'https://x/y.zip' });
+  assert.match(bare.body, /Mejoras y correcciones/);
 });

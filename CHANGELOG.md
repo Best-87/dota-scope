@@ -2,6 +2,10 @@
 
 Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más reciente en `ota/latest.json` y la app la muestra antes de actualizar.
 
+## 1.8.31 — 2026-12-27
+
+- Fuera el banner flotante de actualización: el aviso llega solo por la barra de estado y como fila en la lista de NOTIFICACIONES (una sola vez por versión, con el resumen de cambios). Tocar el aviso abre Más directo en «Cambios recientes», donde está el botón Actualizar para decidir cuándo.
+
 ## 1.8.30 — 2026-12-27
 
 - Tocar la notificación de actualización (barra de estado o bandeja) abre Más directo en la sección «Cambios recientes», con el banner de actualización para decidir.

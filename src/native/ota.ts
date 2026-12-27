@@ -86,6 +86,17 @@ export function shouldNotifyOtaUpdate(latest: OtaLatest, notifiedVersion: string
   return systemUpdates && notifiedVersion !== latest.version;
 }
 
+/** Contenido de la fila de actualización en la bandeja NOTIFICACIONES. */
+export function otaUpdateInboxContent(latest: OtaLatest): { title: string; body: string; tag: string } {
+  const v = latest.appVersion || latest.version;
+  const summary = latest.changelog?.[0] || 'Mejoras y correcciones de DotaScope.';
+  return {
+    title: `✨ DotaScope v${v} disponible`,
+    body: `${summary} Toca para ver qué cambia en Más y decidir cuándo actualizar.`,
+    tag: `ota_update_${latest.version}`,
+  };
+}
+
 async function notifyOtaInStatusBar(latest: OtaLatest): Promise<void> {
   try {
     let systemUpdates = true;
@@ -97,12 +108,11 @@ async function notifyOtaInStatusBar(latest: OtaLatest): Promise<void> {
     try { notified = localStorage.getItem(NOTIFIED_KEY); } catch { /* ignore */ }
     if (!shouldNotifyOtaUpdate(latest, notified, systemUpdates)) return;
     const { scheduleNativeNotification } = await import('./localTest');
-    const v = latest.appVersion || latest.version;
-    const summary = latest.changelog?.[0] || 'Mejoras y correcciones de DotaScope.';
+    const content = otaUpdateInboxContent(latest);
     const delivered = await scheduleNativeNotification(
-      `✨ DotaScope v${v} disponible`,
-      `${summary} Toca para ver qué cambia y decidir cuándo actualizar.`,
-      `ota_update_${latest.version}`,
+      content.title,
+      content.body,
+      content.tag,
       { route: '/hub?mas=cambios' },
     );
     // Solo marcar como avisada si Android la aceptó; si no, reintentar en el próximo chequeo.

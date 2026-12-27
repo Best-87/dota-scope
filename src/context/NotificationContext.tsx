@@ -25,7 +25,7 @@ import { getStoredFcmToken, initNativePush, isNativeApp, registerNativePush } fr
 import { ensureNotificationChannel, initLocalNotificationTap, scheduleNativeNotification, scheduleNativeTestNotification } from '../native/localTest';
 import { registerAllProfiles } from '../native/deviceRegistry';
 import { restoreSoundPreference } from '../native/soundPreference';
-import { checkForOtaUpdate } from '../native/ota';
+import { checkForOtaUpdate, onOtaStatus, otaUpdateInboxContent, shouldNotifyOtaUpdate } from '../native/ota';
 import { playNotificationSound, shouldPlayNotificationSound, unlockNotificationSound, NOTIFICATION_SOUND_URL } from '../utils/notificationSound';
 import { buildDailyRecommendation, dailyRecommendationTag, isDailyRecommendationDue, saoPauloDateKey } from '../utils/dailyRecommendation';
 import { getRecentMatches } from '../api/opendota';
@@ -61,6 +61,7 @@ export interface NotificationContextValue {
       silent?: boolean;
       fromPush?: boolean;
       force?: boolean;
+      inboxOnly?: boolean;
       profileName?: string | null;
     }
   ) => void;
@@ -326,6 +327,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
         silent?: boolean;
         fromPush?: boolean;
         force?: boolean;
+        inboxOnly?: boolean;
         profileName?: string | null;
       }
     ) => {
@@ -335,10 +337,11 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
 
       const targetUser = options?.accountId !== undefined ? options.accountId : currentAccountId;
       const tag = canonicalNotificationTag(options?.tag, options?.data);
-      const profileName = profileNameFor(targetUser, options?.profileName, options?.data);
+      const profileName = options?.inboxOnly ? null : profileNameFor(targetUser, options?.profileName, options?.data);
       body = withProfileName(body, profileName);
       // force salta preferencias, nunca el dedupe: manual/poller/FCM comparten tag.
-      if (!claimNotification(tag)) return;
+      // inboxOnly (fila OTA) se deduplica por versión+perfil en su propio efecto.
+      if (!options?.inboxOnly && !claimNotification(tag)) return;
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       const notif: DotaNotification = {
         id,
@@ -361,15 +364,15 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
       if (targetUser === currentAccountId || (!targetUser && !currentAccountId)) {
         setNotifications(updated);
         // En la APK el aviso es la notificación del sistema; sin toast duplicado.
-        if (!isNativeApp()) { setActiveToast(notif); scheduleToastDismiss(notif.id); }
+        if (!options?.inboxOnly && !isNativeApp()) { setActiveToast(notif); scheduleToastDismiss(notif.id); }
       }
 
       // 2a. PC/web: campana propia si la pestaña está abierta
-      const playChime = shouldPlayNotificationSound({ native: isNativeApp(), soundEnabled: preferences.sound, silent: options?.silent });
+      const playChime = !options?.inboxOnly && shouldPlayNotificationSound({ native: isNativeApp(), soundEnabled: preferences.sound, silent: options?.silent });
       if (playChime) playNotificationSound();
 
       // 2. Vibración en móvil sólo si la preferencia está activa
-      if (preferences.vibration && !options?.silent && typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      if (!options?.inboxOnly && preferences.vibration && !options?.silent && typeof navigator !== 'undefined' && 'vibrate' in navigator) {
         try {
           navigator.vibrate([180, 80, 180]);
         } catch {
@@ -378,7 +381,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
       }
 
       // 3a. En la APK: notificación local nativa (parseada/nueva/rango)
-      if (isNativeApp()) void scheduleNativeNotification(title, body, tag, { ...(options?.data||{}), accountId: targetUser ?? undefined });
+      if (!options?.inboxOnly && isNativeApp()) void scheduleNativeNotification(title, body, tag, { ...(options?.data||{}), accountId: targetUser ?? undefined });
       // 3. Notificación nativa del sistema (Service Worker o Web Notification fallback)
       const resolvedRoute = resolveNotificationRoute(notif);
       const appBase =
@@ -397,7 +400,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
 
       const assetUrl = (rel: string) =>
         typeof window !== 'undefined' ? new URL(rel, appBase).href : rel;
-      if (!isNativeApp() && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      if (!options?.inboxOnly && !isNativeApp() && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
         navigator.serviceWorker.ready
           .then((reg) => {
             if (reg.showNotification && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
@@ -419,6 +422,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
           })
           .catch(() => {});
       } else if (
+        !options?.inboxOnly &&
         !isNativeApp() &&
         typeof window !== 'undefined' &&
         'Notification' in window &&
@@ -449,6 +453,26 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
 
   const sendNotificationRef = useRef(sendNotification);
   sendNotificationRef.current = sendNotification;
+
+  // Actualización OTA: además del banner y la barra de estado, queda como
+  // fila en NOTIFICACIONES, una sola vez por versión y perfil. El tap abre
+  // Más directo en «Cambios recientes» (resolveNotificationRoute).
+  useEffect(() => onOtaStatus((ota) => {
+    if (ota.state !== 'available') return;
+    if (!preferencesRef.current.systemUpdates) return;
+    const key = `dotascope_ota_inbox_${currentAccountId ?? 'guest'}`;
+    let stored: string | null = null;
+    try { stored = localStorage.getItem(key); } catch {}
+    if (!shouldNotifyOtaUpdate(ota.latest, stored, true)) return;
+    const content = otaUpdateInboxContent(ota.latest);
+    sendNotificationRef.current(content.title, content.body, {
+      tag: content.tag,
+      accountId: currentAccountId,
+      inboxOnly: true,
+      data: { route: '/hub?mas=cambios' },
+    });
+    try { localStorage.setItem(key, ota.latest.version); } catch {}
+  }), [currentAccountId, preferences.systemUpdates]);
 
   // Recomendación diaria: una vez al día a la hora elegida (SP), solo con
   // señal útil. Con la app abierta se revisa cada minuto; con la app cerrada

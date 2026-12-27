@@ -7,7 +7,7 @@ import {
   usePushNotifications,
   type DotaNotification,
 } from '../../hooks/usePushNotifications';
-import { getOtaStatus, onOtaStatus, applyOtaUpdate, dismissOtaUpdate, type OtaStatus } from '../../native/ota';
+import { getOtaStatus, onOtaStatus, checkForOtaUpdate, type OtaStatus } from '../../native/ota';
 import { APP_VERSION } from '../../version';
 import { applyDensity, getDensity, type Density } from '../../utils/density';
 import { loadSoundPreference, pickPhoneSound, restoreSoundPreference, setSoundMode, type SoundPreference } from '../../native/soundPreference';
@@ -169,7 +169,14 @@ export const NotificationPanel: React.FC = () => {
   const handleNotifClick = (notif: DotaNotification) => {
     markRead(notif.id);
     const route = resolveNotificationRoute(notif);
-    if (route) { setOpen(false); navigate(route); }
+    if (route) {
+      setOpen(false);
+      if ((notif.tag ?? '').startsWith('ota_update_')) {
+        void checkForOtaUpdate(true);
+        navigate(route);
+        try { window.dispatchEvent(new Event('dotascope-open-mas-changes')); } catch {}
+      } else navigate(route);
+    }
   };
 
   const close = () => { setOpen(false); setView('list'); };
@@ -305,27 +312,6 @@ export const NotificationPanel: React.FC = () => {
                       <button type="button" onClick={requestPermission}
                         className="shrink-0 rounded-lg bg-[#D6AD55] px-3 py-1.5 text-[13px] font-bold text-black">Activar</button>
                     )}
-                  </div>
-                )}
-
-                {isNativeApp && ota.state === 'available' && (
-                  <div className="mx-5 mt-4 rounded-xl border border-[#D6AD55]/40 bg-[#171208] p-4">
-                    <p className="text-sm font-bold text-[#D6AD55]">✨ v{ota.latest.appVersion || ota.version} disponible</p>
-                    {(ota.latest.changelog ?? []).length > 0 && (
-                      <ul className="mt-2 space-y-1">
-                        {(ota.latest.changelog ?? []).map((n, i) => (
-                          <li key={i} className="flex gap-1.5 text-sm leading-relaxed text-white/75">
-                            <span className="shrink-0 text-[#D6AD55]">•</span><span>{n}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    <div className="mt-3 flex gap-2">
-                      <button type="button" onClick={() => void applyOtaUpdate()}
-                        className="flex-1 rounded-lg bg-[#D6AD55] py-2 text-sm font-bold text-black">Actualizar ahora</button>
-                      <button type="button" onClick={dismissOtaUpdate}
-                        className="flex-1 rounded-lg border border-white/15 py-2 text-sm font-semibold text-white/70">Más tarde</button>
-                    </div>
                   </div>
                 )}
 
