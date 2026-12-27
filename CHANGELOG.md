@@ -2,6 +2,10 @@
 
 Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más reciente en `ota/latest.json` y la app la muestra antes de actualizar.
 
+## 1.8.29 — 2026-12-27
+
+- «Cambios recientes» queda solo en Más / Centro de Módulos; se quitó el duplicado de Gestionar notificaciones.
+
 ## 1.8.28 — 2026-12-27
 
 - Nueva sección «Cambios recientes» en Más y en los ajustes de la campana, con las últimas versiones y qué cambió en cada una.
