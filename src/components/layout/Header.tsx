@@ -7,6 +7,7 @@ import { usePwaUpdate } from '../../hooks/usePwaUpdate';
 import { NotificationPanel } from '../notifications/NotificationPanel';
 import InstallAppButton from '../common/InstallAppButton';
 import { Capacitor } from '@capacitor/core';
+import { getRankMedalIcons, getRankName } from '../../utils/formatting';
 
 export const Header: React.FC = () => {
   const navigate = useNavigate();
@@ -20,6 +21,8 @@ export const Header: React.FC = () => {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const location = useLocation();
   const isNative = Capacitor.isNativePlatform();
+  const rankName = getRankName(player?.rank_tier ?? null);
+  const rankMedal = getRankMedalIcons(player?.rank_tier ?? null);
 
   useEffect(() => {
     if (searchOpen) searchInputRef.current?.focus();
@@ -214,16 +217,23 @@ export const Header: React.FC = () => {
           ) : (
             <Link
               to={accountId ? `/profile/${accountId}` : '/search'}
-              aria-label={`Perfil actual: ${player?.profile?.personaname || accountId || 'ninguno'}`}
-              title={player?.profile?.personaname ? `Perfil actual: ${player.profile.personaname}` : 'Perfil actual'}
-              className="flex items-center gap-2 h-[42px] max-w-[180px] rounded-xl border border-[#D6AD55]/35 bg-[#171310] px-1.5 pr-3 text-slate-200 hover:border-[#D6AD55]/65 transition"
+              aria-label={`Perfil actual: ${player?.profile?.personaname || accountId || 'ninguno'}, rango ${rankName}`}
+              title={player?.profile?.personaname ? `Perfil actual: ${player.profile.personaname} · ${rankName}` : `Perfil actual · ${rankName}`}
+              className="flex items-center gap-2 h-[42px] max-w-[230px] rounded-xl border border-[#D6AD55]/35 bg-[#171310] px-1.5 pr-3 text-slate-200 hover:border-[#D6AD55]/65 transition"
             >
               {player?.profile?.avatarfull ? (
                 <img src={player.profile.avatarfull} alt={player.profile.personaname || 'Perfil actual'} className="w-8 h-8 rounded-[9px] object-cover flex-shrink-0" />
               ) : (
                 <span className="flex items-center justify-center w-8 h-8 rounded-[9px] bg-[#D6AD55]/15 text-[#ECCA7D] flex-shrink-0"><User className="w-4 h-4" /></span>
               )}
-              <span className="hidden sm:block text-xs font-bold truncate">{player?.profile?.personaname || accountId || 'Sin perfil'}</span>
+              <span className="relative flex items-center justify-center w-8 h-8 flex-shrink-0" title={rankName} aria-label={`Rango: ${rankName}`}>
+                <img src={rankMedal.iconUrl} alt="" aria-hidden="true" className="w-8 h-8 object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]" />
+                {rankMedal.starUrl && <img src={rankMedal.starUrl} alt="" aria-hidden="true" className="absolute inset-0 m-auto w-8 h-8 object-contain pointer-events-none" />}
+              </span>
+              <span className="hidden sm:flex min-w-0 flex-col leading-tight">
+                <span className="text-xs font-bold truncate">{player?.profile?.personaname || accountId || 'Sin perfil'}</span>
+                <span className="text-[10px] font-extrabold text-[#D6AD55] truncate">{rankName}</span>
+              </span>
             </Link>
           )}
         </div>

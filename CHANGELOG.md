@@ -4,6 +4,10 @@ Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más r
 
 **Plataforma de cada nota (obligatorio):** `[Web]` = solo navegador/PWA (PC y móvil web), `[Android]` = solo APK Android (incluye push/servidor para la APK), `[Ambas]` = Web y Android. Toda nota nueva debe empezar con una de estas tres etiquetas; si un cambio mezcla plataformas, se divide en notas separadas.
 
+## 1.8.42 — 2026-12-27
+
+- [Web] El rango del usuario ahora se ve en la cabecera web: medalla oficial y nombre del rango a la derecha de la foto de perfil. En Android (APK) la cabecera se mantiene como estaba.
+
 ## 1.8.41 — 2026-12-27
 
 - [Web] La notificación de actualización también llega a la web: aviso del navegador (con permiso de notificaciones) y fila en NOTIFICACIONES, una sola vez por versión y sin ventana flotante duplicada. Al tocarla se abre Cambios recientes para decidir cuándo actualizar. En Android sigue igual: barra de estado más fila.
