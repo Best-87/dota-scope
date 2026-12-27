@@ -15,8 +15,8 @@ service cloud.firestore {
         return d.keys().hasOnly(['token', 'steamId', 'platform', 'updatedAt'])
           && d.token is string
           && d.token.size() > 20 && d.token.size() < 512
-          && d.steamId is int
-          && d.steamId > 0 && d.steamId < 10000000000
+          && ((d.steamId is string && d.steamId.size() >= 5 && d.steamId.size() <= 20)
+              || (d.steamId is int && d.steamId > 0 && d.steamId < 10000000000))
           && d.platform == 'android'
           && d.updatedAt is timestamp;
       }

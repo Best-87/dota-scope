@@ -17,7 +17,7 @@ test('tokenHash es sha256 hex estable', async () => {
 test('documento Firestore con campos tipados', () => {
   const doc = buildDeviceDocument('abc123', 86745912, new Date('2026-12-26T23:00:00Z'));
   assert.equal(doc.fields.token.stringValue, 'abc123');
-  assert.equal(doc.fields.steamId.integerValue, '86745912');
+  assert.equal(doc.fields.steamId.stringValue, '86745912');
   assert.equal(doc.fields.platform.stringValue, 'android');
   assert.equal(doc.fields.updatedAt.timestampValue, '2026-12-26T23:00:00.000Z');
 });

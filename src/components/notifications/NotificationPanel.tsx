@@ -8,6 +8,7 @@ import {
 } from '../../hooks/usePushNotifications';
 import { formatTimeAgo } from '../../utils/formatting';
 import { getOtaStatus, onOtaStatus, type OtaStatus } from '../../native/ota';
+import { getDeviceRegistrationStatus, onDeviceRegistrationStatus, type DeviceRegistrationStatus } from '../../native/deviceRegistry';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -98,6 +99,8 @@ export const NotificationPanel: React.FC = () => {
   const [showPrefs, setShowPrefs] = useState(false);
   const [ota, setOta] = useState<OtaStatus>(getOtaStatus());
   useEffect(() => onOtaStatus(setOta), []);
+  const [reg, setReg] = useState<DeviceRegistrationStatus>(getDeviceRegistrationStatus());
+  useEffect(() => onDeviceRegistrationStatus(setReg), []);
   const panelRef = useRef<HTMLDivElement>(null);
 
   // Close on outside click
@@ -248,7 +251,15 @@ export const NotificationPanel: React.FC = () => {
           {isNativeApp && (
             <div className="px-3 py-1.5 bg-slate-900 border-b border-slate-800 flex items-center gap-2">
               <span className="text-[10px] text-gray-400 font-mono truncate flex-1">
-                {nativeToken ? `Push registrado automáticamente · token ${nativeToken.slice(0, 12)}…` : 'Activa Push para registrar este dispositivo'}
+                {!nativeToken
+                  ? 'Activa Push para registrar este dispositivo'
+                  : reg.state === 'registered'
+                    ? '✅ Dispositivo registrado para push'
+                    : reg.state === 'registering'
+                      ? 'Registrando dispositivo…'
+                      : reg.state === 'error'
+                        ? `⚠️ Registro push falló: ${reg.message}`
+                        : 'Push: esperando registro del dispositivo…'}
               </span>
             </div>
           )}

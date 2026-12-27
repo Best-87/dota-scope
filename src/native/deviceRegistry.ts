@@ -4,9 +4,28 @@
 // Así compartir la APK no requiere tocar secretos: cada amigo se registra solo.
 export const FIRESTORE_PROJECT_ID = 'dotascope-56879';
 // Clave pública de cliente (la misma de google-services.json, no es secreta).
-export const FIREBASE_API_KEY = '<redacted>';
+export const FIREBASE_API_KEY = 'AIzaSyDuGfLrYPkOgFYJ2trfOk9oXdcyZwu2S2s';
 
-const REGISTRY_KEY = 'dotascope_device_registered';
+const REGISTRY_KEY = 'dotascope_device_registered_v2';
+
+export type DeviceRegistrationStatus =
+  | { state: 'idle' }
+  | { state: 'registering' }
+  | { state: 'registered'; at: number }
+  | { state: 'error'; message: string; at: number };
+
+let status: DeviceRegistrationStatus = { state: 'idle' };
+const listeners = new Set<(s: DeviceRegistrationStatus) => void>();
+function setStatus(next: DeviceRegistrationStatus) {
+  status = next;
+  listeners.forEach((fn) => fn(status));
+}
+export function getDeviceRegistrationStatus(): DeviceRegistrationStatus { return status; }
+export function onDeviceRegistrationStatus(fn: (s: DeviceRegistrationStatus) => void): () => void {
+  listeners.add(fn);
+  fn(status);
+  return () => { listeners.delete(fn); };
+}
 
 export async function tokenHash(token: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
@@ -19,7 +38,7 @@ export function buildDeviceDocument(token: string, steamId: number, now = new Da
   return {
     fields: {
       token: { stringValue: token },
-      steamId: { integerValue: String(steamId) },
+      steamId: { stringValue: String(steamId) },
       platform: { stringValue: 'android' },
       updatedAt: { timestampValue: now.toISOString() },
     },
@@ -39,20 +58,37 @@ export function deviceDocumentUrl(hash: string): string {
  * Devuelve true si quedó registrado (ahora o antes).
  */
 export async function registerDevice(token: string, steamId: number): Promise<boolean> {
-  if (!token || !Number.isFinite(steamId) || steamId <= 0) return false;
+  if (!token || !Number.isFinite(steamId) || steamId <= 0) {
+    setStatus({ state: 'error', message: 'Falta token o Steam ID', at: Date.now() });
+    return false;
+  }
   try {
+    setStatus({ state: 'registering' });
     const hash = await tokenHash(token);
     const marker = `${hash}:${steamId}`;
-    if (localStorage.getItem(REGISTRY_KEY) === marker) return true;
+    if (localStorage.getItem(REGISTRY_KEY) === marker) {
+      setStatus({ state: 'registered', at: Date.now() });
+      return true;
+    }
     const res = await fetch(deviceDocumentUrl(hash), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(buildDeviceDocument(token, steamId)),
     });
-    if (!res.ok) return false;
+    if (!res.ok) {
+      let detail = '';
+      try {
+        const data = (await res.json()) as { error?: { status?: string; message?: string } };
+        detail = data.error?.status || data.error?.message || '';
+      } catch { /* sin detalle */ }
+      setStatus({ state: 'error', message: `Firestore ${res.status}${detail ? ` ${detail}` : ''}`, at: Date.now() });
+      return false;
+    }
     localStorage.setItem(REGISTRY_KEY, marker);
+    setStatus({ state: 'registered', at: Date.now() });
     return true;
-  } catch {
+  } catch (err) {
+    setStatus({ state: 'error', message: err instanceof Error ? err.message : 'Error de red', at: Date.now() });
     return false;
   }
 }
