@@ -11,6 +11,8 @@ import { useMatchPoller } from './hooks/useMatchPoller';
 import type { RecentMatch } from './api/types';
 import { getHeroNameById } from './utils/constants';
 import { getRankName } from './utils/formatting';
+import { loadManualParses, forgetManualParse } from './utils/manualParse';
+import { getMatch } from './api/opendota';
 
 // Lazy-load heavier routes to make initial bundle tiny & startup instant
 const HeroesPage = lazy(() => import('./pages/HeroesPage'));
@@ -80,6 +82,27 @@ const MatchNotificationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       `Tu medalla pasó de ${getRankName(previous)} a ${getRankName(current)}.`,
       { tag: `rank_change_${current}`, accountId, data: { accountId } }
     );
+  }, [sendNotification, accountId]);
+
+  // Parseos manuales pendientes: vigilar aunque cambie de pantalla/reabra.
+  React.useEffect(() => {
+    let stop = false;
+    const check = async () => {
+      for (const pending of loadManualParses()) {
+        if (stop) return;
+        try {
+          const detail = await getMatch(pending.matchId);
+          if (detail && typeof detail.version === 'number' && detail.version > 0) {
+            forgetManualParse(pending.matchId);
+            sendNotification('🔬 ¡Análisis listo!', `La partida #${pending.matchId} ya fue parseada. Toca para verla.`,
+              { tag: `parsed_${pending.matchId}`, accountId: pending.accountId ?? accountId, data: { matchId: pending.matchId }, force: true });
+          }
+        } catch {}
+      }
+    };
+    void check();
+    const t = setInterval(() => void check(), 30000);
+    return () => { stop = true; clearInterval(t); };
   }, [sendNotification, accountId]);
 
   useMatchPoller({

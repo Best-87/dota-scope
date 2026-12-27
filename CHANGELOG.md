@@ -2,6 +2,12 @@
 
 Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más reciente en `ota/latest.json` y la app la muestra antes de actualizar.
 
+## 1.8.9 — 2026-12-27
+
+- Parseo manual: al terminar llega notificación inmediata, sin restricción de antigüedad, aunque cambies de pantalla o reabras la app.
+- Servidor push: una cuenta por chequeo rotando, backoff ante 429 de OpenDota y soporte de clave OPENDOTA_API_KEY; una partida vieja parseada después de registrarse sí avisa.
+- Token FCM se refresca al volver a la app para notificar con la app cerrada.
+
 ## 1.8.8 — 2026-12-27
 
 - Varios perfiles registrados conviven en el mismo dispositivo (amigos incluidos); cada notificación dice de qué jugador es.

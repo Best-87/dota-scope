@@ -126,9 +126,10 @@ async function sendPush(sa, token, devices, title, body, data) {
   }
 }
 
-async function checkAccount(sa, token, accountId, devices, prev) {
+async function checkAccount(sa, token, accountId, devices, prev, env) {
   const odHeaders = { headers: { 'User-Agent': 'DotaScope-Push/1.8 (+https://best-87.github.io/dota-scope/)', Accept: 'application/json' } };
-  const matchesRes = await fetch(`https://api.opendota.com/api/players/${accountId}/recentMatches`, odHeaders);
+  const apiKey = env?.OPENDOTA_API_KEY ? `?api_key=${encodeURIComponent(env.OPENDOTA_API_KEY)}` : '';
+  const matchesRes = await fetch(`https://api.opendota.com/api/players/${accountId}/recentMatches${apiKey}`, odHeaders);
   if (!matchesRes.ok) {
     const retry = Number(matchesRes.headers.get('retry-after')) || 0;
     return { ...(prev || {}), _error: `OpenDota matches=${matchesRes.status}`, _retryAfterSec: retry };
@@ -136,7 +137,7 @@ async function checkAccount(sa, token, accountId, devices, prev) {
   const list = await matchesRes.json();
   let player = null;
   if (!prev?._rankAt || Date.now() - prev._rankAt > 30 * 60 * 1000) {
-    const playerRes = await fetch(`https://api.opendota.com/api/players/${accountId}`, odHeaders);
+    const playerRes = await fetch(`https://api.opendota.com/api/players/${accountId}${apiKey}`, odHeaders);
     if (playerRes.ok) player = await playerRes.json();
   }
   const matches = (Array.isArray(list) ? list : []).filter((m) => m.game_mode !== 19 && m.lobby_type !== 12);
@@ -144,7 +145,8 @@ async function checkAccount(sa, token, accountId, devices, prev) {
   const rankTier = player?.rank_tier ?? prev?.rankTier ?? null;
   const playerName = player?.profile?.personaname || prev?.playerName || `ID ${accountId}`;
   const parsedIds = matches.slice(0, 10).filter((m) => m.version > 0).map((m) => m.match_id);
-  const next = { lastMatchId: latest?.match_id ?? null, rankTier, knownParsed: parsedIds,
+  const unparsedIds = matches.slice(0, 10).filter((m) => !(m.version > 0)).map((m) => m.match_id);
+  const next = { lastMatchId: latest?.match_id ?? null, rankTier, knownParsed: parsedIds, knownUnparsed: unparsedIds,
     baselineAt: prev?.baselineAt || Date.now(), playerName, _rankAt: player ? Date.now() : (prev?._rankAt || 0) };
   // Sin línea base sembrada (p. ej. OpenDota 429 en los primeros chequeos):
   // sembrar en silencio. Nunca avisar partidas históricas.
@@ -160,7 +162,10 @@ async function checkAccount(sa, token, accountId, devices, prev) {
   }
   if (prev.knownParsed) {
     for (const m of matches.slice(0, 10)) {
-      if (m.version > 0 && fresh(m) && !prev.knownParsed.includes(m.match_id)) {
+      // Transición sin-parsear -> parseada (incluye parseo manual de partida
+      // vieja): avisar siempre. Solo lo nunca visto exige frescura 24h.
+      const wasUnparsed = (prev.knownUnparsed || []).includes(m.match_id);
+      if (m.version > 0 && (wasUnparsed || fresh(m)) && !prev.knownParsed.includes(m.match_id)) {
         alerts.push({ title: '🔬 ¡Análisis listo!', body: `${playerName} · La partida #${m.match_id} ya fue parseada. Toca para verla.`,
           data: { tag: `parsed_${m.match_id}`, matchId: String(m.match_id), accountId: String(accountId), route: `/match/${m.match_id}` } });
       }
@@ -218,22 +223,31 @@ async function run(env) {
       diagnostics: { ...prevDiagEarly, gatedUntil: new Date(prevDiagEarly.gateUntil).toISOString() } };
   }
   const accountsDiag = {};
-  for (const [accountId, devices] of byAccount) {
+  // OpenDota limita por IP y Cloudflare comparte IPs: 1 cuenta por corrida,
+  // rotando. Con OPENDOTA_API_KEY el límite es por clave y se revisan todas.
+  const entries = [...byAccount.entries()];
+  const startIdx = entries.length ? (prevDiagEarly.rrIndex || 0) % entries.length : 0;
+  const toCheck = env.OPENDOTA_API_KEY ? entries : [entries[startIdx]].filter(Boolean);
+  for (const [accountId, devices] of toCheck) {
     try {
-      const next = await checkAccount(sa, token, accountId, devices, state.accounts[accountId]);
+      const next = await checkAccount(sa, token, accountId, devices, state.accounts[accountId], env);
       if (next) {
         const { _alerts, _baseline, _error, _retryAfterSec, ...clean } = next;
         if (!_error || clean.lastMatchId) state.accounts[accountId] = clean;
         accountsDiag[accountId] = { lastMatchId: clean.lastMatchId, rankTier: clean.rankTier,
-          knownParsed: (clean.knownParsed || []).length, baseline: !!_baseline, alertsSent: _alerts || [], ...(_error ? { error: _error } : {}) };
+          knownParsed: (clean.knownParsed || []).length, knownUnparsed: (clean.knownUnparsed || []).length, baseline: !!_baseline, alertsSent: _alerts || [], ...(_error ? { error: _error } : {}) };
       }
     } catch (err) { console.log(`Error ${accountId}:`, err.message); accountsDiag[accountId] = { error: safeError(err) }; }
   }
   const prevDiag = prevDiagEarly;
   const had429 = Object.values(accountsDiag).some((a) => /429/.test(a.error || ''));
+  const backoffMin = had429 ? Math.min(30, 5 * 2 ** (prevDiag.backoffStreak || 0)) : 0;
   const diagnostics = {
     lastCheck: new Date().toISOString(),
-    gateUntil: Date.now() + (had429 ? 5 * 60 * 1000 : 2 * 60 * 1000),
+    rrIndex: startIdx + 1,
+    backoffStreak: had429 ? (prevDiag.backoffStreak || 0) + 1 : 0,
+    apiKeyConfigured: !!env.OPENDOTA_API_KEY,
+    gateUntil: Date.now() + (had429 ? backoffMin * 60 * 1000 : (env.OPENDOTA_API_KEY ? 60 * 1000 : 3 * 60 * 1000)),
     accounts: accountsDiag,
     lastSent: diag.lastSent || prevDiag.lastSent || null,
     fcmErrors: [...(prevDiag.fcmErrors || []), ...diag.fcmErrors].slice(-5),

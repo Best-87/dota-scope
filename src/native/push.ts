@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { PushNotifications } from '@capacitor/push-notifications';
+import { App } from '@capacitor/app';
 
 export const FCM_TOKEN_KEY = 'dotascope_fcm_token';
 
@@ -78,7 +79,13 @@ export async function initNativePush(handlers: {
   if (perm?.receive === 'granted') {
     await PushNotifications.register().catch(() => {});
   }
+  // Al volver a la app, refrescar token FCM (rotaciones/reinstalaciones):
+  // con la app cerrada el push lo entrega FCM, sin servicio en primer plano.
+  const resume = await App.addListener('appStateChange', ({ isActive }) => {
+    if (isActive) void PushNotifications.register().catch(() => {});
+  }).catch(() => null);
   return () => {
     handles.forEach((h) => void h.remove());
+    if (resume) void resume.remove();
   };
 }

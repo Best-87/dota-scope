@@ -25,6 +25,8 @@ import {
 import { useConstants } from '../../hooks/useConstants';
 import { getCachedMatchFromDb } from '../../utils/matchCacheDb';
 import { detectMatchMvp } from '../../utils/matchAnalytics';
+import { useNotifications } from '../../context/NotificationContext';
+import { rememberManualParse } from '../../utils/manualParse';
 
 interface RecentMatchesProps {
   matches: RecentMatch[];
@@ -42,6 +44,7 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
   loadingMore = false,
 }) => {
   const { getHeroName } = useConstants();
+  const { sendNotification, currentAccountId } = useNotifications();
   const [filter, setFilter] = useState<'all' | 'win' | 'loss'>('all');
   // Historial perf: render matches incrementally instead of mounting all
   // ~200 rows at once — 30 on mobile/tablet, 50 on desktop.
@@ -108,6 +111,7 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
 
     setParseStates((prev) => ({ ...prev, [matchId]: 'requesting' }));
     try {
+      rememberManualParse(matchId, currentAccountId);
       await requestParse(matchId);
       setParseStates((prev) => ({ ...prev, [matchId]: 'polling' }));
 
@@ -120,12 +124,15 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
             clearInterval(timer);
             delete pollTimersRef.current[matchId];
             setParseStates((prev) => ({ ...prev, [matchId]: 'parsed' }));
+            // Parseo manual: avisar siempre, sin restricción de antigüedad.
+            sendNotification('🔬 ¡Análisis listo!', `La partida #${matchId} ya fue parseada. Toca para verla.`,
+              { tag: `parsed_${matchId}`, accountId: currentAccountId, data: { matchId }, force: true });
             return;
           }
         } catch {
           // Ignore transient polling errors
         }
-        if (attempts >= 15) {
+        if (attempts >= 60) {
           clearInterval(timer);
           delete pollTimersRef.current[matchId];
           setParseStates((prev) => ({ ...prev, [matchId]: 'idle' }));

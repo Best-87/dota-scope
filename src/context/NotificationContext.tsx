@@ -55,6 +55,7 @@ export interface NotificationContextValue {
       data?: Record<string, unknown>;
       silent?: boolean;
       fromPush?: boolean;
+      force?: boolean;
     }
   ) => void;
   dismissToast: () => void;
@@ -295,9 +296,10 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
         data?: Record<string, unknown>;
         silent?: boolean;
         fromPush?: boolean;
+        force?: boolean;
       }
     ) => {
-      if (!shouldSendNotificationByPrefs(options?.tag, preferences)) {
+      if (!options?.force && !shouldSendNotificationByPrefs(options?.tag, preferences)) {
         return;
       }
 
@@ -317,7 +319,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
 
       // Dedupe: poller local y FCM pueden detectar lo mismo; un solo aviso.
       const existing = loadStored(targetUser);
-      if (options?.tag && options.tag !== 'test' && existing.some((n) => n.tag === options.tag && Date.now() - n.timestamp < 15 * 60 * 1000)) return;
+      if (!options?.force && options?.tag && options.tag !== 'test' && existing.some((n) => n.tag === options.tag && Date.now() - n.timestamp < 15 * 60 * 1000)) return;
       // 1. Guardar en bandeja deduplicando por tag semántico
       const updated = mergeNotificationWithDedup(existing, notif, MAX_STORED);
       saveStored(targetUser, updated);

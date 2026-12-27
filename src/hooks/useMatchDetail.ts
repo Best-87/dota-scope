@@ -3,6 +3,7 @@ import { getMatch, getParseJobStatus, requestParse as apiRequestParse } from '..
 import type { MatchDetail } from '../api/types';
 import { useNotifications } from '../context/NotificationContext';
 import { getCachedMatchFromDb, saveCachedMatchToDb } from '../utils/matchCacheDb';
+import { rememberManualParse, forgetManualParse } from '../utils/manualParse';
 
 export type MatchCacheSource = 'network' | 'indexeddb' | 'localstorage' | 'offline_fallback' | null;
 
@@ -35,7 +36,7 @@ export const useMatchDetail = (
   const [cacheSource, setCacheSource] = useState<MatchCacheSource>(null);
   const [cachedAt, setCachedAt] = useState<number | null>(null);
 
-  const { sendNotification, requestPermission, permission } = useNotifications();
+  const { sendNotification, requestPermission, permission, currentAccountId } = useNotifications();
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const elapsedTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -178,6 +179,7 @@ export const useMatchDetail = (
     setParseJobStatus('Enviando solicitud a OpenDota...');
 
     try {
+      rememberManualParse(numericId, currentAccountId);
       const parseResponse = await apiRequestParse(numericId);
       const jobId = parseResponse?.job?.jobId;
       setParseRequested(true);
@@ -233,11 +235,11 @@ export const useMatchDetail = (
             setCacheSource('network');
             setCachedAt(null);
             setParseRequested(false);
-            setParseJobStatus('¡Completado con éxito!');
+            setParseJobStatus('¡Completado con éxito!'); forgetManualParse(numericId);
             sendNotification(
               '🎉 ¡Partida Analizada con Éxito!',
               `La partida #${numericId} ya cuenta con mapa de wards, items y autopsia táctica completa.`,
-              { tag: `parsed_${numericId}`, data: { matchId: numericId } }
+              { tag: `parsed_${numericId}`, accountId: currentAccountId, data: { matchId: numericId }, force: true }
             );
           }
         } catch {

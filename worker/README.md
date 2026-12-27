@@ -42,3 +42,8 @@ Settings → Triggers → Cron `*/1 * * * *` → Settings → Variables: secreto
 - Tokens muertos se borran solos de Firestore.
 - El cron de GitHub puede quedar como respaldo o desactivarse; el dedupe
   por tag en la app evita avisos duplicados si ambos corren.
+
+
+## Clave de OpenDota (recomendado)
+
+Sin clave, OpenDota limita por IP compartida de Cloudflare (429). Crea una clave gratis en https://www.opendota.com/api-keys y agrégala como secreto `OPENDOTA_API_KEY` en el Worker (Settings → Variables and Secrets de runtime). Con clave se revisan todas las cuentas cada minuto.
