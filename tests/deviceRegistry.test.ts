@@ -27,7 +27,7 @@ test('URL del documento en el proyecto correcto', () => {
   assert.ok(url.includes('projects/dotascope-56879/databases/(default)/documents/devices/deadbeef'));
 });
 
-import { channelIdForUri, preferenceFor } from '../src/native/soundPreference';
+import { channelIdForUri, preferenceFor, parseStoredPreference } from '../src/native/soundPreference';
 test('canal por sonido elegido', () => {
   assert.equal(preferenceFor('marimba').channelId, 'dotascope_alerts_v4');
   assert.equal(preferenceFor('system').channelId, 'dotascope_system_v1');
@@ -38,4 +38,17 @@ test('canal por sonido elegido', () => {
   assert.match(a, /^dotascope_custom_[a-z0-9]+$/);
   const doc = buildDeviceDocument('abc123', 86745912, new Date(), a);
   assert.equal(doc.fields.channelId.stringValue, a);
+});
+
+test('preferencia de sonido guardada se restaura tal cual', () => {
+  const uri = 'content://media/external/audio/media/42';
+  const saved = preferenceFor('custom', uri, 'Mi sonido');
+  const restored = parseStoredPreference(JSON.parse(JSON.stringify(saved)));
+  assert.equal(restored?.mode, 'custom');
+  assert.equal(restored?.uri, uri);
+  assert.equal(restored?.title, 'Mi sonido');
+  assert.equal(restored?.channelId, saved.channelId);
+  assert.equal(parseStoredPreference({ mode: 'custom' }), null);
+  assert.equal(parseStoredPreference(null), null);
+  assert.equal(parseStoredPreference({ mode: 'marimba' })?.channelId, 'dotascope_alerts_v4');
 });

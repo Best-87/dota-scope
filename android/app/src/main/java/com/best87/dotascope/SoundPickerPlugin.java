@@ -14,13 +14,13 @@ import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import androidx.activity.result.ActivityResult;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 /** Selector nativo de sonidos de notificación del teléfono + canales con URI. */
 @CapacitorPlugin(name = "SoundPicker")
 public class SoundPickerPlugin extends Plugin {
-    private static final int REQUEST_PICK = 4711;
-    private PluginCall pendingCall;
 
     @PluginMethod
     public void pick(PluginCall call) {
@@ -33,23 +33,26 @@ public class SoundPickerPlugin extends Plugin {
         if (existing != null && !existing.isEmpty()) {
             intent.putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Uri.parse(existing));
         }
-        pendingCall = call;
-        startActivityForResult(call, intent, REQUEST_PICK);
+        // Callback moderno de Capacitor: el método heredado
+        // handleOnActivityResult solo se enruta si el requestCode está
+        // declarado en @CapacitorPlugin(requestCodes=...); sin eso el
+        // resultado del selector nunca llegaba y el sonido no se guardaba.
+        startActivityForResult(call, intent, "pickResult");
     }
 
-    @Override
-    protected void handleOnActivityResult(int requestCode, int resultCode, Intent data) {
-        super.handleOnActivityResult(requestCode, resultCode, data);
-        if (requestCode != REQUEST_PICK || pendingCall == null) return;
-        PluginCall call = pendingCall;
-        pendingCall = null;
-        if (resultCode != Activity.RESULT_OK || data == null) {
+    @ActivityCallback
+    private void pickResult(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        Intent data = result.getData();
+        if (result.getResultCode() != Activity.RESULT_OK || data == null) {
             JSObject ret = new JSObject();
             ret.put("cancelled", true);
             call.resolve(ret);
             return;
         }
-        Uri uri = data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI);
+        Uri uri = Build.VERSION.SDK_INT >= 33
+            ? data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri.class)
+            : data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI);
         JSObject ret = new JSObject();
         ret.put("cancelled", false);
         if (uri == null) {
@@ -61,6 +64,35 @@ public class SoundPickerPlugin extends Plugin {
             Uri defaultUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
             ret.put("isDefault", defaultUri != null && defaultUri.equals(uri));
         }
+        // Respaldo nativo: si el WebView pierde localStorage (OTA/reinstalación
+        // parcial), la preferencia se restaura desde SharedPreferences.
+        getContext().getSharedPreferences("dotascope", Context.MODE_PRIVATE).edit()
+            .putString("sound_mode", Boolean.TRUE.equals(ret.getBoolean("silent")) ? "silent"
+                : Boolean.TRUE.equals(ret.getBoolean("isDefault")) ? "system" : "custom")
+            .putString("sound_uri", uri != null ? uri.toString() : null)
+            .putString("sound_title", ret.getString("title"))
+            .apply();
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void savePreference(PluginCall call) {
+        getContext().getSharedPreferences("dotascope", Context.MODE_PRIVATE).edit()
+            .putString("sound_mode", call.getString("mode"))
+            .putString("sound_uri", call.getString("uri"))
+            .putString("sound_title", call.getString("title"))
+            .apply();
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void getPreference(PluginCall call) {
+        android.content.SharedPreferences prefs =
+            getContext().getSharedPreferences("dotascope", Context.MODE_PRIVATE);
+        JSObject ret = new JSObject();
+        ret.put("mode", prefs.getString("sound_mode", null));
+        ret.put("uri", prefs.getString("sound_uri", null));
+        ret.put("title", prefs.getString("sound_title", null));
         call.resolve(ret);
     }
 
@@ -92,6 +124,14 @@ public class SoundPickerPlugin extends Plugin {
                 channel.setSound(Uri.parse(uriString), attrs);
             } else {
                 channel.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), attrs);
+            }
+            NotificationChannel existing = manager.getNotificationChannel(id);
+            Uri wanted = silent ? null
+                : (uriString != null && !uriString.isEmpty() ? Uri.parse(uriString)
+                    : RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION));
+            if (existing != null && wanted != null && !wanted.equals(existing.getSound())) {
+                // Android ignora el sonido nuevo en un canal existente: recrear.
+                manager.deleteNotificationChannel(id);
             }
             manager.createNotificationChannel(channel);
         }

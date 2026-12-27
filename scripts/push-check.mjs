@@ -71,7 +71,7 @@ async function listDevices(accessToken) {
       const steamId = Number(doc.fields?.steamId?.integerValue ?? doc.fields?.steamId?.stringValue);
       if (token && Number.isFinite(steamId) && steamId > 0) {
         const channelId = doc.fields?.channelId?.stringValue;
-        devices.push({ name: doc.name, token, steamId: String(steamId), channelId: /^[a-z0-9_]{3,64}$/.test(channelId || '') ? channelId : 'dotascope_alerts_v4' });
+        devices.push({ name: doc.name, token, steamId: String(steamId), updatedAt: Date.parse(doc.fields?.updatedAt?.timestampValue || doc.updateTime || '') || 0, channelId: /^[a-z0-9_]{3,64}$/.test(channelId || '') ? channelId : 'dotascope_alerts_v4' });
       }
     }
     pageToken = data.nextPageToken || '';
@@ -87,8 +87,11 @@ async function deleteDevice(accessToken, name) {
 }
 
 /** Envía a los tokens de un jugador; limpia de Firestore los tokens muertos. */
-async function sendPush(accessToken, devices, title, body, data) {
-  for (const device of [...new Map(devices.map((d) => [d.token, d])).values()]) {
+async function sendPush(accessToken, devices, title, body, data, firestoreToken = null, allDevices = devices) {
+  const byToken = new Map();
+  for (const d of [...devices].sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0))) if (!byToken.has(d.token)) byToken.set(d.token, d);
+  const unique = [...byToken.values()];
+  for (const device of unique) {
     let res;
     try {
       res = await fetch(
@@ -114,9 +117,11 @@ async function sendPush(accessToken, devices, title, body, data) {
     if (!res.ok) {
       const text = await res.text();
       annotate('error', `Push check: FCM ${res.status}`, text.slice(0, 500));
-      if (device.name && /UNREGISTERED|INVALID_ARGUMENT/.test(text)) {
-        console.log('Token muerto: lo borro de Firestore.');
-        await deleteDevice(accessToken, device.name);
+      if (/UNREGISTERED/.test(text) && firestoreToken) {
+        console.log('Token muerto: borro todos sus documentos de Firestore.');
+        for (const dup of allDevices.filter((d) => d.token === device.token && d.name)) {
+          await deleteDevice(firestoreToken, dup.name);
+        }
       }
     }
   }
@@ -135,7 +140,7 @@ function loadState() {
   return { accounts: {} };
 }
 
-async function checkAccount(accessToken, accountId, devices, prev) {
+async function checkAccount(accessToken, accountId, devices, prev, firestoreToken = null, allDevices = devices) {
   let matches;
   let player;
   try {
@@ -211,7 +216,7 @@ async function checkAccount(accessToken, accountId, devices, prev) {
       data: { tag: `rank_change_${rankTier}`, profileName: player?.profile?.personaname || `ID ${accountId}`, accountId: String(accountId), route: `/profile/${accountId}` },
     });
   }
-  for (const a of [...new Map(alerts.map((x) => [x.data.tag, x])).values()]) await sendPush(accessToken, devices, a.title, a.body, a.data);
+  for (const a of [...new Map(alerts.map((x) => [x.data.tag, x])).values()]) await sendPush(accessToken, devices, a.title, a.body, a.data, firestoreToken, allDevices);
   if (!alerts.length) console.log(`Sin novedades para ${accountId}.`);
   return next;
 }
@@ -220,10 +225,13 @@ async function checkAccount(accessToken, accountId, devices, prev) {
 // rechazado (API no habilitada, permisos o base en modo incompatible), el
 // fallback de secretos sigue funcionando con el token de mensajería.
 const byAccount = new Map();
+let firestoreToken = null;
+let allDevices = [];
 try {
-  const firestoreToken = await getAccessToken('https://www.googleapis.com/auth/datastore');
+  firestoreToken = await getAccessToken('https://www.googleapis.com/auth/datastore');
   try {
     const devices = await listDevices(firestoreToken);
+    allDevices = devices;
     for (const d of devices) {
       if (!byAccount.has(d.steamId)) byAccount.set(d.steamId, []);
       byAccount.get(d.steamId).push(d);
@@ -256,7 +264,7 @@ try {
 const state = loadState();
 for (const [accountId, devices] of byAccount) {
   try {
-    const next = await checkAccount(accessToken, accountId, devices, state.accounts[accountId]);
+    const next = await checkAccount(accessToken, accountId, devices, state.accounts[accountId], firestoreToken, allDevices);
     if (next) state.accounts[accountId] = next;
   } catch (err) {
     annotate('error', 'Push check: error por jugador', `${accountId}: ${err.message}`);

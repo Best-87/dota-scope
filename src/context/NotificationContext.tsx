@@ -24,6 +24,7 @@ import {
 import { getStoredFcmToken, initNativePush, isNativeApp, registerNativePush } from '../native/push';
 import { ensureNotificationChannel, initLocalNotificationTap, scheduleNativeNotification, scheduleNativeTestNotification } from '../native/localTest';
 import { registerAllProfiles } from '../native/deviceRegistry';
+import { restoreSoundPreference } from '../native/soundPreference';
 import { checkForOtaUpdate } from '../native/ota';
 import { playNotificationSound, shouldPlayNotificationSound, unlockNotificationSound, NOTIFICATION_SOUND_URL } from '../utils/notificationSound';
 
@@ -458,7 +459,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
       // Cold start: el router puede montar después; re-aplicar una vez.
       setTimeout(() => { if (window.location.hash !== `#${route}`) window.location.hash = `#${route}`; }, 600);
     };
-    void ensureNotificationChannel();
+    void restoreSoundPreference().then(() => ensureNotificationChannel());
     let cleanupLocal: (() => void) | undefined;
     void initLocalNotificationTap((data) => { if ((data.tag || '').startsWith('ota_update_')) { void checkForOtaUpdate(true); return; } openRoute(routeFromData(data)); }).then((fn)=>{ if(cancelled) fn(); else cleanupLocal=fn; });
     void initNativePush({
@@ -492,7 +493,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
   useEffect(() => {
     if (!isNativeApp() || !nativeToken || !currentAccountId) return;
     void registerAllProfiles(nativeToken, currentAccountId);
-    const onSound = () => { void registerAllProfiles(nativeToken, currentAccountId); };
+    const onSound = () => { void registerAllProfiles(nativeToken, currentAccountId, true); };
     window.addEventListener('dotascope-sound-changed', onSound);
     return () => window.removeEventListener('dotascope-sound-changed', onSound);
   }, [nativeToken, currentAccountId]);

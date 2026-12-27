@@ -97,9 +97,16 @@ async function listDevices(sa, token) {
   return devices;
 }
 
-const diag = { lastSent: null, fcmErrors: [] };
-async function sendPush(sa, token, devices, title, body, data) {
-  const uniqueDevices = [...new Map(devices.map((d) => [d.token, d])).values()];
+const diag = { lastSent: null, fcmErrors: [], cleanedTokens: 0 };
+/** Un dispositivo por token: gana el registro más reciente (canal vigente). */
+export function dedupeDevicesByToken(devices) {
+  const sorted = [...devices].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  const byToken = new Map();
+  for (const d of sorted) if (!byToken.has(d.token)) byToken.set(d.token, d);
+  return [...byToken.values()];
+}
+async function sendPush(sa, token, devices, title, body, data, fsToken = null, allDevices = devices) {
+  const uniqueDevices = dedupeDevicesByToken(devices);
   for (const device of uniqueDevices) {
     const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
       method: 'POST',
@@ -121,9 +128,14 @@ async function sendPush(sa, token, devices, title, body, data) {
       console.log(`FCM ${res.status}`, text.slice(0, 300));
       diag.fcmErrors.push({ at: new Date().toISOString(), status: res.status, tag: data.tag || null, error: text.slice(0, 300) });
       // INVALID_ARGUMENT puede ser payload, no token muerto: solo borrar UNREGISTERED.
-      if (device.name && /UNREGISTERED/.test(text)) {
-        await fetch(`https://firestore.googleapis.com/v1/${device.name}`,
-          { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }).catch(() => {});
+      // Borrar TODOS los documentos con ese token (duplicados por perfil) y con
+      // el token OAuth de Firestore: el de mensajería no tiene permiso datastore.
+      if (/UNREGISTERED/.test(text) && fsToken) {
+        for (const dup of allDevices.filter((d) => d.token === device.token && d.name)) {
+          const del = await fetch(`https://firestore.googleapis.com/v1/${dup.name}`,
+            { method: 'DELETE', headers: { Authorization: `Bearer ${fsToken}` } }).catch(() => null);
+          if (del?.ok) diag.cleanedTokens++;
+        }
       }
     }
   }
@@ -198,7 +210,7 @@ async function fetchOpenDota(env, accountId, prev) {
     rankTier: player?.rank_tier ?? prev?.rankTier ?? null, source: 'opendota' };
 }
 
-async function checkAccount(sa, token, accountId, devices, prev, env) {
+async function checkAccount(sa, token, accountId, devices, prev, env, fsToken = null, allDevices = devices) {
   let fetched;
   try {
     fetched = env?.STEAM_API_KEY ? await fetchSteam(env, accountId, prev) : await fetchOpenDota(env, accountId, prev);
@@ -246,7 +258,7 @@ async function checkAccount(sa, token, accountId, devices, prev, env) {
     alerts.push({ title: '🏅 ¡Cambio de rango!', body: `La medalla de ${playerName} cambió. Toca para ver su perfil.`,
       data: { tag: `rank_change_${rankTier}`, profileName: playerName, accountId: String(accountId), route: `/profile/${accountId}` } });
   }
-  for (const a of [...new Map(alerts.map((x) => [x.data.tag, x])).values()]) await sendPush(sa, token, devices, a.title, a.body, a.data);
+  for (const a of [...new Map(alerts.map((x) => [x.data.tag, x])).values()]) await sendPush(sa, token, devices, a.title, a.body, a.data, fsToken, allDevices);
   return { ...next, _alerts: alerts.map((a) => a.data.tag), _source: source };
 }
 
@@ -258,9 +270,12 @@ async function run(env) {
   const byAccount = new Map();
   let firestoreError = null;
   let deviceCount = 0;
+  let fsToken = null;
+  let allDevices = [];
   try {
-    const fsToken = await getAccessToken(sa, 'https://www.googleapis.com/auth/datastore');
+    fsToken = await getAccessToken(sa, 'https://www.googleapis.com/auth/datastore');
     const all = await listDevices(sa, fsToken);
+    allDevices = all;
     // Limpieza: mismo token registrado para varios perfiles (antes, ver un
     // perfil ajeno registraba el dispositivo) -> queda el más reciente.
     // Registros abandonados (>14 días sin actualizar) se borran.
@@ -301,7 +316,7 @@ async function run(env) {
   const toCheck = (env.STEAM_API_KEY || env.OPENDOTA_API_KEY) ? entries : [entries[startIdx]].filter(Boolean);
   for (const [accountId, devices] of toCheck) {
     try {
-      const next = await checkAccount(sa, token, accountId, devices, state.accounts[accountId], env);
+      const next = await checkAccount(sa, token, accountId, devices, state.accounts[accountId], env, fsToken, allDevices);
       if (next) {
         const { _alerts, _baseline, _error, _retryAfterSec, _source, ...clean } = next;
         if (!_error || clean.lastMatchId) state.accounts[accountId] = clean;
@@ -347,14 +362,16 @@ export default {
         await env.PUSH_STATE.put(`test:${steamId}`, String(Date.now()));
         const sa = parseServiceAccount(env.FIREBASE_SERVICE_ACCOUNT);
         const fsToken = await getAccessToken(sa, 'https://www.googleapis.com/auth/datastore');
-        const devices = (await listDevices(sa, fsToken)).filter((d) => d.steamId === steamId);
+        const all = await listDevices(sa, fsToken);
+        const devices = dedupeDevicesByToken(all.filter((d) => d.steamId === steamId));
         if (!devices.length) return Response.json({ ok: false, error: 'sin dispositivos para ese Steam ID' });
         const token = await getAccessToken(sa, 'https://www.googleapis.com/auth/firebase.messaging');
-        diag.lastSent = null; diag.fcmErrors = [];
+        diag.lastSent = null; diag.fcmErrors = []; diag.cleanedTokens = 0;
         await sendPush(sa, token, devices, '🔔 DotaScope — prueba',
           'Si ves esto, las notificaciones funcionan. Toca para abrir tu perfil.',
-          { tag: `test_${Date.now()}`, accountId: steamId, route: `/profile/${steamId}` });
+          { tag: `test_${Date.now()}`, accountId: steamId, route: `/profile/${steamId}` }, fsToken, all);
         return Response.json({ ok: !diag.fcmErrors.length, devices: devices.length,
+          channels: devices.map((d) => d.channelId), cleanedTokens: diag.cleanedTokens,
           lastSent: diag.lastSent, fcmErrors: diag.fcmErrors });
       }
       return Response.json({ ok: true, service: 'dotascope-push', cron: '*/1 * * * *' });

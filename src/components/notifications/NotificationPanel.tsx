@@ -9,7 +9,7 @@ import {
 import { formatTimeAgo } from '../../utils/formatting';
 import { getOtaStatus, onOtaStatus, applyOtaUpdate, dismissOtaUpdate, type OtaStatus } from '../../native/ota';
 import { APP_VERSION } from '../../version';
-import { loadSoundPreference, pickPhoneSound, setSoundMode, type SoundPreference } from '../../native/soundPreference';
+import { loadSoundPreference, pickPhoneSound, restoreSoundPreference, setSoundMode, type SoundPreference } from '../../native/soundPreference';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -100,6 +100,8 @@ export const NotificationPanel: React.FC = () => {
   const [ota, setOta] = useState<OtaStatus>(getOtaStatus());
   const [soundPref, setSoundPref] = useState<SoundPreference>(() => loadSoundPreference());
   useEffect(() => onOtaStatus(setOta), []);
+  const [soundError, setSoundError] = useState(false);
+  useEffect(() => { if (open) void restoreSoundPreference().then(setSoundPref); }, [open]);
   const panelRef = useRef<HTMLDivElement>(null);
 
   // Close on outside click
@@ -307,7 +309,7 @@ export const NotificationPanel: React.FC = () => {
                     </span>
                   </div>
                   <div className="flex gap-1.5 mt-2">
-                    <button type="button" onClick={() => void pickPhoneSound().then((r) => { if (r) setSoundPref(r); })}
+                    <button type="button" onClick={() => void pickPhoneSound().then((r) => { setSoundError(!r); if (r) setSoundPref(r); })}
                       className="flex-1 rounded-lg bg-[#D6AD55] text-black text-[11px] font-bold py-1.5">Elegir del teléfono</button>
                     <button type="button" onClick={() => void setSoundMode('marimba').then(setSoundPref)}
                       className="rounded-lg border border-white/15 text-white/70 text-[11px] font-semibold px-2 py-1.5">Marimba</button>
@@ -316,6 +318,7 @@ export const NotificationPanel: React.FC = () => {
                     <button type="button" onClick={() => void setSoundMode('silent').then(setSoundPref)}
                       className="rounded-lg border border-white/15 text-white/70 text-[11px] font-semibold px-2 py-1.5">Silencio</button>
                   </div>
+                  {soundError && <p className="text-[11px] text-rose-300 mt-1.5">No se guardó el sonido. Instala la APK más nueva e inténtalo otra vez.</p>}
                 </div>
               )}
               <label className="flex items-center justify-between text-white/75 cursor-pointer">

@@ -79,6 +79,7 @@ export async function registerDevice(token: string, steamId: number, force = fal
       setStatus({ state: 'registered', at: Date.now() });
       return true;
     }
+    let channelRegistered = true;
     let res = await fetch(deviceDocumentUrl(hash), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -87,6 +88,7 @@ export async function registerDevice(token: string, steamId: number, force = fal
     if (res.status === 403) {
       // Reglas Firestore aún sin channelId: registrar sin el campo (el push
       // usa el canal por defecto) hasta que se publiquen las reglas nuevas.
+      channelRegistered = false;
       const legacy = buildDeviceDocument(token, steamId) as { fields: Record<string, unknown> };
       delete legacy.fields.channelId;
       res = await fetch(deviceDocumentUrl(hash), {
@@ -104,7 +106,9 @@ export async function registerDevice(token: string, steamId: number, force = fal
       setStatus({ state: 'error', message: `Firestore ${res.status}${detail ? ` ${detail}` : ''}`, at: Date.now() });
       return false;
     }
-    markers.add(marker); localStorage.setItem(REGISTRY_KEY, [...markers].slice(-20).join(','));
+    // Si Firestore rechazó channelId (reglas viejas), no marcar como hecho:
+    // el próximo registro reintenta con el canal elegido.
+    if (channelRegistered) { markers.add(marker); localStorage.setItem(REGISTRY_KEY, [...markers].slice(-20).join(',')); }
     setStatus({ state: 'registered', at: Date.now() });
     return true;
   } catch (err) {
@@ -116,14 +120,14 @@ export async function registerDevice(token: string, steamId: number, force = fal
 /** Re-registra TODOS los perfiles guardados (propio + amigos) con el token
  *  actual. Así, si el token rota o pasan días, ningún amigo queda sin avisos
  *  ni su registro vence por antigüedad. Refresco forzado máx. 1 vez/día. */
-export async function registerAllProfiles(token: string, currentSteamId?: number | null): Promise<void> {
+export async function registerAllProfiles(token: string, currentSteamId?: number | null, forceAll = false): Promise<void> {
   if (currentSteamId) rememberProfile(currentSteamId);
   const profiles = loadRegisteredProfiles();
   if (!token || !profiles.length) return;
   let force = false;
   try {
     const last = Number(localStorage.getItem(REFRESH_KEY) || 0);
-    force = Date.now() - last > 24 * 60 * 60 * 1000;
+    force = forceAll || Date.now() - last > 24 * 60 * 60 * 1000;
     if (force) localStorage.setItem(REFRESH_KEY, String(Date.now()));
   } catch {}
   for (const steamId of profiles) await registerDevice(token, steamId, force);
