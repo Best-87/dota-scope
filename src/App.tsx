@@ -1,7 +1,6 @@
 import React, { lazy, Suspense, useCallback } from 'react';
 import { Routes, Route, Navigate, useParams } from 'react-router-dom';
 import Layout from './components/layout/Layout';
-import SearchPage from './pages/SearchPage';
 import ProfilePage from './pages/ProfilePage';
 import { usePlayerContext } from './context/PlayerContext';
 import Loading from './components/common/Loading';
@@ -25,7 +24,7 @@ const ItemsDatabasePage = lazy(() => import('./pages/ItemsDatabasePage'));
 const DraftPage = lazy(() => import('./pages/DraftPage'));
 const MetaPage = lazy(() => import('./pages/MetaPage'));
 const HubPage = lazy(() => import('./pages/HubPage'));
-
+const SearchPage = lazy(() => import('./pages/SearchPage'));
 const DashboardRedirect: React.FC = () => {
   const { accountId } = useParams<{ accountId: string }>();
   if (accountId) {
@@ -133,7 +132,7 @@ export const App: React.FC = () => {
         <Route index element={<RootRedirect />} />
 
         {/* Search Page */}
-        <Route path="search" element={<SearchPage />} />
+        <Route path="search" element={<Suspense fallback={<Loading message="Cargando búsqueda..." size="md" />}><SearchPage /></Suspense>} />
 
         {/* Legacy Dashboard route -> redirect to Profile */}
         <Route path="dashboard/:accountId" element={<DashboardRedirect />} />
