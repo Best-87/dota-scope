@@ -1,0 +1,13 @@
+name = "dotascope-api"
+main = "src/index.js"
+compatibility_date = "2026-12-28"
+
+# Workers Cache: caché tiered delante del Worker, controlada por los
+# Cache-Control que devuelve src/index.js. En HIT el Worker no se ejecuta.
+# Doc oficial: https://developers.cloudflare.com/workers/cache/configuration
+# Requiere Wrangler reciente al desplegar; verificar HIT con Cf-Cache-Status.
+[cache]
+enabled = true
+
+# Sin secretos, sin KV, sin D1, sin cron: solo datos globales de OpenDota.
+# El Worker de push (dotascope-push2, carpeta worker/) no se toca.
