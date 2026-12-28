@@ -1,6 +1,7 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.52';
+export const APP_VERSION = '1.8.53';
 export const APP_CHANGELOG: string[] = [
+  '[Ambas] Notificación de partida corregida: una sola por partida entre la app y el servidor, y nunca más K/D/A -/-/-; si Steam tarda en dar el detalle, el aviso espera y llega completo.',
   '[Ambas] Fase 1 backend: endpoints de prueba protegidos, menos consumo de Steam, OpenDota y KV, notificaciones igual de completas.',
   '[Ambas] Primera tarjeta del perfil más limpia: foto, nombre, rango, medalla y Win Rate / Partidas / V–D. Fuera «Rendimiento por posición» del Perfil; el detalle por línea queda en Battle Report.',
   '[Android] Iconos de la barra de estado visibles otra vez: hora, batería y notificaciones en claro sobre las barras oscuras. Requiere instalar la APK nueva.',

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 // @ts-ignore worker es JS plano
-import { matchBody, formatMatchTime, heroName, dedupeDevicesByToken, isAdmin, fetchSteam } from '../worker/src/index.js';
+import { matchBody, formatMatchTime, heroName, dedupeDevicesByToken, isAdmin, fetchSteam, planNewMatchAlert, MAX_DETAIL_ATTEMPTS } from '../worker/src/index.js';
 
 test('matchBody incluye perfil, héroe, KDA, resultado y horario SP', () => {
   const body = matchBody('Amigo', { hero_id: 14, kills: 10, deaths: 2, assists: 8, player_slot: 0, radiant_win: true, start_time: 1798312736 }, 'Toca para ver el análisis.');
@@ -51,4 +51,25 @@ test('fetchSteam: 1 llamada sin novedad, detalle solo con partida nueva', async 
     assert.equal(calls.length, 2);
     assert.equal(out.matches[0].kills, 5);
   } finally { globalThis.fetch = orig; }
+});
+
+test('captura 28/12: sin detalle Steam no se avisa incompleto, se difiere y reintenta', () => {
+  const prev = { baselineAt: 1, lastMatchId: 100, playerName: 'KUB4_BR' };
+  const incomplete = { match_id: 101, hero_id: 68, player_slot: 128, start_time: 1798400000 };
+  assert.deepEqual(planNewMatchAlert(prev, incomplete), { action: 'defer', attempts: 1 });
+  assert.deepEqual(planNewMatchAlert({ ...prev, pendingMatchId: 101, pendingAttempts: 1 }, incomplete),
+    { action: 'defer', attempts: 2 });
+  // Con detalle completo avisa una sola vez; ya avisada, nunca más.
+  const complete = { ...incomplete, kills: 2, deaths: 5, assists: 10, radiant_win: true };
+  assert.equal(planNewMatchAlert({ ...prev, pendingMatchId: 101, pendingAttempts: 2 }, complete).action, 'alert');
+  assert.equal(planNewMatchAlert({ ...prev, lastMatchId: 101 }, complete).action, 'none');
+  // Si el detalle nunca llega, tras el máximo se avisa igual (sin placeholders).
+  assert.equal(planNewMatchAlert({ ...prev, pendingMatchId: 101, pendingAttempts: MAX_DETAIL_ATTEMPTS }, incomplete).action, 'alert');
+});
+
+test('matchBody nunca muestra K/D/A -/-/- ni resultado inventado', () => {
+  const body = matchBody('KUB4_BR', { hero_id: 68, player_slot: 128, start_time: 1798400000 }, 'Toca para ver el análisis.');
+  assert.doesNotMatch(body, /-\/-\/-/);
+  assert.doesNotMatch(body, /Victoria|Derrota/);
+  assert.match(body, /^KUB4_BR · Ancient Apparition · \d{2}\/\d{2},? \d{2}:\d{2} · Toca/);
 });

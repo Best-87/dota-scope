@@ -226,3 +226,16 @@ test('cuerpo local de partida incluye perfil, héroe, KDA, resultado y horario S
   assert.match(body, /^XTM · Death Prophet · K\/D\/A 9\/3\/12 · Victoria · \d{2}\/\d{2},? \d{2}:\d{2} · Toca/);
   assert.doesNotMatch(body, /Match #/);
 });
+
+import { newMatchInboxOnly } from '../src/utils/notifications.ts';
+test('APK con FCM: poller local no duplica el aviso de sistema del Worker', () => {
+  assert.equal(newMatchInboxOnly(true, true), true);
+  assert.equal(newMatchInboxOnly(true, false), false);
+  assert.equal(newMatchInboxOnly(false, true), false);
+});
+test('cuerpo local sin KDA omite el campo, sin placeholders', () => {
+  const body = formatMatchNotificationBody({ profileName: 'KUB4_BR', heroName: 'Ancient Apparition',
+    player_slot: 128, start_time: 1798400000 });
+  assert.doesNotMatch(body, /-\/-\/-/);
+  assert.doesNotMatch(body, /Victoria|Derrota/);
+});

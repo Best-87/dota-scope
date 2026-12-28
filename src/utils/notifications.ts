@@ -172,6 +172,15 @@ export function canonicalNotificationTag(tag: string | undefined, data?: Record<
   if (tag?.startsWith('new_match_') && Number.isFinite(matchId) && matchId > 0) return `new_match_${matchId}`;
   return tag;
 }
+/**
+ * En la APK con FCM registrado, el aviso de sistema de partida nueva lo emite
+ * el Worker (app abierta o cerrada); el poller local solo deja la fila en la
+ * campana. Sin esto, el FCM en segundo plano no pasa por el ledger local y al
+ * abrir la app el poller emitía un segundo aviso de la misma partida.
+ */
+export function newMatchInboxOnly(native: boolean, hasFcmToken: boolean): boolean {
+  return native && hasFcmToken;
+}
 export const NOTIFICATION_DEDUPE_WINDOW_MS = 24 * 60 * 60 * 1000;
 export function shouldEmitNotification(ledger: Record<string, number>, tag: string | undefined, now = Date.now()): boolean {
   if (!tag || tag === 'test' || tag.startsWith('test_')) return true;
@@ -203,8 +212,9 @@ export function formatMatchNotificationTime(startTimeSec?: number | null): strin
 export function formatMatchNotificationBody(fields: MatchNotificationFields, suffix = 'Toca para ver el análisis.'): string {
   const result = fields.radiant_win === undefined || fields.radiant_win === null || fields.player_slot === undefined || fields.player_slot === null
     ? '' : ((fields.player_slot < 128) === fields.radiant_win ? 'Victoria' : 'Derrota');
-  const parts = [fields.profileName?.trim(), fields.heroName?.trim(),
-    `K/D/A ${fields.kills ?? '-'}/${fields.deaths ?? '-'}/${fields.assists ?? '-'}`,
+  const kda = [fields.kills, fields.deaths, fields.assists].every((v) => Number.isFinite(v))
+    ? `K/D/A ${fields.kills}/${fields.deaths}/${fields.assists}` : '';
+  const parts = [fields.profileName?.trim(), fields.heroName?.trim(), kda,
     result, formatMatchNotificationTime(fields.start_time)].filter(Boolean);
   return `${parts.join(' · ')} · ${suffix}`;
 }

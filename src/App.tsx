@@ -11,7 +11,8 @@ import { getHeroNameById } from './utils/constants';
 import { getRankName } from './utils/formatting';
 import { loadManualParses, forgetManualParse } from './utils/manualParse';
 import { getMatch } from './api/opendota';
-import { formatMatchNotificationBody } from './utils/notifications';
+import { formatMatchNotificationBody, newMatchInboxOnly } from './utils/notifications';
+import { getStoredFcmToken, isNativeApp } from './native/push';
 
 // Lazy-load heavier routes to make initial bundle tiny & startup instant
 const HeroesPage = lazy(() => import('./pages/HeroesPage'));
@@ -59,7 +60,8 @@ const MatchNotificationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     sendNotification(
       `⚔️ Nueva Partida: ${heroName}`,
       formatMatchNotificationBody({ profileName, heroName, ...match }),
-      { tag: `new_match_${match.match_id}`, accountId, profileName, data: { matchId: match.match_id } }
+      { tag: `new_match_${match.match_id}`, accountId, profileName, data: { matchId: match.match_id },
+        inboxOnly: newMatchInboxOnly(isNativeApp(), Boolean(getStoredFcmToken())) }
     );
   }, [sendNotification, accountId, profileName]);
 

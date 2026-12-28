@@ -156,11 +156,27 @@ export function formatMatchTime(startTimeSec) {
   if (!startTimeSec) return '';
   return new Intl.DateTimeFormat('es', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(startTimeSec * 1000));
 }
+export function hasMatchStats(m) {
+  return [m?.kills, m?.deaths, m?.assists].every((v) => Number.isFinite(v)) && typeof m?.radiant_win === 'boolean';
+}
 export function matchBody(playerName, m, suffix) {
   const won = (m.player_slot < 128) === m.radiant_win;
-  const parts = [playerName, heroName(m.hero_id), `K/D/A ${m.kills ?? '-'}/${m.deaths ?? '-'}/${m.assists ?? '-'}`,
-    m.radiant_win === undefined ? '' : (won ? 'Victoria' : 'Derrota'), formatMatchTime(m.start_time)].filter(Boolean);
+  const kda = [m.kills, m.deaths, m.assists].every((v) => Number.isFinite(v))
+    ? `K/D/A ${m.kills}/${m.deaths}/${m.assists}` : '';
+  const parts = [playerName, heroName(m.hero_id), kda,
+    typeof m.radiant_win !== 'boolean' ? '' : (won ? 'Victoria' : 'Derrota'), formatMatchTime(m.start_time)].filter(Boolean);
   return `${parts.join(' · ')} · ${suffix}`;
+}
+// Si Steam aún no da el detalle (KDA/resultado) de la partida nueva, el aviso
+// se difiere y se reintenta el detalle en la próxima corrida (1/min), en vez
+// de enviar un aviso incompleto y marcar la partida como ya avisada. Tras
+// MAX_DETAIL_ATTEMPTS se avisa igual, con cuerpo limpio sin placeholders.
+export const MAX_DETAIL_ATTEMPTS = 10;
+export function planNewMatchAlert(prev, latest) {
+  if (!latest || !prev?.lastMatchId || latest.match_id === prev.lastMatchId) return { action: 'none', attempts: 0 };
+  const attempts = prev.pendingMatchId === latest.match_id ? (prev.pendingAttempts || 0) : 0;
+  if (!hasMatchStats(latest) && attempts < MAX_DETAIL_ATTEMPTS) return { action: 'defer', attempts: attempts + 1 };
+  return { action: 'alert', attempts };
 }
 
 // Steam Web API (clave gratuita): fuente principal de partidas nuevas.
@@ -297,14 +313,22 @@ async function checkAccount(sa, token, accountId, devices, prev, env, fsToken = 
   const parsedIds = source === 'steam' ? (prev?.knownParsed || []) : matches.slice(0, 10).filter((m) => m.version > 0).map((m) => m.match_id);
   const unparsedIds = source === 'steam' ? (prev?.knownUnparsed || []) : matches.slice(0, 10).filter((m) => !(m.version > 0)).map((m) => m.match_id);
   const next = { lastMatchId: latest?.match_id ?? null, rankTier, knownParsed: parsedIds, knownUnparsed: unparsedIds,
-    baselineAt: prev?.baselineAt || Date.now(), playerName, _rankAt: player ? Date.now() : (prev?._rankAt || 0) };
+    baselineAt: prev?.baselineAt || Date.now(), playerName, _rankAt: player ? Date.now() : (prev?._rankAt || 0),
+    pendingMatchId: prev?.pendingMatchId ?? null, pendingAttempts: prev?.pendingAttempts || 0 };
   // Sin línea base sembrada (p. ej. OpenDota 429 en los primeros chequeos):
   // sembrar en silencio. Nunca avisar partidas históricas.
   if (!prev?.baselineAt) return { ...next, _baseline: true };
   const fresh = (m) => { const ended = ((m.start_time || 0) + (m.duration || 0)) * 1000;
     return ended > 0 && Date.now() - ended < 24 * 60 * 60 * 1000; };
   const alerts = [];
-  if (latest && fresh(latest) && prev.lastMatchId && latest.match_id !== prev.lastMatchId) {
+  const plan = latest && fresh(latest) ? planNewMatchAlert(prev, latest) : { action: 'none', attempts: 0 };
+  if (plan.action === 'defer') {
+    // No avanzar lastMatchId: la próxima corrida reintenta GetMatchDetails.
+    return { ...next, lastMatchId: prev.lastMatchId, pendingMatchId: latest.match_id,
+      pendingAttempts: plan.attempts, _alerts: [], _source: source };
+  }
+  if (plan.action === 'alert') {
+    next.pendingMatchId = null; next.pendingAttempts = 0;
     const won = (latest.player_slot < 128) === latest.radiant_win;
     alerts.push({ title: won ? '⚔️ ¡Victoria registrada!' : '⚔️ Partida finalizada',
       body: matchBody(playerName, latest, 'Toca para ver el análisis.'),
