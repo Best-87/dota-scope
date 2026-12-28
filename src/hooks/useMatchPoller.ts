@@ -20,6 +20,7 @@ interface PollerState {
   lastChecked: number;
   knownParsed: number[]; // match IDs already seen as parsed
   lastRankTier?: number | null;
+  lastRankCheckAt?: number;
   baselineAt?: number;
 }
 
@@ -139,8 +140,10 @@ export function useMatchPoller({
         }
       });
 
-      // Cambio de rango/medalla (rank_tier de OpenDota)
-      try {
+      // Cambio de rango: solo tras partida nueva o cada 30 min.
+      const hadNew = state.lastMatchId !== null && newest.match_id > state.lastMatchId;
+      if (hadNew || Date.now() - (state.lastRankCheckAt || 0) > 30 * 60 * 1000) try {
+        state.lastRankCheckAt = Date.now();
         const player = await getPlayer(accountId);
         const rank = typeof player.rank_tier === 'number' && player.rank_tier > 0 ? player.rank_tier : null;
         if (rank !== null) {

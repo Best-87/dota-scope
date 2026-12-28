@@ -229,13 +229,13 @@ test('Deduplica peticiones GET simultáneas en vuelo y reutiliza caché TTL cort
     assert.equal(c.account_id, 777);
     assert.equal(fetchCalls, 1, '3 llamadas simultáneas deben generar 1 único fetch');
 
-    // Dentro de TTL (30s) no vuelve a llamar a fetch
+    // Dentro de TTL (5 min, Fase 1) no vuelve a llamar a fetch
     virtualNow += 5000;
     await getPlayer(777);
     assert.equal(fetchCalls, 1);
 
-    // Expirado TTL (>30s) realiza una nueva petición
-    virtualNow += 30_000;
+    // Expirado TTL (>5 min) realiza una nueva petición
+    virtualNow += 5 * 60_000;
     await getPlayer(777);
     assert.equal(fetchCalls, 2);
   } finally {

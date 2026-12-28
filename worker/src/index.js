@@ -3,6 +3,7 @@
 // revisa OpenDota por jugador y manda FCM (partida nueva / análisis listo /
 // cambio de rango). Estado por jugador en KV (binding PUSH_STATE).
 // Secreto requerido: FIREBASE_SERVICE_ACCOUNT (JSON completo de la cuenta
+// ADMIN_TOKEN protege POST /run y POST /test (Bearer). Sin él, 401.
 // de servicio). STEAM_API_KEY (gratuita) = fuente principal de partidas;
 // sin ella se usa OpenDota (limitado por IP). Fallback: STEAM_ACCOUNT_ID + FCM_TOKENS.
 
@@ -60,7 +61,10 @@ async function importKey(pem) {
   return crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
 }
 
+const oauthCache = new Map(); // scope -> {token, exp} reutilizado en el isolate
 async function getAccessToken(sa, scope) {
+  const cached = oauthCache.get(scope);
+  if (cached && cached.exp - 60 > Date.now() / 1000) return cached.token;
   const now = Math.floor(Date.now() / 1000);
   const unsigned = `${b64urlStr(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))}.${b64urlStr(JSON.stringify({
     iss: sa.client_email, scope, aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600,
@@ -73,7 +77,9 @@ async function getAccessToken(sa, scope) {
     body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${unsigned}.${b64url(sig)}` }),
   });
   if (!res.ok) throw new Error(`OAuth ${res.status}: ${await res.text()}`);
-  return (await res.json()).access_token;
+  const data = await res.json();
+  oauthCache.set(scope, { token: data.access_token, exp: now + (data.expires_in || 3600) });
+  return data.access_token;
 }
 
 async function listDevices(sa, token) {
@@ -159,7 +165,7 @@ export function matchBody(playerName, m, suffix) {
 
 // Steam Web API (clave gratuita): fuente principal de partidas nuevas.
 // OpenDota limita por IP compartida de Cloudflare (429); Steam limita por clave.
-async function fetchSteam(env, accountId, prev) {
+export async function fetchSteam(env, accountId, prev) {
   const key = env.STEAM_API_KEY;
   const histRes = await fetch(`https://api.steampowered.com/IDOTA2Match_570/GetMatchHistory/v1/?key=${encodeURIComponent(key)}&account_id=${accountId}&matches_requested=10`);
   if (!histRes.ok) throw new Error(`Steam history=${histRes.status}`);
@@ -171,8 +177,9 @@ async function fetchSteam(env, accountId, prev) {
     const me = (rm.players || []).find((pl) => String(pl.account_id) === String(accountId));
     const base = { match_id: rm.match_id, start_time: rm.start_time, lobby_type: rm.lobby_type,
       player_slot: me?.player_slot ?? 0, hero_id: me?.hero_id ?? 0 };
-    // Detalle (KDA, resultado, duración, modo) solo para las 3 más recientes.
-    if (matches.length < 3) {
+    // Detalle (KDA, resultado, duración, modo) SOLO si es partida nueva
+    // respecto al estado conocido: en régimen estable = 1 llamada/cuenta.
+    if (prev?.baselineAt && prev.lastMatchId && rm.match_id !== prev.lastMatchId && matches.length === 0) {
       const dRes = await fetch(`https://api.steampowered.com/IDOTA2Match_570/GetMatchDetails/v1/?key=${encodeURIComponent(key)}&match_id=${rm.match_id}`);
       if (dRes.ok) {
         const d = (await dRes.json())?.result || {};
@@ -362,8 +369,10 @@ async function run(env) {
   }
   if (byAccount.size === 0) return { ok: true, devices: deviceCount, ...(firestoreError ? { firestoreError } : {}) };
   const token = await getAccessToken(sa, 'https://www.googleapis.com/auth/firebase.messaging');
-  const state = JSON.parse((await env.PUSH_STATE.get('state')) || '{"accounts":{}}');
-  const prevDiagEarly = JSON.parse((await env.PUSH_STATE.get('diag')) || '{}');
+  const rawState = (await env.PUSH_STATE.get('state')) || '{"accounts":{}}';
+  const state = JSON.parse(rawState);
+  const rawDiag = (await env.PUSH_STATE.get('diag')) || '{}';
+  const prevDiagEarly = JSON.parse(rawDiag);
   if (!env.STEAM_API_KEY && Date.now() < (prevDiagEarly.gateUntil || 0)) { // con clave Steam el gate de OpenDota no aplica
     return { ok: true, players: byAccount.size, devices: deviceCount,
       diagnostics: { ...prevDiagEarly, gatedUntil: new Date(prevDiagEarly.gateUntil).toISOString() } };
@@ -437,21 +446,42 @@ async function run(env) {
     lastSent: diag.lastSent || prevDiag.lastSent || null,
     fcmErrors: [...(prevDiag.fcmErrors || []), ...diag.fcmErrors].slice(-5),
   };
-  await env.PUSH_STATE.put('state', JSON.stringify(state));
-  await env.PUSH_STATE.put('diag', JSON.stringify(diagnostics));
+  // KV: escribir solo si cambió; diag muestreado (15 min) o ante error/alerta.
+  const newState = JSON.stringify(state);
+  if (newState !== rawState) await env.PUSH_STATE.put('state', newState);
+  const diagDue = had429 || Object.keys(dailyDiag).length > 0 ||
+    diagnostics.fcmErrors.length !== (prevDiag.fcmErrors || []).length ||
+    Date.now() - Date.parse(prevDiag.lastCheck || 0) > 15 * 60 * 1000;
+  if (diagDue) await env.PUSH_STATE.put('diag', JSON.stringify(diagnostics));
   return { ok: true, players: byAccount.size, devices: deviceCount, diagnostics, ...(firestoreError ? { firestoreError } : {}) };
 }
 
+// Comparación en tiempo constante del Bearer admin.
+export function isAdmin(request, env) {
+  const expected = env?.ADMIN_TOKEN || '';
+  const got = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  if (!expected || got.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) diff |= got.charCodeAt(i) ^ expected.charCodeAt(i);
+  return diff === 0;
+}
 export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(run(env).catch((err) => console.log('run error:', safeError(err))));
   },
   async fetch(request, env) {
-    // GET /health y GET /run (prueba manual)
     try {
       const url = new URL(request.url);
-      if (url.pathname === '/run') return Response.json(await run(env));
-      if (url.pathname === '/test' && request.method === 'POST') {
+      if (url.pathname === '/run' || url.pathname === '/test') {
+        if (request.method !== 'POST' || !isAdmin(request, env))
+          return Response.json({ ok: false, error: 'no autorizado' }, { status: 401 });
+      }
+      if (url.pathname === '/run') {
+        const r = await run(env);
+        // Sin diagnósticos por cuenta hacia fuera.
+        return Response.json({ ok: r.ok, players: r.players ?? null, devices: r.devices ?? null });
+      }
+      if (url.pathname === '/test') {
         // Push de prueba al dispositivo registrado de un Steam ID (máx 1/min).
         const body = await request.json().catch(() => ({}));
         const steamId = String(body.steamId || '');
@@ -470,10 +500,9 @@ export default {
           'Si ves esto, las notificaciones funcionan. Toca para abrir tu perfil.',
           { tag: `test_${Date.now()}`, accountId: steamId, route: `/profile/${steamId}` }, fsToken, all);
         return Response.json({ ok: !diag.fcmErrors.length, devices: devices.length,
-          channels: devices.map((d) => d.channelId), cleanedTokens: diag.cleanedTokens,
-          lastSent: diag.lastSent, fcmErrors: diag.fcmErrors });
+          cleanedTokens: diag.cleanedTokens, lastSent: diag.lastSent });
       }
-      return Response.json({ ok: true, service: 'dotascope-push', cron: '*/1 * * * *' });
+      return Response.json({ ok: true, service: 'dotascope-push' });
     } catch (err) {
       console.log('fetch error:', safeError(err));
       return Response.json({ ok: false, error: safeError(err) }, { status: 500 });

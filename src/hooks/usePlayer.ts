@@ -13,7 +13,11 @@ export interface UsePlayerResult {
   refetch: () => Promise<void>;
 }
 
-export const usePlayer = (accountId: number | null | undefined): UsePlayerResult => {
+export type PlayerField = 'winLoss' | 'heroes' | 'totals' | 'rankings' | 'counts';
+const ALL_FIELDS: PlayerField[] = ['winLoss', 'heroes', 'totals', 'rankings', 'counts'];
+
+export const usePlayer = (accountId: number | null | undefined, fields: PlayerField[] = ALL_FIELDS): UsePlayerResult => {
+  const fieldsKey = fields.join(',');
   const [winLoss, setWinLoss] = useState<WinLoss | null>(null);
   const [heroes, setHeroes] = useState<HeroStats[]>([]);
   const [totals, setTotals] = useState<PlayerTotal[]>([]);
@@ -26,12 +30,14 @@ export const usePlayer = (accountId: number | null | undefined): UsePlayerResult
     setLoading(true);
     setError(null);
     try {
+      const want = new Set(fieldsKey.split(','));
+      const skip = <T,>(v: T) => Promise.resolve(v);
       const [wlRes, heroesRes, totalsRes, rankingsRes, countsRes] = await Promise.allSettled([
-        getWinLoss(id),
-        getHeroes(id),
-        getTotals(id),
-        getRankings(id),
-        getCounts(id),
+        want.has('winLoss') ? getWinLoss(id) : skip(null),
+        want.has('heroes') ? getHeroes(id) : skip([] as HeroStats[]),
+        want.has('totals') ? getTotals(id) : skip([] as PlayerTotal[]),
+        want.has('rankings') ? getRankings(id) : skip([] as HeroRanking[]),
+        want.has('counts') ? getCounts(id) : skip(null),
       ]);
 
       if (isCancelled?.()) return;
@@ -57,7 +63,7 @@ export const usePlayer = (accountId: number | null | undefined): UsePlayerResult
         setLoading(false);
       }
     }
-  }, []);
+  }, [fieldsKey]);
 
   useEffect(() => {
     let cancelled = false;

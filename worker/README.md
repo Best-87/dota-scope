@@ -26,9 +26,11 @@ nueva/parseada o cambia el rango. Gratis en el plan Workers Free
    ```bash
    npx wrangler deploy
    ```
-5. Prueba: abre `https://dotascope-push.<tu-subdominio>.workers.dev/run`
-   (debe responder `{"ok":true,...}`) y revisa los logs con
-   `npx wrangler tail`.
+5. Secreto admin (Fase 1): `npx wrangler secret put ADMIN_TOKEN` con un
+   valor largo aleatorio guardado fuera del repo. `POST /run` y `POST /test`
+   exigen `Authorization: Bearer <ADMIN_TOKEN>`; sin él responden 401.
+   Prueba: `curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" https://dotascope-push.<tu-subdominio>.workers.dev/run`
+   y revisa los logs con `npx wrangler tail`.
 
 ## Alternativa sin PC (dashboard)
 
@@ -40,8 +42,10 @@ Settings → Triggers → Cron `*/1 * * * *` → Settings → Variables: secreto
 
 - La primera corrida por jugador crea línea base sin notificar.
 - Tokens muertos se borran solos de Firestore.
-- El cron de GitHub puede quedar como respaldo o desactivarse; el dedupe
-  por tag en la app evita avisos duplicados si ambos corren.
+- El cron de GitHub (`push-cron.yml` cada 15 min) es redundante con el
+  cron del Worker (cada 1 min): quitar su `schedule` y dejar solo
+  `workflow_dispatch` manual de emergencia (pegar el workflow a mano,
+  el conector no puede modificar workflows).
 
 
 ## Clave de Steam (recomendado, gratuita)
@@ -55,8 +59,8 @@ API es gratuita y pasa a ser la fuente principal de partidas nuevas:
 2. Cloudflare → Workers & Pages → `dotascope-push2` → Settings →
    Variables and Secrets (runtime) → Add → Secret, nombre exacto
    `STEAM_API_KEY`, valor la clave → Deploy/Guardar.
-3. Verifica `https://dotascope-push2.rzamoraconde87.workers.dev/run`:
-   debe mostrar `steamKeyConfigured:true` y `source:"steam"` por cuenta.
+3. Verifica con `POST /run` + Bearer admin (arriba): responde
+   `{"ok":true,"players":N,"devices":N}` sin diagnósticos por cuenta.
 
 Con la clave se revisan todas las cuentas cada minuto, sin gate de OpenDota.
 OpenDota queda de respaldo (análisis parseado y rango).

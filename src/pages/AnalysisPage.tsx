@@ -62,7 +62,7 @@ export const AnalysisPage: React.FC<AnalysisPageProps> = ({
     isOfflineCache,
     cachedAt,
   } = useMatches(canReuseInitialMatches ? null : accountId, matchFilters);
-  const { rankings: fetchedRankings } = usePlayer(initialRankings ? null : accountId);
+  const { rankings: fetchedRankings } = usePlayer(initialRankings ? null : accountId, ['rankings']);
 
   const matches = canReuseInitialMatches ? initialMatches.slice(0, matchLimit) : fetchedMatches;
   const matchesLoading = canReuseInitialMatches ? false : fetchedMatchesLoading;
