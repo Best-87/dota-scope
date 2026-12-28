@@ -23,7 +23,7 @@ export const HeroesPage: React.FC = () => {
   const navigate = useNavigate();
   const accountId = routeAccountId ? Number(routeAccountId) : null;
 
-  const { heroes, loading, error } = usePlayer(accountId);
+  const { heroes, loading, error } = usePlayer(accountId, ['heroes']);
   const { getHeroName, heroes: heroConstants } = useConstants();
 
   const [searchTerm, setSearchTerm] = useState('');

@@ -110,7 +110,7 @@ const MatchNotificationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   useMatchPoller({
     accountId,
     enabled: Boolean(accountId),
-    intervalMs: 45 * 1000, // Every 45s for faster mobile response
+    intervalMs: 150 * 1000, // Fase 1: menos OpenDota; push servidor cubre app cerrada
     onNewMatch,
     onMatchParsed,
     onRankChange,

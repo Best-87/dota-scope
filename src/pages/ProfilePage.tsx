@@ -70,7 +70,7 @@ export const ProfilePage: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tabParam]);
   const { player } = usePlayerContext();
-  const { winLoss, heroes: playerHeroes, rankings, counts, loading: playerLoading } = usePlayer(accountId);
+  const { winLoss, heroes: playerHeroes, rankings, counts, loading: playerLoading } = usePlayer(accountId, ['winLoss', 'heroes', 'rankings', 'counts']);
   const matchFilters = useMemo(() => ({ limit: 200 }), []);
   const {
     matches,

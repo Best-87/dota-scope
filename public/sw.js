@@ -167,7 +167,7 @@ async function checkMatchesInBackground() {
   if (now < swNextAllowedCheckAt) return;
   if (swInFlightCheck) return swInFlightCheck;
 
-  swNextAllowedCheckAt = now + 45 * 1000;
+  swNextAllowedCheckAt = now + 150 * 1000;
   swInFlightCheck = (async () => {
     try {
       const res = await fetch(`https://api.opendota.com/api/players/${monitoredAccountId}/recentMatches`);

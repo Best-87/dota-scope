@@ -516,7 +516,7 @@ export async function searchPlayers(query: string): Promise<SearchResult[]> {
  */
 export async function getPlayer(accountId: number, forceRefresh = false): Promise<Player> {
   const data = await fetchWithRetry<Player>(`${BASE_URL}/players/${accountId}`, undefined, {
-    ttlMs: 30_000,
+    ttlMs: 5 * 60_000,
     skipCache: forceRefresh,
   });
   return {
@@ -547,7 +547,7 @@ export async function getWinLoss(
 ): Promise<WinLoss> {
   const qs = buildQueryString(params as Record<string, unknown>);
   return fetchWithRetry<WinLoss>(`${BASE_URL}/players/${accountId}/wl${qs}`, undefined, {
-    ttlMs: 20_000,
+    ttlMs: 5 * 60_000,
   });
 }
 
@@ -558,7 +558,7 @@ export async function getRecentMatches(accountId: number): Promise<RecentMatch[]
   return fetchWithRetry<RecentMatch[]>(
     `${BASE_URL}/players/${accountId}/recentMatches`,
     undefined,
-    { ttlMs: 15_000 }
+    { ttlMs: 60_000 }
   );
 }
 
@@ -603,7 +603,7 @@ export async function getMatches(
   return fetchWithRetry<RecentMatch[]>(
     `${BASE_URL}/players/${accountId}/matches${qs}`,
     undefined,
-    { ttlMs: 20_000 }
+    { ttlMs: 60_000 }
   );
 }
 
@@ -615,7 +615,7 @@ export async function getHeroes(accountId: number, dateDays?: number): Promise<H
   return fetchWithRetry<HeroStats[]>(
     `${BASE_URL}/players/${accountId}/heroes${qs}`,
     undefined,
-    { ttlMs: 30_000 }
+    { ttlMs: 5 * 60_000 }
   );
 }
 
@@ -630,7 +630,7 @@ export async function getTotals(
   return fetchWithRetry<PlayerTotal[]>(
     `${BASE_URL}/players/${accountId}/totals${qs}`,
     undefined,
-    { ttlMs: 30_000 }
+    { ttlMs: 5 * 60_000 }
   );
 }
 
@@ -645,7 +645,7 @@ export async function getCounts(
   return fetchWithRetry<PlayerCount>(
     `${BASE_URL}/players/${accountId}/counts${qs}`,
     undefined,
-    { ttlMs: 30_000 }
+    { ttlMs: 5 * 60_000 }
   );
 }
 
@@ -656,7 +656,7 @@ export async function getRankings(accountId: number): Promise<HeroRanking[]> {
   return fetchWithRetry<HeroRanking[]>(
     `${BASE_URL}/players/${accountId}/rankings`,
     undefined,
-    { ttlMs: 60_000 }
+    { ttlMs: 15 * 60_000 }
   );
 }
 
@@ -669,7 +669,7 @@ export async function getPlayerRatings(
   return fetchWithRetry<Array<{ account_id: number; match_id: number; rank_tier: number; time: number }>>(
     `${BASE_URL}/players/${accountId}/ratings`,
     undefined,
-    { ttlMs: 60_000 }
+    { ttlMs: 15 * 60_000 }
   );
 }
 
@@ -680,7 +680,7 @@ export async function getWardMap(accountId: number): Promise<WardMap> {
   return fetchWithRetry<WardMap>(
     `${BASE_URL}/players/${accountId}/wardmap`,
     undefined,
-    { ttlMs: 60_000 }
+    { ttlMs: 15 * 60_000 }
   );
 }
 
@@ -860,4 +860,14 @@ export async function getHeroItemPopularity(
 
   heroItemPopularityCache.set(heroId, data);
   return data;
+}
+
+/** Fetches hero lore constants (/constants/hero_lore). */
+export async function getHeroLoreConstants(): Promise<Record<string, string>> {
+  return fetchWithRetry<Record<string, string>>(`${BASE_URL}/constants/hero_lore`, undefined, { ttlMs: 24 * 60 * 60_000 });
+}
+
+/** Fetches numeric ability ID mapping (/constants/ability_ids). */
+export async function getAbilityIdsConstants(): Promise<Record<string, string>> {
+  return fetchWithRetry<Record<string, string>>(`${BASE_URL}/constants/ability_ids`, undefined, { ttlMs: 24 * 60 * 60_000 });
 }
