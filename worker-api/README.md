@@ -10,9 +10,12 @@ delante: una llamada a OpenDota por TTL y clave, compartida entre usuarios.
 
 ## Despliegue (requiere aprobación del usuario)
 
-1. Cloudflare → Workers & Pages → Create → conectar el repo `Best-87/dota-scope`
-   con root directory `worker-api` (o `npx wrangler deploy` desde esta carpeta
-   con Wrangler reciente, que soporte `[cache] enabled`).
+1. Cloudflare → Workers & Pages → Create → desde repo Git (GitHub ya conectado,
+   Best-87): seleccionar `Best-87/dota-scope` con root directory `worker-api`,
+   nombre `dotascope-api`. Etapa 0 verificada en la cuenta el 2026-12-28:
+   plan Free, Workers Cache sin coste en workers.dev, HIT cuenta contra las
+   100k requests/día pero no consume CPU. No tocar dotascope-push2 (su caché
+   está desactivada y así debe quedar).
 2. Verificar: `GET /health`, luego dos veces `GET /constants/heroes` y
    comprobar `Cf-Cache-Status: HIT` en la segunda.
 3. Recién entonces activar el flag en el frontend poniendo la URL del Worker

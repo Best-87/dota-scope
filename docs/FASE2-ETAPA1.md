@@ -36,10 +36,20 @@ HIT/MISS en respuestas, métricas del Worker en Cloudflare (invocaciones =
 MISS) y contadores del cliente. Sin deploy no hay medición real: esto es
 estimación, no medición.
 
+## Etapa 0 verificada en la cuenta (2026-12-28, solo lectura)
+
+Plan Free; Workers Cache disponible sin coste ni dominio propio, funciona en
+workers.dev, se activa con `cache.enabled=true` en wrangler (ya puesto) o el
+selector en Settings del Worker. Solo GET/HEAD se cachean. Los HIT cuentan
+contra las 100k requests/día Free pero no consumen CPU. GitHub ya está
+conectado en Cloudflare (Best-87, repo dota-scope visible). El Worker de push
+tiene la caché desactivada y así debe quedar: no tocar dotascope-push2.
+
 ## Despliegue pendiente (requiere aprobación)
 
-1. Crear el Worker `dotascope-api` en Cloudflare conectado a este repo con
-   root `worker-api` (Wrangler reciente con soporte `[cache]`).
+1. Cloudflare → Workers & Pages → Create → desde repo Git: seleccionar
+   `Best-87/dota-scope` con root directory `worker-api`, nombre
+   `dotascope-api`. Sin tocar dotascope-push2.
 2. Verificar `/health` y `Cf-Cache-Status: HIT` en la segunda llamada a
    `/constants/heroes` (Etapa 0 en cuenta real).
 3. PR aparte activando `SHARED_GLOBAL_API_BASE` con la URL del Worker.
