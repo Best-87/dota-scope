@@ -17,6 +17,36 @@ import type {
 } from './types';
 
 const BASE_URL = 'https://api.opendota.com/api';
+
+// Fase 2 Etapa 1: datos globales vía Worker API con caché compartida.
+// Vacío = desactivado (todo directo a OpenDota, comportamiento Fase 1).
+// Se activa poniendo la URL del Worker dotascope-api tras desplegarlo y
+// verificar HIT; rollback = volver a vacío. Override de prueba sin build:
+// localStorage 'dotascope_shared_api_base'.
+export const SHARED_GLOBAL_API_BASE = '';
+const SHARED_API_STORAGE_KEY = 'dotascope_shared_api_base';
+let sharedGlobalApiOverride: string | null = null;
+
+export function configureSharedGlobalApi(base: string | null): void {
+  sharedGlobalApiOverride = base ? base.replace(/\/$/, '') : null;
+}
+
+export function getSharedGlobalApiBase(): string {
+  if (sharedGlobalApiOverride) return sharedGlobalApiOverride;
+  try {
+    const stored = globalThis.localStorage?.getItem(SHARED_API_STORAGE_KEY);
+    if (stored) return stored.replace(/\/$/, '');
+  } catch { /* sin storage */ }
+  return SHARED_GLOBAL_API_BASE;
+}
+
+/** Contadores para medir la puerta de la Etapa 1: API vs fallback directo. */
+export const sharedGlobalStats = { apiAttempts: 0, apiSuccess: 0, fallbacks: 0 };
+export function resetSharedGlobalStats(): void {
+  sharedGlobalStats.apiAttempts = 0;
+  sharedGlobalStats.apiSuccess = 0;
+  sharedGlobalStats.fallbacks = 0;
+}
 const DEFAULT_MAX_RETRIES = 3;
 const DEFAULT_TIMEOUT_MS = 10_000;
 
@@ -303,6 +333,8 @@ function buildQueryString(params?: Record<string, unknown>): string {
 interface FetchConfig {
   ttlMs?: number;
   skipCache?: boolean;
+  /** Dato global idéntico para todos: intentar primero la API compartida. */
+  sharedGlobal?: boolean;
 }
 
 // Caché de respuestas cortas (endpoints repetitivos) y deduplicación GET en vuelo
@@ -457,6 +489,31 @@ async function fetchWithRetry<T>(
   }
 
   const run = (async (): Promise<T> => {
+    // Etapa 1: datos globales primero por la API con caché compartida.
+    // Cualquier fallo (red, timeout, 429/5xx) cae a OpenDota directo,
+    // exactamente como en la Fase 1. skipCache = refresco manual: directo.
+    const sharedBase = config?.sharedGlobal && isGet && !config?.skipCache
+      ? getSharedGlobalApiBase()
+      : '';
+    if (sharedBase && url.startsWith(BASE_URL)) {
+      sharedGlobalStats.apiAttempts++;
+      try {
+        const apiResponse = await fetch(`${sharedBase}${url.slice(BASE_URL.length)}`, {
+          headers: { Accept: 'application/json' },
+          signal: AbortSignal.timeout(8_000),
+        });
+        if (!apiResponse.ok) throw new Error(`shared api ${apiResponse.status}`);
+        const data = (await apiResponse.json()) as T;
+        sharedGlobalStats.apiSuccess++;
+        if (ttlMs > 0) {
+          shortResponseCache.set(url, { expiresAt: clientRuntime.nowFn() + ttlMs, data });
+        }
+        return data;
+      } catch {
+        sharedGlobalStats.fallbacks++;
+      }
+    }
+
     for (let attempt = 0; attempt <= clientRuntime.maxRetries; attempt++) {
       const outcome = await executeSingleAttempt<T>(url, options);
       if (outcome.ok) {
@@ -727,6 +784,7 @@ export async function getHeroStats<T = Record<string, unknown>>(
   return fetchWithRetry<T[]>(`${BASE_URL}/heroStats`, undefined, {
     ttlMs: 5 * 60_000,
     skipCache: forceRefresh,
+    sharedGlobal: true,
   });
 }
 
@@ -738,7 +796,9 @@ export async function getPatchConstants(): Promise<
 > {
   if (patchConstantsCache) return patchConstantsCache;
   const data = await fetchWithRetry<Array<{ name: string; date?: string; id?: number }>>(
-    `${BASE_URL}/constants/patch`
+    `${BASE_URL}/constants/patch`,
+    undefined,
+    { sharedGlobal: true }
   );
   patchConstantsCache = data;
   return data;
@@ -753,7 +813,9 @@ export async function getHeroConstants(): Promise<Record<number, HeroConstant>> 
   }
 
   const raw = await fetchWithRetry<Record<string, HeroConstant>>(
-    `${BASE_URL}/constants/heroes`
+    `${BASE_URL}/constants/heroes`,
+    undefined,
+    { sharedGlobal: true }
   );
 
   const parsed: Record<number, HeroConstant> = {};
@@ -777,7 +839,9 @@ export async function getItemConstants(): Promise<Record<string, ItemConstant>> 
   }
 
   const data = await fetchWithRetry<Record<string, ItemConstant>>(
-    `${BASE_URL}/constants/items`
+    `${BASE_URL}/constants/items`,
+    undefined,
+    { sharedGlobal: true }
   );
 
   itemConstantsCache = data;
@@ -791,7 +855,7 @@ export async function getAbilityConstants<T = Record<string, unknown>>(): Promis
   if (abilitiesCache) {
     return abilitiesCache as T;
   }
-  const data = await fetchWithRetry<T>(`${BASE_URL}/constants/abilities`);
+  const data = await fetchWithRetry<T>(`${BASE_URL}/constants/abilities`, undefined, { sharedGlobal: true });
   abilitiesCache = data as Record<string, unknown>;
   return data;
 }
@@ -803,7 +867,7 @@ export async function getHeroAbilityConstants<T = Record<string, unknown>>(): Pr
   if (heroAbilitiesCache) {
     return heroAbilitiesCache as T;
   }
-  const data = await fetchWithRetry<T>(`${BASE_URL}/constants/hero_abilities`);
+  const data = await fetchWithRetry<T>(`${BASE_URL}/constants/hero_abilities`, undefined, { sharedGlobal: true });
   heroAbilitiesCache = data as Record<string, unknown>;
   return data;
 }
@@ -816,7 +880,9 @@ export async function getItemIdsConstants(): Promise<Record<string, string>> {
     return itemIdsCache;
   }
   const data = await fetchWithRetry<Record<string, string>>(
-    `${BASE_URL}/constants/item_ids`
+    `${BASE_URL}/constants/item_ids`,
+    undefined,
+    { sharedGlobal: true }
   );
   itemIdsCache = data;
   return data;
@@ -835,7 +901,9 @@ export async function getHeroMatchups(
   }
 
   const data = await fetchWithRetry<{ hero_id: number; games_played: number; wins: number }[]>(
-    `${BASE_URL}/heroes/${heroId}/matchups`
+    `${BASE_URL}/heroes/${heroId}/matchups`,
+    undefined,
+    { sharedGlobal: true }
   );
 
   heroMatchupsCache.set(heroId, data);
@@ -855,7 +923,9 @@ export async function getHeroItemPopularity(
   }
 
   const data = await fetchWithRetry<HeroItemPopularity>(
-    `${BASE_URL}/heroes/${heroId}/itemPopularity`
+    `${BASE_URL}/heroes/${heroId}/itemPopularity`,
+    undefined,
+    { sharedGlobal: true }
   );
 
   heroItemPopularityCache.set(heroId, data);
@@ -864,10 +934,10 @@ export async function getHeroItemPopularity(
 
 /** Fetches hero lore constants (/constants/hero_lore). */
 export async function getHeroLoreConstants(): Promise<Record<string, string>> {
-  return fetchWithRetry<Record<string, string>>(`${BASE_URL}/constants/hero_lore`, undefined, { ttlMs: 24 * 60 * 60_000 });
+  return fetchWithRetry<Record<string, string>>(`${BASE_URL}/constants/hero_lore`, undefined, { ttlMs: 24 * 60 * 60_000, sharedGlobal: true });
 }
 
 /** Fetches numeric ability ID mapping (/constants/ability_ids). */
 export async function getAbilityIdsConstants(): Promise<Record<string, string>> {
-  return fetchWithRetry<Record<string, string>>(`${BASE_URL}/constants/ability_ids`, undefined, { ttlMs: 24 * 60 * 60_000 });
+  return fetchWithRetry<Record<string, string>>(`${BASE_URL}/constants/ability_ids`, undefined, { ttlMs: 24 * 60 * 60_000, sharedGlobal: true });
 }
