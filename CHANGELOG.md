@@ -4,6 +4,10 @@ Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más r
 
 **Plataforma de cada nota (obligatorio):** `[Web]` = solo navegador/PWA (PC y móvil web), `[Android]` = solo APK Android (incluye push/servidor para la APK), `[Ambas]` = Web y Android. Toda nota nueva debe empezar con una de estas tres etiquetas; si un cambio mezcla plataformas, se divide en notas separadas.
 
+## 1.8.52 — 2026-12-27
+
+- [Ambas] Fase 1 backend: endpoints de prueba protegidos, menos consumo de Steam, OpenDota y KV, notificaciones igual de completas.
+
 ## 1.8.51 — 2026-12-27
 
 - [Ambas] Primera tarjeta del perfil más limpia: foto, nombre, rango, medalla y Win Rate / Partidas / V–D. Fuera «Rendimiento por posición» del Perfil; el detalle por línea queda en Battle Report.

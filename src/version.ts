@@ -1,6 +1,7 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.51';
+export const APP_VERSION = '1.8.52';
 export const APP_CHANGELOG: string[] = [
+  '[Ambas] Fase 1 backend: endpoints de prueba protegidos, menos consumo de Steam, OpenDota y KV, notificaciones igual de completas.',
   '[Ambas] Primera tarjeta del perfil más limpia: foto, nombre, rango, medalla y Win Rate / Partidas / V–D. Fuera «Rendimiento por posición» del Perfil; el detalle por línea queda en Battle Report.',
   '[Android] Iconos de la barra de estado visibles otra vez: hora, batería y notificaciones en claro sobre las barras oscuras. Requiere instalar la APK nueva.',
   '[Android] Las barras del sistema (arriba y abajo) ahora son del color oscuro de la app, sin franjas blancas. Requiere instalar la APK nueva.',
