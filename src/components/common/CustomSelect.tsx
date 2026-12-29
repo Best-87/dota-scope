@@ -49,7 +49,10 @@ export function CustomSelect<T extends string | number>({ value, options, onChan
     document.addEventListener('pointerdown', onDoc);
     document.addEventListener('keydown', onKey);
     window.addEventListener('resize', onScroll);
-    return () => { document.removeEventListener('pointerdown', onDoc); document.removeEventListener('keydown', onKey); window.removeEventListener('resize', onScroll); };
+    // Panel is position:fixed at open-time coordinates: any scroll would
+    // leave it floating over unrelated cards, so close instead.
+    window.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    return () => { document.removeEventListener('pointerdown', onDoc); document.removeEventListener('keydown', onKey); window.removeEventListener('resize', onScroll); window.removeEventListener('scroll', onScroll, { capture: true }); };
   }, [open]);
 
   const onButtonKey = (e: React.KeyboardEvent) => {
@@ -75,7 +78,7 @@ export function CustomSelect<T extends string | number>({ value, options, onChan
       {open && (
         <div
           ref={panelRef} id={id} role="listbox" aria-label={ariaLabel}
-          className="fixed z-[90] max-h-[320px] overflow-y-auto rounded-xl border border-[#D6AD55]/40 bg-[#14100B]/85 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.9)] p-1.5 backdrop-blur-xl"
+          className="fixed z-[90] max-h-[320px] overflow-y-auto rounded-xl border border-[#D6AD55]/40 bg-[#14100B] shadow-[0_18px_40px_-12px_rgba(0,0,0,0.9)] p-1.5"
           style={{ left: pos.left, top: pos.top, bottom: pos.bottom, width: pos.width }}
         >
           {options.map((o) => {
@@ -106,7 +109,7 @@ export function MobileTabSelect<T extends string | number>({ value, options, onC
       options={options}
       onChange={onChange}
       ariaLabel={ariaLabel}
-      className="lg:hidden w-full min-h-[48px] px-4 py-3 rounded-xl border border-[#D6AD55]/35 bg-[#14100B]/70 backdrop-blur text-sm font-semibold text-[#EDE6D6] shadow-sm"
+      className="lg:hidden w-full min-h-[48px] px-4 py-3 rounded-xl border border-[#D6AD55]/35 bg-[#14100B] text-sm font-semibold text-[#EDE6D6] shadow-sm"
     />
   );
 }

@@ -1233,7 +1233,7 @@ export const DraftPage: React.FC = () => {
          ========================================================================= */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* RADIANT BOARD */}
-        <div className="bg-gradient-to-b from-emerald-950/30 via-slate-900/90 to-slate-950 border border-emerald-500/30 rounded-3xl p-5 shadow-2xl relative overflow-hidden backdrop-blur-sm">
+        <div className="bg-gradient-to-b from-emerald-950/30 via-slate-900/90 to-slate-950 border border-emerald-500/30 rounded-3xl p-5 shadow-2xl relative overflow-hidden">
           {/* Ambient Glow */}
           <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-600" />
 
@@ -1269,7 +1269,7 @@ export const DraftPage: React.FC = () => {
                 <div
                   key={`radiant-${index}`}
                   onClick={() => handleOpenPicker('radiant', index)}
-                  className={`group relative flex items-center justify-between p-2.5 rounded-2xl border transition-all cursor-pointer ${
+                  className={`group relative flex items-center justify-between p-2.5 rounded-2xl border transition-colors cursor-pointer ${
                     isFilled
                       ? 'bg-slate-900/90 border-emerald-500/40 hover:border-emerald-400 shadow-lg'
                       : 'bg-slate-950/60 border-dashed border-emerald-600/30 hover:border-emerald-400/80 hover:bg-emerald-950/20'
@@ -1355,7 +1355,7 @@ export const DraftPage: React.FC = () => {
         </div>
 
         {/* DIRE BOARD */}
-        <div className="bg-gradient-to-b from-rose-950/30 via-slate-900/90 to-slate-950 border border-rose-500/30 rounded-3xl p-5 shadow-2xl relative overflow-hidden backdrop-blur-sm">
+        <div className="bg-gradient-to-b from-rose-950/30 via-slate-900/90 to-slate-950 border border-rose-500/30 rounded-3xl p-5 shadow-2xl relative overflow-hidden">
           {/* Ambient Glow */}
           <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-red-600 via-rose-500 to-amber-600" />
 
@@ -1391,7 +1391,7 @@ export const DraftPage: React.FC = () => {
                 <div
                   key={`dire-${index}`}
                   onClick={() => handleOpenPicker('dire', index)}
-                  className={`group relative flex items-center justify-between p-2.5 rounded-2xl border transition-all cursor-pointer ${
+                  className={`group relative flex items-center justify-between p-2.5 rounded-2xl border transition-colors cursor-pointer ${
                     isFilled
                       ? 'bg-slate-900/90 border-rose-500/40 hover:border-rose-400 shadow-lg'
                       : 'bg-slate-950/60 border-dashed border-rose-600/30 hover:border-rose-400/80 hover:bg-rose-950/20'

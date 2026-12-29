@@ -80,7 +80,7 @@ export const Header: React.FC = () => {
   const otherHistory = playerHistory.filter((h) => h.accountId !== accountId);
 
   return (
-    <header ref={headerRef} className="sticky top-0 z-30 bg-[#0B0A08]/94 backdrop-blur-xl border-b border-[#D6AD55]/22 px-3 lg:px-6 py-2 transition-all shadow-lg shadow-black/50">
+    <header ref={headerRef} className="sticky top-0 z-30 bg-[#0B0A08] border-b border-[#D6AD55]/22 px-3 lg:px-6 py-2 transition-all shadow-lg shadow-black/50">
       <div className={`${isNative ? 'max-w-[1500px] mx-auto' : 'max-w-none'} flex flex-wrap items-center justify-between gap-x-2 gap-y-2 sm:gap-4`}>
         {/* Brand / Logo - High Polish Gaming Logo */}
         <Link

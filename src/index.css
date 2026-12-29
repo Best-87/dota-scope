@@ -627,3 +627,14 @@ button,a,[role=button]{-webkit-tap-highlight-color:transparent}
 button:active,a:active{transform:translateY(1px)}
 :focus-visible{outline:2px solid rgba(214,173,85,.85);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* Scroll-overlap fix (mobile/touch): global :active transforms on every
+   card and button made content shift/scale under the finger while
+   scrolling, and transform transitions on all cards forced repaints of
+   translucent surfaces in the WebView (ghosting/overlap). Touch devices
+   get no transform feedback; desktop hover/press stays as before. */
+@media (hover: none) {
+  .df-card { transition: border-color .18s ease, box-shadow .18s ease; }
+  .df-card:active { transform: none; }
+  button:active, a:active, [role=button]:active { transform: none; }
+}
