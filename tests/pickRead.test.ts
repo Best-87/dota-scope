@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compareHeroes, computePickRead } from '../src/utils/pickRead.ts';
+import { compareHeroes, computePickRead, pickReadVisibility } from '../src/utils/pickRead.ts';
 
 test('lectura del pick: nota alta con matchups favorables y pool personal', () => {
   const read = computePickRead({
@@ -72,4 +72,27 @@ test('comparador: sin datos declara empate y sin muestra', () => {
   );
   assert.ok(result.points.some((p) => p.detail.includes('Sin datos')));
   assert.ok(result.points.some((p) => p.detail.includes('Sin muestra')));
+});
+
+test('visibilidad: sin enemigos la tarjeta muestra vacío instructivo', () => {
+  const v = pickReadVisibility({ enemyCount: 0, allyCount: 0, candidateCount: 0 });
+  assert.equal(v.kind, 'empty');
+  if (v.kind === 'empty') assert.ok(v.title.includes('Añade enemigos'));
+});
+
+test('visibilidad: enemigos sin candidatos explica el motivo, no desaparece', () => {
+  const v = pickReadVisibility({ enemyCount: 3, allyCount: 2, candidateCount: 0 });
+  assert.equal(v.kind, 'empty');
+  if (v.kind === 'empty') assert.ok(v.title.includes('Sin candidatos'));
+});
+
+test('visibilidad: equipo completo sin candidatos lo declara', () => {
+  const v = pickReadVisibility({ enemyCount: 5, allyCount: 5, candidateCount: 0 });
+  assert.equal(v.kind, 'empty');
+  if (v.kind === 'empty') assert.ok(v.title.includes('completo'));
+});
+
+test('visibilidad: con enemigos y candidatos la lectura se muestra', () => {
+  const v = pickReadVisibility({ enemyCount: 2, allyCount: 1, candidateCount: 3 });
+  assert.equal(v.kind, 'ready');
 });

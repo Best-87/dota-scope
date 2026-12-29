@@ -2071,6 +2071,11 @@ export const HeroEncyclopediaPage: React.FC = () => {
                 }`}
               >
                 {showCompare ? 'Cerrar comparador' : 'Comparar héroes'}
+                {!showCompare && (
+                  <span className="ml-1.5 text-[9px] font-extrabold uppercase tracking-wide bg-amber-500 text-slate-950 px-1.5 py-0.5 rounded-md align-middle">
+                    Nuevo
+                  </span>
+                )}
               </button>
             </div>
           </div>

@@ -284,3 +284,42 @@ export function compareHeroes(
     points,
   };
 }
+
+/** Estado de visibilidad de la tarjeta "Lectura del pick" en el Draft.
+ * La tarjeta se muestra siempre bajo el tablero; este estado decide si
+ * lleva lectura completa o un vacío instructivo con el motivo. */
+export type PickReadVisibility =
+  | { kind: 'ready' }
+  | { kind: 'empty'; title: string; detail: string };
+
+export function pickReadVisibility(input: {
+  enemyCount: number;
+  allyCount: number;
+  candidateCount: number;
+}): PickReadVisibility {
+  if (input.enemyCount === 0) {
+    return {
+      kind: 'empty',
+      title: 'Añade enemigos y te leo el mejor pick',
+      detail:
+        'Elige los héroes rivales en el tablero y aquí verás la nota /10 del pick recomendado, con tu winrate personal y el cara a cara contra cada enemigo.',
+    };
+  }
+  if (input.candidateCount === 0 && input.allyCount >= 5) {
+    return {
+      kind: 'empty',
+      title: 'Tu equipo ya está completo',
+      detail:
+        'Los 5 slots aliados están ocupados, así que no hay pick que recomendar. Libera un slot y te leo la mejor opción contra estos enemigos.',
+    };
+  }
+  if (input.candidateCount === 0) {
+    return {
+      kind: 'empty',
+      title: 'Sin candidatos para leer todavía',
+      detail:
+        'Tu alineación ya neutraliza a los enemigos o aún no cargaron los datos de counters y tu pool personal. Añade otro enemigo o espera unos segundos y la lectura aparecerá aquí.',
+    };
+  }
+  return { kind: 'ready' };
+}

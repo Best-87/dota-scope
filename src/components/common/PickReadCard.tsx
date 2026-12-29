@@ -51,6 +51,9 @@ export const PickReadCard: React.FC<Props> = ({
         <h3 className="text-base font-bold text-white flex items-center gap-2">
           <Sparkles className="w-5 h-5 text-amber-400" />
           Lectura del pick
+          <span className="text-[10px] font-extrabold uppercase tracking-wide bg-amber-500 text-slate-950 px-1.5 py-0.5 rounded-md">
+            Nuevo
+          </span>
         </h3>
         <span className="text-[11px] font-mono text-amber-300 bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded-xl">
           Datos reales de OpenDota
@@ -168,3 +171,27 @@ export const PickReadCard: React.FC<Props> = ({
     </div>
   );
 };
+
+/** Estado vacío instructivo: la tarjeta existe siempre bajo el tablero,
+ * aunque todavía no haya lectura que mostrar. */
+export const PickReadEmptyCard: React.FC<{ title: string; detail: string }> = ({
+  title,
+  detail,
+}) => (
+  <div className="bg-gradient-to-b from-amber-950/30 via-slate-900/90 to-slate-950 border border-amber-500/30 rounded-3xl p-5 shadow-xl">
+    <div className="flex items-center justify-between gap-3 flex-wrap">
+      <h3 className="text-base font-bold text-white flex items-center gap-2">
+        <Sparkles className="w-5 h-5 text-amber-400" />
+        Lectura del pick
+        <span className="text-[10px] font-extrabold uppercase tracking-wide bg-amber-500 text-slate-950 px-1.5 py-0.5 rounded-md">
+          Nuevo
+        </span>
+      </h3>
+      <span className="text-[11px] font-mono text-amber-300 bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded-xl">
+        ¿Qué pickeo ahora?
+      </span>
+    </div>
+    <p className="mt-3 text-sm font-bold text-amber-200">{title}</p>
+    <p className="mt-1 text-xs text-gray-400 leading-relaxed">{detail}</p>
+  </div>
+);
