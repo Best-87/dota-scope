@@ -4,6 +4,10 @@ Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más r
 
 **Plataforma de cada nota (obligatorio):** `[Web]` = solo navegador/PWA (PC y móvil web), `[Android]` = solo APK Android (incluye push/servidor para la APK), `[Ambas]` = Web y Android. Toda nota nueva debe empezar con una de estas tres etiquetas; si un cambio mezcla plataformas, se divide en notas separadas.
 
+## 1.8.54 — 2026-12-28
+
+- [Ambas] A1 acceso directo: menos peticiones a OpenDota sin cambiar la interfaz — héroes y partidas se comparten entre pantallas, las constantes viven en una sola copia, el detalle parseado no se vuelve a pedir, un solo vigilante por parseo y respaldo offline con la fecha real de los datos.
+
 ## 1.8.53 — 2026-12-28
 
 - [Ambas] Notificación de partida corregida: una sola por partida entre la app y el servidor, y nunca más K/D/A -/-/-; si Steam tarda en dar el detalle, el aviso espera y llega completo.

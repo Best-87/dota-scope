@@ -9,8 +9,7 @@ import { useMatchPoller } from './hooks/useMatchPoller';
 import type { RecentMatch } from './api/types';
 import { getHeroNameById } from './utils/constants';
 import { getRankName } from './utils/formatting';
-import { loadManualParses, forgetManualParse } from './utils/manualParse';
-import { getMatch } from './api/opendota';
+import { syncManualParseWatches } from './utils/parseCoordinator';
 import { formatMatchNotificationBody, newMatchInboxOnly } from './utils/notifications';
 import { getStoredFcmToken, isNativeApp } from './native/push';
 
@@ -83,30 +82,18 @@ const MatchNotificationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     );
   }, [sendNotification, accountId, profileName]);
 
-  // Parseos manuales pendientes: vigilar aunque cambie de pantalla/reabra.
+  // Parseos manuales pendientes: un solo vigilante coordinado por partida,
+  // aunque cambie de pantalla o cierre y reabra la app.
   React.useEffect(() => {
-    let stop = false;
-    const check = async () => {
-      for (const pending of loadManualParses()) {
-        if (stop) return;
-        try {
-          const detail = await getMatch(pending.matchId);
-          if (detail && typeof detail.version === 'number' && detail.version > 0) {
-            forgetManualParse(pending.matchId);
-            const acct = pending.accountId ?? accountId;
-            const me = detail.players?.find((pl) => String(pl.account_id) === String(acct));
-            sendNotification('🔬 ¡Análisis listo!',
-              formatMatchNotificationBody({ profileName: me?.personaname || profileName, heroName: me ? getHeroNameById(me.hero_id) : null,
-                kills: me?.kills, deaths: me?.deaths, assists: me?.assists, player_slot: me?.player_slot,
-                radiant_win: detail.radiant_win, start_time: detail.start_time }, 'Análisis listo. Toca para verla.'),
-              { tag: `parsed_${pending.matchId}`, accountId: acct, profileName: me?.personaname || profileName, data: { matchId: pending.matchId }, force: true });
-          }
-        } catch {}
-      }
-    };
-    void check();
-    const t = setInterval(() => void check(), 30000);
-    return () => { stop = true; clearInterval(t); };
+    syncManualParseWatches((matchId, pendingAccountId, detail) => {
+      const acct = pendingAccountId ?? accountId;
+      const me = detail.players?.find((pl) => String(pl.account_id) === String(acct));
+      sendNotification('🔬 ¡Análisis listo!',
+        formatMatchNotificationBody({ profileName: me?.personaname || profileName, heroName: me ? getHeroNameById(me.hero_id) : null,
+          kills: me?.kills, deaths: me?.deaths, assists: me?.assists, player_slot: me?.player_slot,
+          radiant_win: detail.radiant_win, start_time: detail.start_time }, 'Análisis listo. Toca para verla.'),
+        { tag: `parsed_${matchId}`, accountId: acct, profileName: me?.personaname || profileName, data: { matchId }, force: true });
+    });
   }, [sendNotification, accountId, profileName]);
 
   useMatchPoller({

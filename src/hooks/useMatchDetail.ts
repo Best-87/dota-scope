@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { getMatch, getParseJobStatus, requestParse as apiRequestParse } from '../api/opendota';
+import { getMatch, requestParse as apiRequestParse } from '../api/opendota';
+import { watchParse } from '../utils/parseCoordinator';
 import type { MatchDetail } from '../api/types';
 import { useNotifications } from '../context/NotificationContext';
 import { getCachedMatchFromDb, saveCachedMatchToDb } from '../utils/matchCacheDb';
-import { rememberManualParse, forgetManualParse } from '../utils/manualParse';
+import { rememberManualParse } from '../utils/manualParse';
 import { formatMatchNotificationBody } from '../utils/notifications';
 import { getHeroNameById } from '../utils/constants';
 
@@ -39,7 +40,7 @@ export const useMatchDetail = (
   const [cachedAt, setCachedAt] = useState<number | null>(null);
 
   const { sendNotification, requestPermission, permission, currentAccountId } = useNotifications();
-  const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const parseUnsubRef = useRef<(() => void) | null>(null);
   const elapsedTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const numericId = matchId ? Number(matchId) : null;
@@ -49,7 +50,7 @@ export const useMatchDetail = (
     setLoading(true);
     setError(null);
     try {
-      const data = await getMatch(id);
+      const data = await getMatch(id, { force: true });
       if (data) {
         void saveCachedMatchToDb(data);
         setCacheSource('network');
@@ -77,9 +78,9 @@ export const useMatchDetail = (
   }, []);
 
   const clearPollers = useCallback(() => {
-    if (pollTimerRef.current) {
-      clearInterval(pollTimerRef.current);
-      pollTimerRef.current = null;
+    if (parseUnsubRef.current) {
+      parseUnsubRef.current();
+      parseUnsubRef.current = null;
     }
     if (elapsedTimerRef.current) {
       clearInterval(elapsedTimerRef.current);
@@ -201,56 +202,35 @@ export const useMatchDetail = (
         setParseElapsedSeconds(elapsed);
       }, 1000);
 
-      let attempts = 0;
-      const maxAttempts = 80;
-
-      pollTimerRef.current = setInterval(async () => {
-        attempts++;
-        if (attempts > maxAttempts) {
+      // A1: un solo vigilante por partida (coordinador), compartido con la
+      // lista y con App; backoff progresivo y sin peticiones duplicadas.
+      parseUnsubRef.current = watchParse(numericId, {
+        accountId: currentAccountId,
+        jobId: jobId ?? null,
+        persistent: true,
+        onStatus: (status) => setParseJobStatus(status),
+        onTimeout: () => {
           clearPollers();
           setParseJobStatus('El parseo tardó más de lo habitual. Puedes recargar o volver más tarde.');
-          return;
-        }
-
-        try {
-          if (jobId) {
-            try {
-              const jobData = await getParseJobStatus(jobId);
-              if (jobData === null) {
-                setParseJobStatus('Procesando repetición...');
-              } else if (jobData && jobData.attempts) {
-                setParseJobStatus(`En cola de OpenDota (intento ${jobData.attempts})...`);
-              }
-            } catch {
-              // Ignore job poll failure
-            }
-          }
-
-          const updated = await getMatch(numericId);
-          const hasParsedData =
-            typeof updated?.version === 'number' && updated.version > 0;
-
-          if (hasParsedData && updated) {
-            clearPollers();
-            void saveCachedMatchToDb(updated);
-            setMatch(updated);
-            setCacheSource('network');
-            setCachedAt(null);
-            setParseRequested(false);
-            setParseJobStatus('¡Completado con éxito!'); forgetManualParse(numericId);
-            const me = updated.players?.find((pl) => String(pl.account_id) === String(currentAccountId));
-            sendNotification(
-              '🎉 ¡Partida Analizada con Éxito!',
-              formatMatchNotificationBody({ profileName: me?.personaname, heroName: me ? getHeroNameById(me.hero_id) : null,
-                kills: me?.kills, deaths: me?.deaths, assists: me?.assists, player_slot: me?.player_slot,
-                radiant_win: updated.radiant_win, start_time: updated.start_time }, 'Análisis listo. Toca para verla.'),
-              { tag: `parsed_${numericId}`, accountId: currentAccountId, profileName: me?.personaname, data: { matchId: numericId }, force: true }
-            );
-          }
-        } catch {
-          // Ignore network glitch during poll
-        }
-      }, 6000);
+        },
+        onParsed: (updated) => {
+          clearPollers();
+          void saveCachedMatchToDb(updated);
+          setMatch(updated);
+          setCacheSource('network');
+          setCachedAt(null);
+          setParseRequested(false);
+          setParseJobStatus('¡Completado con éxito!');
+          const me = updated.players?.find((pl) => String(pl.account_id) === String(currentAccountId));
+          sendNotification(
+            '🎉 ¡Partida Analizada con Éxito!',
+            formatMatchNotificationBody({ profileName: me?.personaname, heroName: me ? getHeroNameById(me.hero_id) : null,
+              kills: me?.kills, deaths: me?.deaths, assists: me?.assists, player_slot: me?.player_slot,
+              radiant_win: updated.radiant_win, start_time: updated.start_time }, 'Análisis listo. Toca para verla.'),
+            { tag: `parsed_${numericId}`, accountId: currentAccountId, profileName: me?.personaname, data: { matchId: numericId }, force: true }
+          );
+        },
+      });
     } catch (err: unknown) {
       const formattedError =
         err instanceof Error ? err : new Error(String(err) || 'Failed to request match replay parse');

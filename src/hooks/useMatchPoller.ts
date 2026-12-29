@@ -15,6 +15,9 @@ export interface MatchPollerOptions {
 
 const POLL_PREFIX = 'dotascope_poller_state_u_';
 
+// A1: una sola instancia de poller por cuenta en toda la app.
+const activePollers = new Map<number, symbol>();
+
 interface PollerState {
   lastMatchId: number | null;
   lastChecked: number;
@@ -79,6 +82,9 @@ export function useMatchPoller({
   const onMatchParsedRef = useRef(onMatchParsed);
   const onRankChangeRef = useRef(onRankChange);
   const initialized = useRef(false);
+  const inFlightRef = useRef(false);
+  const failuresRef = useRef(0);
+  const nextAllowedAtRef = useRef(0);
 
   // Reload state whenever accountId changes
   useEffect(() => {
@@ -97,13 +103,18 @@ export function useMatchPoller({
     onRankChangeRef.current = onRankChange;
   }, [onRankChange]);
 
-  const poll = useCallback(async () => {
-    if (!accountId) return;
+  const poll = useCallback(async (force = false) => {
+    if (!accountId || inFlightRef.current) return; // sin solapes
     if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
       return;
     }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    if (!force && Date.now() < nextAllowedAtRef.current) return; // backoff
+    inFlightRef.current = true;
     try {
-      const matches = await getRecentMatches(accountId);
+      const matches = await getRecentMatches(accountId, { awaitFresh: true, source: 'poller' });
+      failuresRef.current = 0;
+      nextAllowedAtRef.current = 0;
       if (!Array.isArray(matches) || matches.length === 0) return;
 
       const state = stateRef.current;
@@ -144,7 +155,8 @@ export function useMatchPoller({
       const hadNew = state.lastMatchId !== null && newest.match_id > state.lastMatchId;
       if (hadNew || Date.now() - (state.lastRankCheckAt || 0) > 30 * 60 * 1000) try {
         state.lastRankCheckAt = Date.now();
-        const player = await getPlayer(accountId);
+        // Tras partida nueva o cada 30 min el rango se pide fresco de verdad.
+        const player = await getPlayer(accountId, true);
         const rank = typeof player.rank_tier === 'number' && player.rank_tier > 0 ? player.rank_tier : null;
         if (rank !== null) {
           if (state.lastRankTier != null && rank !== state.lastRankTier) {
@@ -161,7 +173,13 @@ export function useMatchPoller({
       saveState(accountId, state);
       syncPollerStateToSw(accountId, state);
     } catch {
-      // Network error, silently ignore
+      // Backoff exponencial con jitter ante 429/5xx/red: no insistir cada
+      // ciclo si OpenDota está caído o limitando.
+      failuresRef.current++;
+      const backoff = Math.min(10 * 60_000, 150_000 * Math.pow(2, failuresRef.current - 1));
+      nextAllowedAtRef.current = Date.now() + backoff + Math.round(Math.random() * 5_000);
+    } finally {
+      inFlightRef.current = false;
     }
   }, [accountId]);
 
@@ -179,6 +197,10 @@ export function useMatchPoller({
       return;
     }
 
+    const token = Symbol('poller');
+    if (activePollers.has(accountId)) return; // ya hay poller para esta cuenta
+    activePollers.set(accountId, token);
+
     let cancelled = false;
     initialized.current = false;
 
@@ -190,7 +212,7 @@ export function useMatchPoller({
       if (state.lastMatchId === null) {
         // Primera vez para esta cuenta: sembrar estado sin disparar alertas retroactivas
         try {
-          const matches = await getRecentMatches(accountId);
+          const matches = await getRecentMatches(accountId, { awaitFresh: true, source: 'poller' });
           if (cancelled || !Array.isArray(matches)) return;
           state.lastMatchId = matches[0]?.match_id ?? null;
           matches.slice(0, 10).forEach((m) => {
@@ -207,11 +229,15 @@ export function useMatchPoller({
           // Ignore bootstrap network failure
         }
       } else {
-        // Usuario recurrente: sincronizar SW de inmediato y hacer catch-up suave tras 2s
+        // Usuario recurrente: sincronizar SW de inmediato. Catch-up solo si
+        // ya venció el intervalo completo (150 s): abrir la app no debe
+        // disparar una petición innecesaria si el último ciclo fue reciente.
         syncPollerStateToSw(accountId, state);
-        catchupTimerRef.current = setTimeout(() => {
-          if (!cancelled) void poll();
-        }, 2000);
+        if (Date.now() - (state.lastChecked || 0) >= intervalMs) {
+          catchupTimerRef.current = setTimeout(() => {
+            if (!cancelled) void poll();
+          }, 2000);
+        }
       }
 
       if (!cancelled) {
@@ -225,8 +251,9 @@ export function useMatchPoller({
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
+        // Volver a la pestaña no adelanta el ciclo: solo si venció entero.
         const elapsed = Date.now() - stateRef.current.lastChecked;
-        if (elapsed >= Math.min(intervalMs, 20_000)) {
+        if (elapsed >= intervalMs) {
           void poll();
         }
       }
@@ -239,6 +266,7 @@ export function useMatchPoller({
     return () => {
       cancelled = true;
       initialized.current = false;
+      if (activePollers.get(accountId) === token) activePollers.delete(accountId);
       if (timerRef.current) {
         clearInterval(timerRef.current);
         timerRef.current = null;

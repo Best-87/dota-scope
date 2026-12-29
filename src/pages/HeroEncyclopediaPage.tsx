@@ -134,40 +134,8 @@ export interface HeroMatchupCardData {
   primaryAttr: string;
 }
 
-// ─── LOCAL STORAGE CACHING HELPERS ───────────────────────────────────────────
-
-const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
-const CACHE_PREFIX = 'dotascope_encyclopedia_';
-
-function getLocalCache<T>(key: string): T | null {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage) return null;
-    const raw = window.localStorage.getItem(`${CACHE_PREFIX}${key}`);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return null;
-    if (Date.now() - parsed.timestamp > CACHE_TTL_MS) {
-      window.localStorage.removeItem(`${CACHE_PREFIX}${key}`);
-      return null;
-    }
-    return parsed.data as T;
-  } catch {
-    return null;
-  }
-}
-
-function setLocalCache<T>(key: string, data: T): void {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
-    const payload = {
-      timestamp: Date.now(),
-      data,
-    };
-    window.localStorage.setItem(`${CACHE_PREFIX}${key}`, JSON.stringify(payload));
-  } catch {
-    // Ignore storage limit errors gracefully
-  }
-}
+// A1: sin copias locales propias. Constantes desde la copia unificada y
+// agregados por héroe (matchups/itemPopularity) con TTL+SWR en la capa API.
 
 // ─── HERO SPANISH TRANSLATIONS ────────────────────────────────────────────────
 
@@ -1243,17 +1211,9 @@ const ItemPopularity: React.FC<ItemPopularityProps> = ({ heroId, itemsDict, item
   const fetchItems = useCallback(async () => {
     setLoading(true);
     setError(false);
-    const cached = getLocalCache<ItemPopularityResponse>(`item_pop_${heroId}`);
-    if (cached) {
-      setData(cached);
-      setLoading(false);
-      return;
-    }
-
     try {
       const json = await getHeroItemPopularity(heroId);
       setData(json as unknown as ItemPopularityResponse);
-      setLocalCache(`item_pop_${heroId}`, json);
     } catch {
       setError(true);
     } finally {
@@ -1388,18 +1348,10 @@ const CountersAndAllies: React.FC<CountersAndAlliesProps> = ({ heroId, heroesDic
   const fetchMatchups = useCallback(async () => {
     setLoading(true);
     setError(false);
-    const cached = getLocalCache<MatchupEntry[]>(`matchups_${heroId}`);
-    if (cached) {
-      setMatchups(cached);
-      setLoading(false);
-      return;
-    }
-
     try {
       const json = await getHeroMatchups(heroId);
       if (Array.isArray(json)) {
         setMatchups(json);
-        setLocalCache(`matchups_${heroId}`, json);
       }
     } catch {
       setError(true);
@@ -1963,78 +1915,30 @@ export const HeroEncyclopediaPage: React.FC = () => {
   const [attackFilter, setAttackFilter] = useState<'all' | 'Melee' | 'Ranged'>('all');
   const [sortBy, setSortBy] = useState<'name' | 'hp' | 'speed' | 'damage'>('name');
 
-  // Fetch all constants with 24h LocalStorage caching
+  // Constantes desde la copia unificada A1 (una sola, un reloj): vigente
+  // = 0 red para las cinco partes; vencida = SWR + revalidación única.
   const loadConstants = useCallback(async () => {
     setLoading(true);
     setError(null);
-
-    try {
-      // 1. Heroes
-      let cachedHeroes = getLocalCache<Record<number, HeroData>>('heroes_constants');
-      if (!cachedHeroes) {
-        cachedHeroes = (await getHeroConstants()) as unknown as Record<number, HeroData>;
-        setLocalCache('heroes_constants', cachedHeroes);
-      }
-      setHeroes(cachedHeroes || {});
-
-      // 2. Abilities
-      let cachedAbilities = getLocalCache<Record<string, AbilityConstant>>('abilities_constants');
-      if (!cachedAbilities) {
-        try {
-          cachedAbilities = await getAbilityConstants<Record<string, AbilityConstant>>();
-          setLocalCache('abilities_constants', cachedAbilities);
-        } catch {
-          // Non-critical constants fallback
-        }
-      }
-      setAbilitiesDict(cachedAbilities || {});
-
-      // 3. Hero Abilities & Talents Mapping
-      let cachedHeroAbilities =
-        getLocalCache<Record<string, HeroAbilityMapping>>('hero_abilities_constants');
-      if (!cachedHeroAbilities) {
-        try {
-          cachedHeroAbilities = await getHeroAbilityConstants<Record<string, HeroAbilityMapping>>();
-          setLocalCache('hero_abilities_constants', cachedHeroAbilities);
-        } catch {
-          // Non-critical constants fallback
-        }
-      }
-      setHeroAbilitiesDict(cachedHeroAbilities || {});
-
-      // 4. Items
-      let cachedItems = getLocalCache<Record<string, ItemConstant>>('items_constants');
-      if (!cachedItems) {
-        try {
-          cachedItems = (await getItemConstants()) as unknown as Record<string, ItemConstant>;
-          setLocalCache('items_constants', cachedItems);
-        } catch {
-          // Non-critical constants fallback
-        }
-      }
-      setItemsDict(cachedItems || {});
-
-      // 5. Item IDs mapping (numeric id to item string key)
-      let cachedItemIds = getLocalCache<Record<string, string>>('item_ids_constants');
-      if (!cachedItemIds) {
-        try {
-          cachedItemIds = await getItemIdsConstants();
-          setLocalCache('item_ids_constants', cachedItemIds);
-        } catch {
-          // Non-critical constants fallback
-        }
-      }
-      setItemIdsDict(cachedItemIds || {});
-    } catch (err) {
-      console.error('[DotaScope] Error loading constants:', err);
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'No se pudieron conectar los servicios de OpenDota. Revisa tu conexión.'
-      );
-    } finally {
-      setLoading(false);
+    const [heroesRes, abilitiesRes, heroAbilitiesRes, itemsRes, itemIdsRes] = await Promise.allSettled([
+      getHeroConstants() as Promise<Record<number, HeroData>>,
+      getAbilityConstants<Record<string, AbilityConstant>>(),
+      getHeroAbilityConstants<Record<string, HeroAbilityMapping>>(),
+      getItemConstants() as Promise<Record<string, ItemConstant>>,
+      getItemIdsConstants(),
+    ]);
+    if (heroesRes.status === 'fulfilled') {
+      setHeroes(heroesRes.value || {});
+    } else {
+      console.error('[DotaScope] Error loading constants:', heroesRes.reason);
+      setError('No se pudieron conectar los servicios de OpenDota. Revisa tu conexión.');
     }
+    // El resto es no crítico: si falla, esa sección queda vacía como antes.
+    setAbilitiesDict(abilitiesRes.status === 'fulfilled' ? abilitiesRes.value || {} : {});
+    setHeroAbilitiesDict(heroAbilitiesRes.status === 'fulfilled' ? heroAbilitiesRes.value || {} : {});
+    setItemsDict(itemsRes.status === 'fulfilled' ? itemsRes.value || {} : {});
+    setItemIdsDict(itemIdsRes.status === 'fulfilled' ? itemIdsRes.value || {} : {});
+    setLoading(false);
   }, []);
 
   useEffect(() => {

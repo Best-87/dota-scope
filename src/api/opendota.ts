@@ -15,6 +15,35 @@ import type {
   WardMap,
   WinLoss,
 } from './types';
+import {
+  classifyDirectUrl,
+  directAccessStats,
+  directCacheStats,
+  getServedMeta,
+  globalCacheKey,
+  playerCacheKey,
+  readPersisted,
+  readUnifiedConstant,
+  removePersisted,
+  setServedMeta,
+  clearServedMeta,
+  writePersisted,
+  writeUnifiedConstant,
+  CONSTANTS_STALE_MS,
+  CONSTANTS_TTL_MS,
+  type ConstantPart,
+  type DirectAccessClass,
+  type PersistedEntry,
+} from '../utils/directAccess';
+import { getCachedMatchFromDb, saveCachedMatchToDb } from '../utils/matchCacheDb';
+
+export {
+  directAccessStats,
+  directCacheStats,
+  resetDirectAccessStats,
+  getServedMeta,
+} from '../utils/directAccess';
+export type { DirectAccessClass, ServedMeta } from '../utils/directAccess';
 
 const BASE_URL = 'https://api.opendota.com/api';
 
@@ -331,45 +360,70 @@ function buildQueryString(params?: Record<string, unknown>): string {
 }
 
 interface FetchConfig {
+  /** Vigencia (fresh): dentro de este plazo no sale red. */
   ttlMs?: number;
+  /** Ventana SWR tras vencer: se sirve obsoleto marcado como tal y se
+   *  revalida una sola vez en segundo plano. */
+  staleMs?: number;
+  /** Refresco manual: salta fresh/SWR y va a red (pero actualiza la caché). */
   skipCache?: boolean;
   /** Dato global idéntico para todos: intentar primero la API compartida. */
   sharedGlobal?: boolean;
+  /** Clave de caché lógica (por defecto la URL). Permite unificar listas. */
+  cacheKey?: string;
+  /** Persistencia local; la clave de jugador incluye siempre el accountId. */
+  persistKey?: string | null;
+  persistAccountId?: number | null;
+  /** Clase del contador; por defecto se clasifica por URL. */
+  counterClass?: DirectAccessClass;
+  /** Transforma la respuesta antes de cachear (p. ej. fusionar listas). */
+  transform?: (raw: unknown, previous: unknown) => unknown;
+  /** TTL dinámico según el dato (detalle parseado largo, sin parsear corto). */
+  ttlForData?: (data: unknown) => { ttlMs: number; staleMs: number };
+  /** No servir SWR: si venció, esperar a la red (poller/parseo). */
+  awaitFresh?: boolean;
 }
 
-// Caché de respuestas cortas (endpoints repetitivos) y deduplicación GET en vuelo
-const shortResponseCache = new Map<string, { expiresAt: number; data: unknown }>();
-const inFlightGets = new Map<string, Promise<unknown>>();
+interface CacheEntry {
+  data: unknown;
+  fetchedAt: number;
+  expiresAt: number;
+  staleUntil: number;
+}
 
-// Cachés en memoria de constantes y estadísticas agregadas por héroe
-let heroConstantsCache: Record<number, HeroConstant> | null = null;
-let itemConstantsCache: Record<string, ItemConstant> | null = null;
-let abilitiesCache: Record<string, unknown> | null = null;
-let heroAbilitiesCache: Record<string, unknown> | null = null;
-let itemIdsCache: Record<string, string> | null = null;
-let patchConstantsCache: Array<{ name: string; date?: string; id?: number }> | null = null;
-const heroMatchupsCache = new Map<number, { hero_id: number; games_played: number; wins: number }[]>();
-const heroItemPopularityCache = new Map<number, HeroItemPopularity>();
+// Caché unificada A1: memoria + persistencia local por cuenta, deduplicación
+// en vuelo y caché negativa corta tras agotar reintentos por 429.
+const responseCache = new Map<string, CacheEntry>();
+const inFlightGets = new Map<string, Promise<unknown>>();
+const negativeUntil = new Map<string, number>();
+
+// Constantes y agregados por héroe: memoria con TTL (la persistencia de
+// constantes vive en la copia unificada de directAccess).
+let heroConstantsCache: { data: Record<number, HeroConstant>; expiresAt: number } | null = null;
+let itemConstantsCache: { data: Record<string, ItemConstant>; expiresAt: number } | null = null;
 
 export function clearOpenDotaCache(): void {
-  shortResponseCache.clear();
+  // Solo memoria (simula cerrar/reabrir): la persistencia local queda.
+  responseCache.clear();
   inFlightGets.clear();
+  negativeUntil.clear();
   heroConstantsCache = null;
   itemConstantsCache = null;
-  abilitiesCache = null;
-  heroAbilitiesCache = null;
-  itemIdsCache = null;
-  patchConstantsCache = null;
-  heroMatchupsCache.clear();
-  heroItemPopularityCache.clear();
+  clearServedMeta();
 }
 
 export function invalidateMatchCache(matchId: number): void {
-  shortResponseCache.delete(`${BASE_URL}/matches/${matchId}`);
+  responseCache.delete(matchCacheKey(matchId));
+  negativeUntil.delete(matchCacheKey(matchId));
 }
 
 export function invalidatePlayerCache(accountId: number): void {
-  shortResponseCache.delete(`${BASE_URL}/players/${accountId}`);
+  responseCache.delete(`${BASE_URL}/players/${accountId}`);
+  removePersisted(playerCacheKey(accountId, 'player'));
+}
+
+function matchCacheKey(matchId: number): string {
+  return `match-detail:${matchId}`;
 }
 
 function buildFriendlyHttpMessage(status: number, statusText: string, apiErrorDetail?: string): string {
@@ -387,71 +441,69 @@ function buildFriendlyHttpMessage(status: number, statusText: string, apiErrorDe
     : `Error en petición a OpenDota (${status} ${statusText}).`;
 }
 
+type AttemptOutcome<T> =
+  | { ok: true; data: T }
+  | { ok: false; retryable: true; status: number; retryAfterMs: number | null; error: OpenDotaApiError };
+
 /**
- * Ejecuta una única petición HTTP a través del RequestPool (sin mantener slot durante reintentos).
+ * Ejecuta una única petición HTTP a través del RequestPool (sin mantener
+ * slot durante reintentos). Cuenta cada intento real por clase. 429, 5xx y
+ * fallos de red/timeout se devuelven como reintentables; el resto lanza.
  */
 async function executeSingleAttempt<T>(
   url: string,
-  options?: RequestInit
-): Promise<{ ok: true; data: T } | { ok: false; retryAfterMs: number | null; status: 429 }> {
+  options: RequestInit | undefined,
+  counterClass: DirectAccessClass
+): Promise<AttemptOutcome<T>> {
   return requestQueue.enqueue(async () => {
+    directAccessStats[counterClass]++;
     let response: Response;
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), clientRuntime.timeoutMs);
-
     try {
       response = await fetch(url, {
         ...options,
         signal: options?.signal || controller.signal,
       });
     } catch (networkError) {
-      clearTimeout(timeoutId);
-      const isAbort =
-        networkError instanceof Error && networkError.name === 'AbortError';
+      const isAbort = networkError instanceof Error && networkError.name === 'AbortError';
       const friendly = isAbort
         ? 'Tiempo de espera agotado al consultar OpenDota. Inténtalo de nuevo en unos segundos.'
         : 'No se pudo conectar con OpenDota API. Verifica tu conexión a internet o reintenta más tarde.';
-      throw new OpenDotaApiError(
-        friendly,
-        0,
-        isAbort ? 'TimeoutError' : 'NetworkError',
-        url
-      );
+      return {
+        ok: false as const, retryable: true as const, status: 0, retryAfterMs: null,
+        error: new OpenDotaApiError(friendly, 0, isAbort ? 'TimeoutError' : 'NetworkError', url),
+      };
     } finally {
       clearTimeout(timeoutId);
     }
 
-    if (response.status === 429) {
+    if (response.status === 429 || response.status >= 500) {
       const retryAfterMs = parseRetryAfterMs(
         response.headers.get('Retry-After'),
         clientRuntime.nowFn()
       );
-      return { ok: false as const, retryAfterMs, status: 429 as const };
+      return {
+        ok: false as const, retryable: true as const, status: response.status, retryAfterMs,
+        error: new OpenDotaApiError(
+          buildFriendlyHttpMessage(response.status, response.statusText),
+          response.status, response.statusText, url
+        ),
+      };
     }
 
     if (!response.ok) {
       let errorBody: unknown;
-      try {
-        errorBody = await response.json();
-      } catch {
-        try {
-          errorBody = await response.text();
-        } catch {
-          errorBody = null;
-        }
+      try { errorBody = await response.json(); } catch {
+        try { errorBody = await response.text(); } catch { errorBody = null; }
       }
-
       const apiDetail =
         typeof errorBody === 'object' && errorBody !== null && 'error' in errorBody
           ? String((errorBody as { error: unknown }).error)
           : undefined;
-
       throw new OpenDotaApiError(
         buildFriendlyHttpMessage(response.status, response.statusText, apiDetail),
-        response.status,
-        response.statusText,
-        url,
-        errorBody
+        response.status, response.statusText, url, errorBody
       );
     }
 
@@ -460,9 +512,63 @@ async function executeSingleAttempt<T>(
   });
 }
 
+function readCacheEntry(key: string, config?: FetchConfig): { entry: CacheEntry; source: 'memory' | 'persisted' } | null {
+  const mem = responseCache.get(key);
+  if (mem) return { entry: mem, source: 'memory' };
+  if (config?.persistKey) {
+    const persisted = readPersisted(config.persistKey, config.persistAccountId ?? null);
+    if (persisted) {
+      const entry: CacheEntry = {
+        data: persisted.data,
+        fetchedAt: persisted.fetchedAt,
+        expiresAt: persisted.expiresAt,
+        staleUntil: persisted.staleUntil,
+      };
+      responseCache.set(key, entry);
+      return { entry, source: 'persisted' };
+    }
+  }
+  return null;
+}
+
+function storeCacheEntry(key: string, data: unknown, config: FetchConfig | undefined, fetchedAt: number): CacheEntry {
+  const dynamic = config?.ttlForData?.(data);
+  const ttlMs = dynamic?.ttlMs ?? config?.ttlMs ?? 0;
+  const staleMs = dynamic?.staleMs ?? config?.staleMs ?? 0;
+  const entry: CacheEntry = {
+    data,
+    fetchedAt,
+    expiresAt: fetchedAt + ttlMs,
+    staleUntil: fetchedAt + ttlMs + staleMs,
+  };
+  if (ttlMs > 0 || staleMs > 0) {
+    if (responseCache.size >= 300 && !responseCache.has(key)) {
+      const oldest = responseCache.keys().next().value;
+      if (oldest) responseCache.delete(oldest);
+    }
+    responseCache.set(key, entry);
+    if (config?.persistKey) {
+      const persisted: PersistedEntry<unknown> = {
+        v: 2,
+        accountId: config.persistAccountId ?? null,
+        fetchedAt: entry.fetchedAt,
+        expiresAt: entry.expiresAt,
+        staleUntil: entry.staleUntil,
+        data,
+      };
+      writePersisted(config.persistKey, persisted);
+    }
+  }
+  setServedMeta(key, { fetchedAt, stale: false, source: 'network' });
+  return entry;
+}
+
 /**
- * Wrapper con caché TTL opcional, deduplicación GET en vuelo y reintentos 429 FUERA del slot de concurrencia
- * para evitar deadlocks cuando varias peticiones reciben 429 simultáneamente.
+ * Cliente directo A1: caché fresh/SWR con persistencia por cuenta,
+ * deduplicación en vuelo, reintentos con backoff+jitter ante 429/5xx/red,
+ * cooldown global ante 429, caché negativa corta y respaldo offline.
+ * Un dato obsoleto se sirve marcado como obsoleto con su fetchedAt real;
+ * nunca se le pone fecha nueva sin una respuesta real de la red.
  */
 async function fetchWithRetry<T>(
   url: string,
@@ -471,110 +577,185 @@ async function fetchWithRetry<T>(
 ): Promise<T> {
   const method = (options?.method || 'GET').toUpperCase();
   const isGet = method === 'GET';
-  const ttlMs = config?.ttlMs ?? 0;
+  const key = config?.cacheKey ?? url;
+  const counterClass = config?.counterClass ?? classifyDirectUrl(url);
+  const now = clientRuntime.nowFn();
 
-  if (isGet && ttlMs > 0 && !config?.skipCache) {
-    const cached = shortResponseCache.get(url);
-    if (cached && cached.expiresAt > clientRuntime.nowFn()) {
-      return cached.data as T;
+  const cached = isGet ? readCacheEntry(key, config) : null;
+  if (isGet && cached && !config?.skipCache) {
+    if (now < cached.entry.expiresAt) {
+      directCacheStats.freshHits++;
+      setServedMeta(key, { fetchedAt: cached.entry.fetchedAt, stale: false, source: cached.source });
+      return cached.entry.data as T;
+    }
+    if (!config?.awaitFresh && now < cached.entry.staleUntil) {
+      // SWR seguro: obsoleto al instante (marcado obsoleto) + una sola
+      // revalidación de fondo compartida por todos los consumidores.
+      directCacheStats.staleServed++;
+      setServedMeta(key, { fetchedAt: cached.entry.fetchedAt, stale: true, source: 'stale-swr' });
+      if (!inFlightGets.has(key)) {
+        directCacheStats.revalidations++;
+        const revalidate = runNetwork<T>(url, options, config, key, counterClass, cached.entry);
+        inFlightGets.set(key, revalidate as Promise<unknown>);
+        const cleanup = () => { if (inFlightGets.get(key) === revalidate) inFlightGets.delete(key); };
+        revalidate.then(cleanup, () => { directCacheStats.revalidationFailures++; cleanup(); });
+      } else {
+        directCacheStats.deduped++;
+      }
+      return cached.entry.data as T;
     }
   }
 
-  const canDedupe = isGet && !options?.signal && !config?.skipCache;
+  const canDedupe = isGet && !options?.signal;
   if (canDedupe) {
-    const existing = inFlightGets.get(url);
+    const existing = inFlightGets.get(key);
     if (existing) {
+      directCacheStats.deduped++;
       return existing as Promise<T>;
     }
   }
 
-  const run = (async (): Promise<T> => {
-    // Etapa 1: datos globales primero por la API con caché compartida.
-    // Cualquier fallo (red, timeout, 429/5xx) cae a OpenDota directo,
-    // exactamente como en la Fase 1. skipCache = refresco manual: directo.
-    const sharedBase = config?.sharedGlobal && isGet && !config?.skipCache
-      ? getSharedGlobalApiBase()
-      : '';
-    if (sharedBase && url.startsWith(BASE_URL)) {
-      sharedGlobalStats.apiAttempts++;
-      try {
-        const apiResponse = await fetch(`${sharedBase}${url.slice(BASE_URL.length)}`, {
-          headers: { Accept: 'application/json' },
-          signal: AbortSignal.timeout(8_000),
-        });
-        if (!apiResponse.ok) throw new Error(`shared api ${apiResponse.status}`);
-        const data = (await apiResponse.json()) as T;
-        sharedGlobalStats.apiSuccess++;
-        if (ttlMs > 0) {
-          shortResponseCache.set(url, { expiresAt: clientRuntime.nowFn() + ttlMs, data });
-        }
-        return data;
-      } catch {
-        sharedGlobalStats.fallbacks++;
+  // Caché negativa: tras agotar reintentos por 429 no se golpea la API de
+  // nuevo durante la ventana; se sirve la copia guardada si existe.
+  if (isGet && !config?.skipCache) {
+    const until = negativeUntil.get(key) ?? 0;
+    if (until > now) {
+      directCacheStats.negativeHits++;
+      if (cached) {
+        directCacheStats.offlineFallbacks++;
+        setServedMeta(key, { fetchedAt: cached.entry.fetchedAt, stale: true, source: 'offline-fallback' });
+        return cached.entry.data as T;
       }
+      throw new OpenDotaApiError(
+        'Límite de peticiones de OpenDota alcanzado (429). Espera unos segundos antes de reintentar.',
+        429, 'Too Many Requests', url
+      );
     }
-
-    for (let attempt = 0; attempt <= clientRuntime.maxRetries; attempt++) {
-      const outcome = await executeSingleAttempt<T>(url, options);
-      if (outcome.ok) {
-        if (isGet && ttlMs > 0) {
-          if (shortResponseCache.size >= 200) { const oldest = shortResponseCache.keys().next().value; if (oldest) shortResponseCache.delete(oldest); }
-          shortResponseCache.set(url, {
-            expiresAt: clientRuntime.nowFn() + ttlMs,
-            data: outcome.data,
-          });
-        }
-        return outcome.data;
-      }
-
-      // HTTP 429: liberar slot ya ocurrió antes de volver aquí; esperar cooldown global + backoff
-      if (attempt < clientRuntime.maxRetries) {
-        const expBackoff =
-          clientRuntime.baseBackoffMs * Math.pow(2, attempt) +
-          Math.round(clientRuntime.jitterFn() * 350);
-        const waitMs = outcome.retryAfterMs ?? expBackoff;
-        requestQueue.setGlobalCooldown(waitMs);
-        await clientRuntime.sleepFn(waitMs);
-        continue;
-      }
-    }
-
-    throw new OpenDotaApiError(
-      'Límite de peticiones de OpenDota alcanzado (429). Espera unos segundos antes de reintentar.',
-      429,
-      'Too Many Requests',
-      url
-    );
-  })();
-
-  if (canDedupe) {
-    inFlightGets.set(url, run as Promise<unknown>);
-    const cleanup = () => {
-      if (inFlightGets.get(url) === run) {
-        inFlightGets.delete(url);
-      }
-    };
-    run.then(cleanup, cleanup);
   }
 
+  const run = runNetwork<T>(url, options, config, key, counterClass, cached?.entry ?? null);
+  if (canDedupe) {
+    inFlightGets.set(key, run as Promise<unknown>);
+    const cleanup = () => { if (inFlightGets.get(key) === run) inFlightGets.delete(key); };
+    run.then(cleanup, cleanup);
+  }
   return run;
 }
 
-/**
- * Searches for players by persona name or vanity query.
- */
+async function runNetwork<T>(
+  url: string,
+  options: RequestInit | undefined,
+  config: FetchConfig | undefined,
+  key: string,
+  counterClass: DirectAccessClass,
+  fallbackEntry: CacheEntry | null
+): Promise<T> {
+  const method = (options?.method || 'GET').toUpperCase();
+  const isGet = method === 'GET';
+
+  // Etapa 1 (flag apagado en A1): datos globales por la API compartida solo
+  // si SHARED_GLOBAL_API_BASE se activa en el futuro; cualquier fallo cae a
+  // OpenDota directo. A1 no lo activa ni lo consume.
+  const sharedBase = config?.sharedGlobal && isGet && !config?.skipCache
+    ? getSharedGlobalApiBase()
+    : '';
+  if (sharedBase && url.startsWith(BASE_URL)) {
+    sharedGlobalStats.apiAttempts++;
+    directAccessStats.global++;
+    try {
+      const apiResponse = await fetch(`${sharedBase}${url.slice(BASE_URL.length)}`, {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(8_000),
+      });
+      if (!apiResponse.ok) throw new Error(`shared api ${apiResponse.status}`);
+      const raw = (await apiResponse.json()) as T;
+      sharedGlobalStats.apiSuccess++;
+      const data = (config?.transform ? config.transform(raw, fallbackEntry?.data) : raw) as T;
+      storeCacheEntry(key, data, config, clientRuntime.nowFn());
+      negativeUntil.delete(key);
+      return data;
+    } catch {
+      sharedGlobalStats.fallbacks++;
+    }
+  }
+
+  let lastError: OpenDotaApiError | null = null;
+  for (let attempt = 0; attempt <= clientRuntime.maxRetries; attempt++) {
+    const outcome = await executeSingleAttempt<T>(url, options, counterClass);
+    if (outcome.ok) {
+      const data = (config?.transform
+        ? config.transform(outcome.data, fallbackEntry?.data)
+        : outcome.data) as T;
+      if (isGet) storeCacheEntry(key, data, config, clientRuntime.nowFn());
+      negativeUntil.delete(key);
+      return data;
+    }
+
+    lastError = outcome.error;
+    // Red/timeout: un solo reintento (no colgar la UI 30s); 429/5xx: hasta
+    // maxRetries con backoff exponencial + jitter y Retry-After si viene.
+    const maxAttemptsForStatus = outcome.status === 0 ? 1 : clientRuntime.maxRetries;
+    if (attempt < maxAttemptsForStatus) {
+      const expBackoff =
+        clientRuntime.baseBackoffMs * Math.pow(2, attempt) +
+        Math.round(clientRuntime.jitterFn() * 350);
+      const waitMs = outcome.retryAfterMs ?? expBackoff;
+      if (outcome.status === 429) requestQueue.setGlobalCooldown(waitMs);
+      await clientRuntime.sleepFn(waitMs);
+      continue;
+    }
+    if (outcome.status === 429) {
+      const waitMs = outcome.retryAfterMs ?? clientRuntime.baseBackoffMs * Math.pow(2, attempt);
+      negativeUntil.set(key, clientRuntime.nowFn() + Math.min(60_000, Math.max(1_000, waitMs)));
+    }
+    break;
+  }
+
+  // Offline / 429 / 5xx persistente: servir la copia guardada marcada como
+  // obsoleta con su fecha real, en vez de dejar la pantalla vacía.
+  if (isGet && fallbackEntry && lastError && (lastError.status === 0 || lastError.status === 429 || lastError.status >= 500)) {
+    directCacheStats.offlineFallbacks++;
+    setServedMeta(key, { fetchedAt: fallbackEntry.fetchedAt, stale: true, source: 'offline-fallback' });
+    return fallbackEntry.data as T;
+  }
+  throw lastError ?? new OpenDotaApiError('Error en petición a OpenDota.', 0, 'NetworkError', url);
+}
+
+// ─── TTL A1 por recurso ──────────────────────────────────────────────────────
+// fresh = sin red; stale = SWR (obsoleto marcado + revalidación única).
+const TTL = {
+  player: { ttlMs: 15 * 60_000, staleMs: 60 * 60_000 },
+  playerStats: { ttlMs: 5 * 60_000, staleMs: 60 * 60_000 },   // wl/heroes/totals/counts
+  rankings: { ttlMs: 30 * 60_000, staleMs: 2 * 60 * 60_000 },
+  ratingsWard: { ttlMs: 15 * 60_000, staleMs: 2 * 60 * 60_000 },
+  matchList: { ttlMs: 60_000, staleMs: 15 * 60_000 },
+  heroStats: { ttlMs: 30 * 60_000, staleMs: 6 * 60 * 60_000 },
+  heroAggregate: { ttlMs: 6 * 60 * 60_000, staleMs: 24 * 60 * 60_000 },
+  constants: { ttlMs: CONSTANTS_TTL_MS, staleMs: CONSTANTS_STALE_MS },
+  matchParsed: { ttlMs: 7 * 24 * 60 * 60_000, staleMs: 7 * 24 * 60 * 60_000 },
+  matchUnparsed: { ttlMs: 15_000, staleMs: 0 },
+  parseJob: { ttlMs: 10_000, staleMs: 0 },
+} as const;
+
+function playerPersist(accountId: number, resource: string): Partial<FetchConfig> {
+  return { persistKey: playerCacheKey(accountId, resource), persistAccountId: accountId };
+}
+
+/** Searches for players by persona name or vanity query. Sin persistencia. */
 export async function searchPlayers(query: string): Promise<SearchResult[]> {
   const qs = buildQueryString({ q: query });
   return fetchWithRetry<SearchResult[]>(`${BASE_URL}/search${qs}`, undefined, { ttlMs: 30_000 });
 }
 
 /**
- * Fetches player profile information.
+ * Fetches player profile information. Persistido por cuenta (15 min fresh /
+ * 60 min SWR); el refresco manual y el poller tras partida nueva fuerzan red.
  */
 export async function getPlayer(accountId: number, forceRefresh = false): Promise<Player> {
   const data = await fetchWithRetry<Player>(`${BASE_URL}/players/${accountId}`, undefined, {
-    ttlMs: 5 * 60_000,
+    ...TTL.player,
     skipCache: forceRefresh,
+    ...playerPersist(accountId, 'player'),
   });
   return {
     ...data,
@@ -595,28 +776,142 @@ export async function refreshOpenDotaPlayer(accountId: number): Promise<void> {
   });
 }
 
-/**
- * Fetches win/loss summary for a player.
- */
+function paramsResource(base: string, params?: MatchQueryParams): string {
+  const qs = buildQueryString(params as Record<string, unknown>);
+  return qs ? `${base}${qs}` : base;
+}
+
+/** Fetches win/loss summary for a player. */
 export async function getWinLoss(
   accountId: number,
   params?: MatchQueryParams
 ): Promise<WinLoss> {
   const qs = buildQueryString(params as Record<string, unknown>);
   return fetchWithRetry<WinLoss>(`${BASE_URL}/players/${accountId}/wl${qs}`, undefined, {
-    ttlMs: 5 * 60_000,
+    ...TTL.playerStats,
+    ...playerPersist(accountId, paramsResource('wl', params)),
   });
 }
 
-/**
- * Fetches recent matches for a player (up to 20 matches).
- */
-export async function getRecentMatches(accountId: number): Promise<RecentMatch[]> {
-  return fetchWithRetry<RecentMatch[]>(
-    `${BASE_URL}/players/${accountId}/recentMatches`,
+// ─── Lista de partidas unificada ─────────────────────────────────────────────
+// Una sola lista por cuenta (la mayor pedida, hasta 200) sirve a Perfil
+// (200), Análisis (100/50/20), Historial (20 + loadMore por offset) y al
+// poller (recientes), siempre que los parámetros sean compatibles (sin
+// filtros). Las respuestas parciales se fusionan por match_id sin perder
+// la cola ya conocida. Persistida separada por accountId.
+
+interface MatchListEntry {
+  list: RecentMatch[];
+  limit: number;      // mayor ventana conocida
+  complete: boolean;  // la API devolvió menos que el límite: es todo
+}
+
+function matchListKey(accountId: number): string {
+  return `matches-list:${accountId}`;
+}
+
+export function getMatchListMeta(accountId: number) {
+  return getServedMeta(matchListKey(accountId));
+}
+
+function mergeMatchLists(previous: unknown, rawList: RecentMatch[], fetchedLimit: number): MatchListEntry {
+  const prev = (previous && typeof previous === 'object' && Array.isArray((previous as MatchListEntry).list))
+    ? previous as MatchListEntry
+    : null;
+  const byId = new Map<number, RecentMatch>();
+  for (const m of rawList) if (m?.match_id) byId.set(m.match_id, m);
+  if (prev) {
+    for (const m of prev.list) if (m?.match_id && !byId.has(m.match_id)) byId.set(m.match_id, m);
+  }
+  const list = [...byId.values()]
+    .sort((a, b) => (b.start_time - a.start_time) || (b.match_id - a.match_id))
+    .slice(0, 200);
+  return {
+    list,
+    limit: Math.max(fetchedLimit, prev?.limit ?? 0),
+    complete: (prev?.complete ?? false) || rawList.length < fetchedLimit,
+  };
+}
+
+async function fetchMatchList(
+  accountId: number,
+  need: { limit: number; offset: number },
+  opts?: { awaitFresh?: boolean; force?: boolean; counterClass?: DirectAccessClass; recentEndpoint?: boolean }
+): Promise<RecentMatch[]> {
+  const key = matchListKey(accountId);
+  const config: FetchConfig = {
+    ...TTL.matchList,
+    cacheKey: key,
+    ...playerPersist(accountId, 'matches_list'),
+    counterClass: opts?.counterClass,
+    awaitFresh: opts?.awaitFresh,
+  };
+  const existing = readCacheEntry(key, config)?.entry.data as MatchListEntry | undefined;
+  const canServe = Boolean(existing)
+    && (existing!.list.length >= need.offset + need.limit
+      || (existing!.complete && need.offset <= existing!.list.length));
+
+  if (existing && canServe && !opts?.force) {
+    // fresh/SWR lo resuelve fetchWithRetry con la URL de la ventana conocida;
+    // si está vigente no sale red y si venció revalida esa misma ventana.
+    const fetchLimit = Math.max(existing.limit, need.offset + need.limit);
+    const entry = await fetchWithRetry<MatchListEntry>(
+      `${BASE_URL}/players/${accountId}/matches${buildQueryString({
+        significant: 0, limit: fetchLimit, offset: 0, project: DEFAULT_MATCH_PROJECTION,
+      })}`,
+      undefined,
+      { ...config, transform: (raw, prev) => mergeMatchLists(prev, Array.isArray(raw) ? raw as RecentMatch[] : [], fetchLimit) }
+    );
+    return entry.list.slice(need.offset, need.offset + need.limit);
+  }
+
+  // No hay lista suficiente: pedir exactamente la ventana necesaria (o las
+  // recientes para el poller cuando aún no hay lista mayor).
+  if (opts?.recentEndpoint && !existing) {
+    const entry = await fetchWithRetry<MatchListEntry>(
+      `${BASE_URL}/players/${accountId}/recentMatches`,
+      undefined,
+      {
+        ...config,
+        skipCache: opts?.force,
+        transform: (raw, prev) => mergeMatchLists(prev, Array.isArray(raw) ? raw as RecentMatch[] : [], 20),
+      }
+    );
+    return entry.list.slice(need.offset, need.offset + need.limit);
+  }
+  const fetchLimit = Math.max(need.offset + need.limit, existing?.limit ?? 0);
+  const entry = await fetchWithRetry<MatchListEntry>(
+    `${BASE_URL}/players/${accountId}/matches${buildQueryString({
+      significant: 0, limit: fetchLimit, offset: 0, project: DEFAULT_MATCH_PROJECTION,
+    })}`,
     undefined,
-    { ttlMs: 60_000 }
+    {
+      ...config,
+      skipCache: opts?.force || Boolean(existing && !canServe),
+      transform: (raw, prev) => mergeMatchLists(prev, Array.isArray(raw) ? raw as RecentMatch[] : [], fetchLimit),
+    }
   );
+  return entry.list.slice(need.offset, need.offset + need.limit);
+}
+
+export interface RecentMatchesOptions {
+  /** Poller: si venció la vigencia, esperar dato nuevo (no servir SWR). */
+  awaitFresh?: boolean;
+  force?: boolean;
+  source?: 'poller';
+}
+
+/** Fetches recent matches (20), reutilizando la lista unificada si sirve. */
+export async function getRecentMatches(
+  accountId: number,
+  opts?: RecentMatchesOptions
+): Promise<RecentMatch[]> {
+  return fetchMatchList(accountId, { limit: 20, offset: 0 }, {
+    awaitFresh: opts?.awaitFresh,
+    force: opts?.force,
+    counterClass: opts?.source === 'poller' ? 'poller' : undefined,
+    recentEndpoint: true,
+  });
 }
 
 const DEFAULT_MATCH_PROJECTION = [
@@ -643,14 +938,38 @@ const DEFAULT_MATCH_PROJECTION = [
   'hero_healing',
 ];
 
+function isCompatibleMatchParams(params?: MatchQueryParams): boolean {
+  if (!params) return true;
+  const allowed = new Set(['limit', 'offset', 'significant', 'project']);
+  for (const [k, v] of Object.entries(params as Record<string, unknown>)) {
+    if (v === undefined || v === null) continue;
+    if (!allowed.has(k)) return false;
+    if (k === 'significant' && v !== 0) return false;
+    if (k === 'project') {
+      const proj = Array.isArray(v) ? v : [v];
+      if (JSON.stringify(proj) !== JSON.stringify(DEFAULT_MATCH_PROJECTION)) return false;
+    }
+  }
+  return true;
+}
+
 /**
- * Fetches matches for a player with optional filters.
- * Incluye proyección de GPM/XPM/carril/daño por defecto porque OpenDota /players/{id}/matches los omite sin `project`.
+ * Fetches matches for a player with optional filters. Sin filtros reutiliza
+ * la lista unificada por cuenta; con filtros usa su propia caché por URL.
+ * Incluye proyección de GPM/XPM/carril/daño por defecto porque OpenDota
+ * /players/{id}/matches los omite sin `project`.
  */
 export async function getMatches(
   accountId: number,
-  params?: MatchQueryParams
+  params?: MatchQueryParams,
+  opts?: { force?: boolean }
 ): Promise<RecentMatch[]> {
+  if (isCompatibleMatchParams(params)) {
+    return fetchMatchList(accountId, {
+      limit: params?.limit ?? 20,
+      offset: params?.offset ?? 0,
+    }, { force: opts?.force });
+  }
   const effectiveParams: Record<string, unknown> = {
     significant: 0,
     ...(params as Record<string, unknown>),
@@ -660,25 +979,33 @@ export async function getMatches(
   return fetchWithRetry<RecentMatch[]>(
     `${BASE_URL}/players/${accountId}/matches${qs}`,
     undefined,
-    { ttlMs: 60_000 }
+    {
+      ...TTL.matchList,
+      skipCache: opts?.force,
+      ...playerPersist(accountId, `matches_filtered${qs}`),
+    }
   );
 }
 
 /**
- * Fetches hero performance stats for a player.
+ * Fetches hero performance stats for a player. Cada ventana (todo/30/15/7…)
+ * tiene una sola copia compartida por todos los consumidores (Perfil,
+ * Picks, Némesis, Héroes, Draft), persistida por cuenta: cambiar de
+ * ventana y volver dentro de la vigencia no sale a red.
  */
 export async function getHeroes(accountId: number, dateDays?: number): Promise<HeroStats[]> {
   const qs = dateDays ? `?date=${dateDays}` : '';
   return fetchWithRetry<HeroStats[]>(
     `${BASE_URL}/players/${accountId}/heroes${qs}`,
     undefined,
-    { ttlMs: 5 * 60_000 }
+    {
+      ...TTL.playerStats,
+      ...playerPersist(accountId, `heroes:${dateDays ?? 'all'}`),
+    }
   );
 }
 
-/**
- * Fetches player totals (kills, deaths, assists, gpm, xpm, etc.).
- */
+/** Fetches player totals (kills, deaths, assists, gpm, xpm, etc.). */
 export async function getTotals(
   accountId: number,
   params?: MatchQueryParams
@@ -687,13 +1014,11 @@ export async function getTotals(
   return fetchWithRetry<PlayerTotal[]>(
     `${BASE_URL}/players/${accountId}/totals${qs}`,
     undefined,
-    { ttlMs: 5 * 60_000 }
+    { ...TTL.playerStats, ...playerPersist(accountId, paramsResource('totals', params)) }
   );
 }
 
-/**
- * Fetches match count breakdowns by category (game mode, lane, lobby type, etc.).
- */
+/** Fetches match count breakdowns by category (game mode, lane, lobby type, etc.). */
 export async function getCounts(
   accountId: number,
   params?: { limit?: number; date?: number }
@@ -702,242 +1027,269 @@ export async function getCounts(
   return fetchWithRetry<PlayerCount>(
     `${BASE_URL}/players/${accountId}/counts${qs}`,
     undefined,
-    { ttlMs: 5 * 60_000 }
+    { ...TTL.playerStats, ...playerPersist(accountId, paramsResource('counts', params as MatchQueryParams)) }
   );
 }
 
-/**
- * Fetches player hero rankings.
- */
+/** Fetches player hero rankings. */
 export async function getRankings(accountId: number): Promise<HeroRanking[]> {
   return fetchWithRetry<HeroRanking[]>(
     `${BASE_URL}/players/${accountId}/rankings`,
     undefined,
-    { ttlMs: 15 * 60_000 }
+    { ...TTL.rankings, ...playerPersist(accountId, 'rankings') }
   );
 }
 
-/**
- * Fetches historical rank tier/medal changes for a player.
- */
+/** Fetches historical rank tier/medal changes for a player. */
 export async function getPlayerRatings(
   accountId: number
 ): Promise<Array<{ account_id: number; match_id: number; rank_tier: number; time: number }>> {
   return fetchWithRetry<Array<{ account_id: number; match_id: number; rank_tier: number; time: number }>>(
     `${BASE_URL}/players/${accountId}/ratings`,
     undefined,
-    { ttlMs: 15 * 60_000 }
+    { ...TTL.ratingsWard, ...playerPersist(accountId, 'ratings') }
   );
 }
 
-/**
- * Fetches player ward placement heatmap coordinates.
- */
+/** Fetches player ward placement heatmap coordinates. */
 export async function getWardMap(accountId: number): Promise<WardMap> {
   return fetchWithRetry<WardMap>(
     `${BASE_URL}/players/${accountId}/wardmap`,
     undefined,
-    { ttlMs: 15 * 60_000 }
+    { ...TTL.ratingsWard, ...playerPersist(accountId, 'wardmap') }
   );
 }
 
-/**
- * Fetches full details for a specific match.
- * Usa skipCache por defecto para no servir copias sin parsear durante polling; las peticiones simultáneas se deduplican.
- */
-export async function getMatch(matchId: number): Promise<MatchDetail> {
-  return fetchWithRetry<MatchDetail>(`${BASE_URL}/matches/${matchId}`);
+export interface MatchDetailOptions {
+  /** Refresco manual / vigilante de parseo: saltar la copia vigente. */
+  force?: boolean;
+  source?: 'parseo';
 }
 
 /**
- * Requests OpenDota to parse a match replay.
+ * Fetches full details for a specific match. Detalle parseado: vigencia
+ * larga (7 días, también desde IndexedDB/localStorage) y no se re-solicita.
+ * Sin parsear: vigencia corta (15 s) para no golpear la API en cada tick.
  */
+export async function getMatch(matchId: number, opts?: MatchDetailOptions): Promise<MatchDetail> {
+  const key = matchCacheKey(matchId);
+  if (!opts?.force) {
+    const mem = responseCache.get(key);
+    if (mem && clientRuntime.nowFn() < mem.expiresAt) {
+      directCacheStats.freshHits++;
+      setServedMeta(key, { fetchedAt: mem.fetchedAt, stale: false, source: 'memory' });
+      return mem.data as MatchDetail;
+    }
+    // Copia persistida parseada vigente (IndexedDB/localStorage): 0 red.
+    try {
+      const cached = await getCachedMatchFromDb(matchId, { requireParsed: true, nowMs: clientRuntime.nowFn() });
+      if (cached) {
+        const entry: CacheEntry = {
+          data: cached.data,
+          fetchedAt: cached.savedAt,
+          expiresAt: cached.savedAt + TTL.matchParsed.ttlMs,
+          staleUntil: cached.savedAt + TTL.matchParsed.ttlMs + TTL.matchParsed.staleMs,
+        };
+        responseCache.set(key, entry);
+        directCacheStats.freshHits++;
+        setServedMeta(key, { fetchedAt: cached.savedAt, stale: false, source: 'persisted' });
+        return cached.data;
+      }
+    } catch { /* seguir a red */ }
+  }
+  const detail = await fetchWithRetry<MatchDetail>(`${BASE_URL}/matches/${matchId}`, undefined, {
+    cacheKey: key,
+    skipCache: opts?.force,
+    awaitFresh: true,
+    counterClass: opts?.source === 'parseo' ? 'parseo' : 'partida',
+    ttlForData: (data) => {
+      const parsed = typeof (data as MatchDetail)?.version === 'number' && (data as MatchDetail).version! > 0;
+      return parsed ? TTL.matchParsed : TTL.matchUnparsed;
+    },
+  });
+  if (detail?.match_id) {
+    // Persistir para cerrar/abrir y offline; la fecha es la de obtención.
+    void saveCachedMatchToDb(detail, clientRuntime.nowFn()).catch(() => {});
+  }
+  return detail;
+}
+
+/** Requests OpenDota to parse a match replay. */
 export async function requestParse(matchId: number): Promise<ParseResponse> {
   invalidateMatchCache(matchId);
   return fetchWithRetry<ParseResponse>(`${BASE_URL}/request/${matchId}`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-  });
+    headers: { 'Content-Type': 'application/json' },
+  }, { counterClass: 'parseo' });
 }
 
-/**
- * Checks status of an OpenDota replay parse job (/request/{jobId}).
- */
+/** Checks status of an OpenDota replay parse job (/request/{jobId}). */
 export async function getParseJobStatus(
   jobId: number | string
 ): Promise<{ attempts?: number } | null> {
   return fetchWithRetry<{ attempts?: number } | null>(
     `${BASE_URL}/request/${jobId}`,
     undefined,
-    { skipCache: true }
+    { ...TTL.parseJob, counterClass: 'parseo' }
   );
 }
 
-/**
- * Fetches public hero stats (/heroStats) with 5 min TTL.
- */
+/** Fetches public hero stats (/heroStats): global, persistido con SWR. */
 export async function getHeroStats<T = Record<string, unknown>>(
   forceRefresh = false
 ): Promise<T[]> {
   return fetchWithRetry<T[]>(`${BASE_URL}/heroStats`, undefined, {
-    ttlMs: 5 * 60_000,
+    ...TTL.heroStats,
     skipCache: forceRefresh,
     sharedGlobal: true,
+    cacheKey: 'global:heroStats',
+    persistKey: globalCacheKey('heroStats'),
+    persistAccountId: null,
   });
 }
 
-/**
- * Fetches patch constants (/constants/patch).
- */
+// ─── Constantes globales: una copia local, un reloj ──────────────────────────
+// Todas las constantes viven en la copia unificada (directAccess) con una
+// sola expiración; memoria + esa copia sirven a useConstants, Enciclopedia
+// e Ítems sin duplicar. Vencida: SWR (obsoleta marcada + revalidación).
+
+async function getConstant<T>(part: ConstantPart, path: string, opts?: { force?: boolean }): Promise<T> {
+  const now = clientRuntime.nowFn();
+  const hit = opts?.force ? null : readUnifiedConstant<T>(part, now);
+  if (hit && !hit.stale) {
+    directCacheStats.freshHits++;
+    setServedMeta(`constants:${part}`, { fetchedAt: hit.fetchedAt, stale: false, source: 'persisted' });
+    return hit.data;
+  }
+  const fetchFresh = async (): Promise<T> => {
+    const data = await fetchWithRetry<T>(`${BASE_URL}${path}`, undefined, {
+      ...TTL.constants,
+      cacheKey: `constants:${part}`,
+      sharedGlobal: true,
+      awaitFresh: true,
+      skipCache: opts?.force,
+    });
+    writeUnifiedConstant(part, data, clientRuntime.nowFn());
+    return data;
+  };
+  if (hit && now < hit.staleUntil) {
+    directCacheStats.staleServed++;
+    setServedMeta(`constants:${part}`, { fetchedAt: hit.fetchedAt, stale: true, source: 'stale-swr' });
+    const key = `constants:${part}`;
+    if (!inFlightGets.has(key)) {
+      directCacheStats.revalidations++;
+      const revalidate = fetchFresh();
+      inFlightGets.set(key, revalidate as Promise<unknown>);
+      const cleanup = () => { if (inFlightGets.get(key) === revalidate) inFlightGets.delete(key); };
+      revalidate.then(cleanup, () => { directCacheStats.revalidationFailures++; cleanup(); });
+    } else {
+      directCacheStats.deduped++;
+    }
+    return hit.data;
+  }
+  try {
+    return await fetchFresh();
+  } catch (err) {
+    // Offline con copia aunque sea vieja: servirla marcada obsoleta.
+    if (hit) {
+      directCacheStats.offlineFallbacks++;
+      setServedMeta(`constants:${part}`, { fetchedAt: hit.fetchedAt, stale: true, source: 'offline-fallback' });
+      return hit.data;
+    }
+    throw err;
+  }
+}
+
+/** Fetches patch constants (/constants/patch). */
 export async function getPatchConstants(): Promise<
   Array<{ name: string; date?: string; id?: number }>
 > {
-  if (patchConstantsCache) return patchConstantsCache;
-  const data = await fetchWithRetry<Array<{ name: string; date?: string; id?: number }>>(
-    `${BASE_URL}/constants/patch`,
-    undefined,
-    { sharedGlobal: true }
-  );
-  patchConstantsCache = data;
-  return data;
+  return getConstant('patch', '/constants/patch');
 }
 
-/**
- * Fetches hero constants. Caches result in memory.
- */
-export async function getHeroConstants(): Promise<Record<number, HeroConstant>> {
-  if (heroConstantsCache) {
-    return heroConstantsCache;
+/** Fetches hero constants (copia unificada; memoria con la misma expiración). */
+export async function getHeroConstants(opts?: { force?: boolean }): Promise<Record<number, HeroConstant>> {
+  const now = clientRuntime.nowFn();
+  if (!opts?.force && heroConstantsCache && now < heroConstantsCache.expiresAt) {
+    directCacheStats.freshHits++;
+    return heroConstantsCache.data;
   }
-
-  const raw = await fetchWithRetry<Record<string, HeroConstant>>(
-    `${BASE_URL}/constants/heroes`,
-    undefined,
-    { sharedGlobal: true }
-  );
-
+  const raw = await getConstant<Record<string, HeroConstant>>('heroes', '/constants/heroes', opts);
   const parsed: Record<number, HeroConstant> = {};
   for (const [key, value] of Object.entries(raw)) {
     const heroId = Number(key);
-    if (!Number.isNaN(heroId)) {
-      parsed[heroId] = value;
-    }
+    if (!Number.isNaN(heroId)) parsed[heroId] = value;
   }
-
-  heroConstantsCache = parsed;
+  const meta = getServedMeta('constants:heroes');
+  heroConstantsCache = {
+    data: parsed,
+    expiresAt: (meta?.fetchedAt ?? now) + CONSTANTS_TTL_MS,
+  };
   return parsed;
 }
 
-/**
- * Fetches item constants. Caches result in memory.
- */
-export async function getItemConstants(): Promise<Record<string, ItemConstant>> {
-  if (itemConstantsCache) {
-    return itemConstantsCache;
+/** Fetches item constants (copia unificada). */
+export async function getItemConstants(opts?: { force?: boolean }): Promise<Record<string, ItemConstant>> {
+  const now = clientRuntime.nowFn();
+  if (!opts?.force && itemConstantsCache && now < itemConstantsCache.expiresAt) {
+    directCacheStats.freshHits++;
+    return itemConstantsCache.data;
   }
-
-  const data = await fetchWithRetry<Record<string, ItemConstant>>(
-    `${BASE_URL}/constants/items`,
-    undefined,
-    { sharedGlobal: true }
-  );
-
-  itemConstantsCache = data;
+  const data = await getConstant<Record<string, ItemConstant>>('items', '/constants/items', opts);
+  const meta = getServedMeta('constants:items');
+  itemConstantsCache = {
+    data,
+    expiresAt: (meta?.fetchedAt ?? now) + CONSTANTS_TTL_MS,
+  };
   return data;
 }
 
-/**
- * Fetches ability constants (/constants/abilities).
- */
+/** Fetches ability constants (/constants/abilities). */
 export async function getAbilityConstants<T = Record<string, unknown>>(): Promise<T> {
-  if (abilitiesCache) {
-    return abilitiesCache as T;
-  }
-  const data = await fetchWithRetry<T>(`${BASE_URL}/constants/abilities`, undefined, { sharedGlobal: true });
-  abilitiesCache = data as Record<string, unknown>;
-  return data;
+  return getConstant<T>('abilities', '/constants/abilities');
 }
 
-/**
- * Fetches hero abilities constants (/constants/hero_abilities).
- */
+/** Fetches hero abilities constants (/constants/hero_abilities). */
 export async function getHeroAbilityConstants<T = Record<string, unknown>>(): Promise<T> {
-  if (heroAbilitiesCache) {
-    return heroAbilitiesCache as T;
-  }
-  const data = await fetchWithRetry<T>(`${BASE_URL}/constants/hero_abilities`, undefined, { sharedGlobal: true });
-  heroAbilitiesCache = data as Record<string, unknown>;
-  return data;
+  return getConstant<T>('hero_abilities', '/constants/hero_abilities');
 }
 
-/**
- * Fetches numeric item ID mapping (/constants/item_ids).
- */
+/** Fetches numeric item ID mapping (/constants/item_ids). */
 export async function getItemIdsConstants(): Promise<Record<string, string>> {
-  if (itemIdsCache) {
-    return itemIdsCache;
-  }
-  const data = await fetchWithRetry<Record<string, string>>(
-    `${BASE_URL}/constants/item_ids`,
-    undefined,
-    { sharedGlobal: true }
-  );
-  itemIdsCache = data;
-  return data;
+  return getConstant<Record<string, string>>('item_ids', '/constants/item_ids');
 }
 
 /**
- * Fetches hero matchup statistics from OpenDota (/heroes/{hero_id}/matchups).
- * Caches results in memory per heroId.
+ * Fetches hero matchup statistics (/heroes/{hero_id}/matchups).
+ * Global: memoria con TTL 6h + SWR (antes: para siempre en memoria).
  */
 export async function getHeroMatchups(
   heroId: number
 ): Promise<{ hero_id: number; games_played: number; wins: number }[]> {
-  const cached = heroMatchupsCache.get(heroId);
-  if (cached) {
-    return cached;
-  }
-
-  const data = await fetchWithRetry<{ hero_id: number; games_played: number; wins: number }[]>(
+  return fetchWithRetry<{ hero_id: number; games_played: number; wins: number }[]>(
     `${BASE_URL}/heroes/${heroId}/matchups`,
     undefined,
-    { sharedGlobal: true }
+    { ...TTL.heroAggregate, sharedGlobal: true }
   );
-
-  heroMatchupsCache.set(heroId, data);
-  return data;
 }
 
-/**
- * Fetches popular items per game stage from OpenDota (/heroes/{hero_id}/itemPopularity).
- * Caches results in memory per heroId.
- */
+/** Fetches popular items per game stage (/heroes/{hero_id}/itemPopularity). */
 export async function getHeroItemPopularity(
   heroId: number
 ): Promise<HeroItemPopularity> {
-  const cached = heroItemPopularityCache.get(heroId);
-  if (cached) {
-    return cached;
-  }
-
-  const data = await fetchWithRetry<HeroItemPopularity>(
+  return fetchWithRetry<HeroItemPopularity>(
     `${BASE_URL}/heroes/${heroId}/itemPopularity`,
     undefined,
-    { sharedGlobal: true }
+    { ...TTL.heroAggregate, sharedGlobal: true }
   );
-
-  heroItemPopularityCache.set(heroId, data);
-  return data;
 }
 
 /** Fetches hero lore constants (/constants/hero_lore). */
 export async function getHeroLoreConstants(): Promise<Record<string, string>> {
-  return fetchWithRetry<Record<string, string>>(`${BASE_URL}/constants/hero_lore`, undefined, { ttlMs: 24 * 60 * 60_000, sharedGlobal: true });
+  return getConstant<Record<string, string>>('hero_lore', '/constants/hero_lore');
 }
 
 /** Fetches numeric ability ID mapping (/constants/ability_ids). */
 export async function getAbilityIdsConstants(): Promise<Record<string, string>> {
-  return fetchWithRetry<Record<string, string>>(`${BASE_URL}/constants/ability_ids`, undefined, { ttlMs: 24 * 60 * 60_000, sharedGlobal: true });
+  return getConstant<Record<string, string>>('ability_ids', '/constants/ability_ids');
 }

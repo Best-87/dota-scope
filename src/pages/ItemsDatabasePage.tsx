@@ -29,7 +29,7 @@ import {
   Eye,
   SlidersHorizontal,
 } from 'lucide-react';
-import { getItemConstants } from '../api/opendota';
+import { getItemConstants, getServedMeta } from '../api/opendota';
 import { useSearchParams } from 'react-router-dom';
 
 // ─── API & TYPE DEFINITIONS ──────────────────────────────────────────────────
@@ -213,15 +213,8 @@ export interface ItemData {
   recipeCost: number;
 }
 
-// ─── LOCAL STORAGE CACHE CONSTANTS ───────────────────────────────────────────
-
-const CACHE_KEY = 'dotascope_items_database_cache_v3';
-const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
-
-interface CachedPayload {
-  timestamp: number;
-  items: Record<string, RawItem>;
-}
+// A1: sin copia local propia; los ítems viven en la copia unificada de
+// constantes (una sola, un reloj), compartida con useConstants/Enciclopedia.
 
 // ─── SPANISH ITEM NAME MAP ───────────────────────────────────────────────────
 
@@ -1186,51 +1179,17 @@ export const ItemsDatabasePage: React.FC = () => {
   const [activeItemKey, setActiveItemKey] = useState<string | null>(null);
   const [navigationHistory, setNavigationHistory] = useState<string[]>([]);
 
-  // ── Data Fetching with 24h localStorage Cache ──────────────────────────────
+  // ── Datos desde la copia unificada A1 (vigente = 0 red; vencida = SWR) ──
   const loadItems = useCallback(async (forceRefresh = false) => {
     setLoading(true);
     setError(null);
-
-    // 1. Check localStorage Cache if not forcing refresh
-    if (!forceRefresh && typeof window !== 'undefined' && window.localStorage) {
-      try {
-        const raw = window.localStorage.getItem(CACHE_KEY);
-        if (raw) {
-          const parsed: CachedPayload = JSON.parse(raw);
-          const age = Date.now() - parsed.timestamp;
-          if (age < CACHE_TTL_MS && parsed.items && Object.keys(parsed.items).length > 20) {
-            setItemsMap(parsed.items);
-            setLastUpdated(new Date(parsed.timestamp));
-            setLoading(false);
-            return;
-          }
-        }
-      } catch (e) {
-        console.warn('Error reading items cache:', e);
-      }
-    }
-
-    // 2. Fetch from OpenDota Constants API via rate-limited client
     try {
-      const data = (await getItemConstants()) as unknown as Record<string, RawItem>;
-
+      const data = (await getItemConstants({ force: forceRefresh })) as unknown as Record<string, RawItem>;
       if (data && typeof data === 'object' && Object.keys(data).length > 0) {
         setItemsMap(data);
-        const now = Date.now();
-        setLastUpdated(new Date(now));
-
-        // Save to cache
-        try {
-          if (typeof window !== 'undefined' && window.localStorage) {
-            const payload: CachedPayload = {
-              timestamp: now,
-              items: data,
-            };
-            window.localStorage.setItem(CACHE_KEY, JSON.stringify(payload));
-          }
-        } catch (storageError) {
-          console.warn('Storage quota exceeded or error:', storageError);
-        }
+        // Fecha real de obtención: un dato obsoleto nunca se muestra como nuevo.
+        const fetchedAt = getServedMeta('constants:items')?.fetchedAt;
+        setLastUpdated(fetchedAt ? new Date(fetchedAt) : new Date());
       } else {
         throw new Error('Respuesta inválida de la API de OpenDota');
       }
@@ -1238,7 +1197,6 @@ export const ItemsDatabasePage: React.FC = () => {
       const msg = err instanceof Error ? err.message : 'Error desconocido al cargar objetos';
       console.warn('Failed to fetch OpenDota items, falling back to embedded database:', msg);
       setError(msg);
-
       // Gracefully fall back to embedded items so user can continue seamlessly
       setItemsMap(FALLBACK_ITEMS);
       setLastUpdated(new Date());

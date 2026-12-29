@@ -10,7 +10,8 @@ import {
   Sparkles,
 } from 'lucide-react';
 import type { RecentMatch } from '../../api/types';
-import { requestParse, getMatch } from '../../api/opendota';
+import { requestParse } from '../../api/opendota';
+import { watchParse } from '../../utils/parseCoordinator';
 import HeroIcon from '../common/HeroIcon';
 import KDABadge from '../common/KDABadge';
 import {
@@ -68,12 +69,12 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
     Record<number, 'idle' | 'requesting' | 'polling' | 'parsed' | 'error'>
   >({});
   const [jmvMatchIds, setJmvMatchIds] = useState<Record<number, boolean>>({});
-  const pollTimersRef = useRef<Record<number, ReturnType<typeof setInterval>>>({});
+  const parseUnsubRef = useRef<Record<number, () => void>>({});
 
   useEffect(() => {
-    const timers = pollTimersRef.current;
+    const unsubs = parseUnsubRef.current;
     return () => {
-      Object.values(timers).forEach(clearInterval);
+      Object.values(unsubs).forEach((unsub) => unsub());
     };
   }, []);
 
@@ -113,40 +114,32 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
     setParseStates((prev) => ({ ...prev, [matchId]: 'requesting' }));
     try {
       rememberManualParse(matchId, currentAccountId);
-      await requestParse(matchId);
+      const parseResponse = await requestParse(matchId);
       setParseStates((prev) => ({ ...prev, [matchId]: 'polling' }));
 
-      let attempts = 0;
-      const timer = setInterval(async () => {
-        attempts += 1;
-        try {
-          const detail = await getMatch(matchId);
-          if (detail?.version != null && detail.version > 0) {
-            clearInterval(timer);
-            delete pollTimersRef.current[matchId];
-            setParseStates((prev) => ({ ...prev, [matchId]: 'parsed' }));
-            // Parseo manual: avisar siempre, sin restricción de antigüedad.
-            const me = detail.players?.find((pl) => String(pl.account_id) === String(currentAccountId));
-            const row = matches.find((m) => m.match_id === matchId);
-            sendNotification('🔬 ¡Análisis listo!',
-              formatMatchNotificationBody({ profileName: me?.personaname, heroName: getHeroName(me?.hero_id ?? row?.hero_id ?? 0),
-                kills: me?.kills ?? row?.kills, deaths: me?.deaths ?? row?.deaths, assists: me?.assists ?? row?.assists,
-                player_slot: me?.player_slot ?? row?.player_slot, radiant_win: detail.radiant_win, start_time: detail.start_time },
-                'Análisis listo. Toca para verla.'),
-              { tag: `parsed_${matchId}`, accountId: currentAccountId, profileName: me?.personaname, data: { matchId }, force: true });
-            return;
-          }
-        } catch {
-          // Ignore transient polling errors
-        }
-        if (attempts >= 60) {
-          clearInterval(timer);
-          delete pollTimersRef.current[matchId];
+      // A1: un solo vigilante por partida, compartido con detalle y App.
+      parseUnsubRef.current[matchId] = watchParse(matchId, {
+        accountId: currentAccountId,
+        jobId: parseResponse?.job?.jobId ?? null,
+        persistent: true,
+        onParsed: (detail) => {
+          delete parseUnsubRef.current[matchId];
+          setParseStates((prev) => ({ ...prev, [matchId]: 'parsed' }));
+          // Parseo manual: avisar siempre, sin restricción de antigüedad.
+          const me = detail.players?.find((pl) => String(pl.account_id) === String(currentAccountId));
+          const row = matches.find((m) => m.match_id === matchId);
+          sendNotification('🔬 ¡Análisis listo!',
+            formatMatchNotificationBody({ profileName: me?.personaname, heroName: getHeroName(me?.hero_id ?? row?.hero_id ?? 0),
+              kills: me?.kills ?? row?.kills, deaths: me?.deaths ?? row?.deaths, assists: me?.assists ?? row?.assists,
+              player_slot: me?.player_slot ?? row?.player_slot, radiant_win: detail.radiant_win, start_time: detail.start_time },
+              'Análisis listo. Toca para verla.'),
+            { tag: `parsed_${matchId}`, accountId: currentAccountId, profileName: me?.personaname, data: { matchId }, force: true });
+        },
+        onTimeout: () => {
+          delete parseUnsubRef.current[matchId];
           setParseStates((prev) => ({ ...prev, [matchId]: 'idle' }));
-        }
-      }, 5000);
-
-      pollTimersRef.current[matchId] = timer;
+        },
+      });
     } catch {
       setParseStates((prev) => ({ ...prev, [matchId]: 'error' }));
     }
