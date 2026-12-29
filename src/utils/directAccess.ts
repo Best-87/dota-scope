@@ -113,6 +113,38 @@ export function removePersisted(key: string | null): void {
   try { storage()?.removeItem(key); } catch { /* noop */ }
 }
 
+/**
+ * Borra TODOS los recursos persistidos de una cuenta y devuelve las claves
+ * eliminadas. El prefijo incluye el accountId completo seguido de ':', así
+ * que la cuenta 123 jamás borra claves de la 1234 (ni al revés).
+ * `keepResources` conserva recursos concretos (p. ej. el perfil cuando solo
+ * se invalidan los dependientes). Nunca toca datos globales ni de otra cuenta.
+ */
+export function removePersistedForAccount(
+  accountId: number,
+  keepResources?: ReadonlySet<string>
+): string[] {
+  if (!Number.isInteger(accountId) || accountId <= 0) return [];
+  const ls = storage();
+  if (!ls || typeof ls.key !== 'function' || typeof ls.length !== 'number') return [];
+  const prefix = `dotascope_player_v2:${accountId}:`;
+  const removed: string[] = [];
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < ls.length; i++) {
+      const key = ls.key(i);
+      if (key) keys.push(key);
+    }
+    for (const key of keys) {
+      if (!key.startsWith(prefix)) continue;
+      const resource = key.slice(prefix.length);
+      if (keepResources?.has(resource)) continue;
+      try { ls.removeItem(key); removed.push(key); } catch { /* noop */ }
+    }
+  } catch { /* storage no disponible: la memoria ya se invalidó aparte */ }
+  return removed;
+}
+
 // ─── Constantes globales: una copia, un reloj ────────────────────────────────
 
 export const UNIFIED_CONSTANTS_KEY = 'dotascope_constants_unified_v2';
@@ -325,4 +357,8 @@ export function getServedMeta(key: string): ServedMeta | null {
 
 export function clearServedMeta(): void {
   servedMeta.clear();
+}
+
+export function deleteServedMeta(key: string): void {
+  servedMeta.delete(key);
 }

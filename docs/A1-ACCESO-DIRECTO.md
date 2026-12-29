@@ -103,3 +103,25 @@ Notas honestas:
   falla (offline/429/5xx); siempre marcados con su fecha real.
 - La migración de constantes borra las copias legadas solo si la
   unificada quedó guardada.
+
+## Invalidación y refresco (revisión PR #20)
+
+- `invalidatePlayerCache(accountId)` es completa: perfil, héroes (todas las
+  ventanas), wl, totals, counts, rankings, ratings, wardmap, lista
+  unificada y listas filtradas, en memoria, caché negativa, metadatos y
+  persistencia `dotascope_player_v2:{accountId}:…`. Las claves se comparan
+  con el accountId como segmento exacto: invalidar 123 nunca toca a 1234.
+  Una época por cuenta impide que una petición lanzada antes de invalidar
+  repueble la caché al terminar.
+- `refreshOpenDotaPlayer()`: primero el POST a OpenDota; solo si tuvo éxito
+  se invalida completa la cuenta. Si el POST falla, la caché se conserva.
+- Refresco manual de perfil (`getPlayer(id, true)`, también partida nueva
+  vía poller): invalida los dependientes de partidas (wl, héroes, totals,
+  counts, listas) sin pedir nada por adelantado; cada uno se re-pide una
+  vez, deduplicado, en su próxima lectura. rankings/ratings/wardmap
+  esperan a su TTL/SWR.
+- `getMatch(id, {force:true})` con fallo de OpenDota (429/5xx/red):
+  devuelve intencionalmente la copia guardada como respaldo, identificada
+  como obsoleta en `getMatchMeta(id)` (`stale: true`,
+  `source: 'offline-fallback'`, `fetchedAt` real). El fallback nunca se
+  re-guarda con fecha nueva.

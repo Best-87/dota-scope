@@ -24,7 +24,8 @@ import {
   playerCacheKey,
   readPersisted,
   readUnifiedConstant,
-  removePersisted,
+  removePersistedForAccount,
+  deleteServedMeta,
   setServedMeta,
   clearServedMeta,
   writePersisted,
@@ -417,9 +418,63 @@ export function invalidateMatchCache(matchId: number): void {
   negativeUntil.delete(matchCacheKey(matchId));
 }
 
-export function invalidatePlayerCache(accountId: number): void {
-  responseCache.delete(`${BASE_URL}/players/${accountId}`);
-  removePersisted(playerCacheKey(accountId, 'player'));
+// Época de invalidación por cuenta: una petición lanzada antes de invalidar
+// puede terminar después, pero su respuesta ya no se guarda (no repuebla la
+// caché con datos anteriores al refresco).
+const accountCacheEpoch = new Map<number, number>();
+function epochOf(accountId: number | null | undefined): number {
+  return accountId ? (accountCacheEpoch.get(accountId) ?? 0) : 0;
+}
+
+// Recursos que derivan de las partidas del jugador: si el perfil se fuerza
+// (refresco manual o partida nueva), estos quedan invalidados y se re-piden
+// perezosamente en su próxima lectura, una sola vez y deduplicados.
+// rankings/ratings/wardmap cambian despacio: esperan a su TTL/SWR.
+const MATCH_DERIVED_RESOURCES = new Set([
+  'wl', 'heroes', 'totals', 'counts', 'matches', 'recentMatches',
+]);
+const SLOW_RESOURCES = new Set(['player', 'rankings', 'ratings', 'wardmap']);
+
+function accountKeyResource(key: string, accountId: number): string | null {
+  if (key === `matches-list:${accountId}`) return 'matches_list';
+  const base = `${BASE_URL}/players/${accountId}`;
+  if (key === base) return 'player';
+  // Segmento exacto: /players/123/ nunca coincide con /players/1234...
+  if (!key.startsWith(`${base}/`)) return null;
+  return key.slice(base.length + 1).split(/[/?]/)[0] || null;
+}
+
+/**
+ * Invalidación de la caché de UNA cuenta (memoria, negativa, metadatos y
+ * persistencia local). Nunca toca otra cuenta: las claves se comparan con
+ * el accountId como segmento exacto, así 123 no invalida a 1234.
+ * - Sin opciones: completa (perfil, héroes, wl, totals, counts, rankings,
+ *   ratings, wardmap, lista y listas filtradas de partidas).
+ * - `onlyMatchDerived`: solo los dependientes de partidas; perfil y
+ *   recursos lentos se conservan hasta su TTL.
+ * No lanza ninguna petición: lo invalidado se re-pide en su próxima lectura.
+ */
+export function invalidatePlayerCache(
+  accountId: number,
+  opts?: { onlyMatchDerived?: boolean }
+): void {
+  if (!Number.isInteger(accountId) || accountId <= 0) return;
+  accountCacheEpoch.set(accountId, epochOf(accountId) + 1);
+  for (const map of [responseCache, negativeUntil, inFlightGets] as const) {
+    for (const key of [...map.keys()]) {
+      const resource = accountKeyResource(key, accountId);
+      if (!resource) continue;
+      if (opts?.onlyMatchDerived && SLOW_RESOURCES.has(resource)) continue;
+      map.delete(key);
+      deleteServedMeta(key);
+    }
+  }
+  if (opts?.onlyMatchDerived) {
+    // La lista unificada y las filtradas también derivan de partidas.
+    removePersistedForAccount(accountId, SLOW_RESOURCES);
+  } else {
+    removePersistedForAccount(accountId);
+  }
 }
 
 function matchCacheKey(matchId: number): string {
@@ -531,7 +586,7 @@ function readCacheEntry(key: string, config?: FetchConfig): { entry: CacheEntry;
   return null;
 }
 
-function storeCacheEntry(key: string, data: unknown, config: FetchConfig | undefined, fetchedAt: number): CacheEntry {
+function storeCacheEntry(key: string, data: unknown, config: FetchConfig | undefined, fetchedAt: number, epochAtStart?: number): CacheEntry {
   const dynamic = config?.ttlForData?.(data);
   const ttlMs = dynamic?.ttlMs ?? config?.ttlMs ?? 0;
   const staleMs = dynamic?.staleMs ?? config?.staleMs ?? 0;
@@ -541,7 +596,10 @@ function storeCacheEntry(key: string, data: unknown, config: FetchConfig | undef
     expiresAt: fetchedAt + ttlMs,
     staleUntil: fetchedAt + ttlMs + staleMs,
   };
-  if (ttlMs > 0 || staleMs > 0) {
+  // Si la cuenta se invalidó mientras la petición volaba, no repoblar.
+  const superseded = epochAtStart !== undefined
+    && epochAtStart !== epochOf(config?.persistAccountId);
+  if (!superseded && (ttlMs > 0 || staleMs > 0)) {
     if (responseCache.size >= 300 && !responseCache.has(key)) {
       const oldest = responseCache.keys().next().value;
       if (oldest) responseCache.delete(oldest);
@@ -579,6 +637,7 @@ async function fetchWithRetry<T>(
   const isGet = method === 'GET';
   const key = config?.cacheKey ?? url;
   const counterClass = config?.counterClass ?? classifyDirectUrl(url);
+  const epochAtStart = epochOf(config?.persistAccountId);
   const now = clientRuntime.nowFn();
 
   const cached = isGet ? readCacheEntry(key, config) : null;
@@ -595,7 +654,7 @@ async function fetchWithRetry<T>(
       setServedMeta(key, { fetchedAt: cached.entry.fetchedAt, stale: true, source: 'stale-swr' });
       if (!inFlightGets.has(key)) {
         directCacheStats.revalidations++;
-        const revalidate = runNetwork<T>(url, options, config, key, counterClass, cached.entry);
+        const revalidate = runNetwork<T>(url, options, config, key, counterClass, cached.entry, epochAtStart);
         inFlightGets.set(key, revalidate as Promise<unknown>);
         const cleanup = () => { if (inFlightGets.get(key) === revalidate) inFlightGets.delete(key); };
         revalidate.then(cleanup, () => { directCacheStats.revalidationFailures++; cleanup(); });
@@ -633,7 +692,7 @@ async function fetchWithRetry<T>(
     }
   }
 
-  const run = runNetwork<T>(url, options, config, key, counterClass, cached?.entry ?? null);
+  const run = runNetwork<T>(url, options, config, key, counterClass, cached?.entry ?? null, epochAtStart);
   if (canDedupe) {
     inFlightGets.set(key, run as Promise<unknown>);
     const cleanup = () => { if (inFlightGets.get(key) === run) inFlightGets.delete(key); };
@@ -648,7 +707,8 @@ async function runNetwork<T>(
   config: FetchConfig | undefined,
   key: string,
   counterClass: DirectAccessClass,
-  fallbackEntry: CacheEntry | null
+  fallbackEntry: CacheEntry | null,
+  epochAtStart?: number
 ): Promise<T> {
   const method = (options?.method || 'GET').toUpperCase();
   const isGet = method === 'GET';
@@ -671,7 +731,7 @@ async function runNetwork<T>(
       const raw = (await apiResponse.json()) as T;
       sharedGlobalStats.apiSuccess++;
       const data = (config?.transform ? config.transform(raw, fallbackEntry?.data) : raw) as T;
-      storeCacheEntry(key, data, config, clientRuntime.nowFn());
+      storeCacheEntry(key, data, config, clientRuntime.nowFn(), epochAtStart);
       negativeUntil.delete(key);
       return data;
     } catch {
@@ -686,7 +746,7 @@ async function runNetwork<T>(
       const data = (config?.transform
         ? config.transform(outcome.data, fallbackEntry?.data)
         : outcome.data) as T;
-      if (isGet) storeCacheEntry(key, data, config, clientRuntime.nowFn());
+      if (isGet) storeCacheEntry(key, data, config, clientRuntime.nowFn(), epochAtStart);
       negativeUntil.delete(key);
       return data;
     }
@@ -752,6 +812,13 @@ export async function searchPlayers(query: string): Promise<SearchResult[]> {
  * 60 min SWR); el refresco manual y el poller tras partida nueva fuerzan red.
  */
 export async function getPlayer(accountId: number, forceRefresh = false): Promise<Player> {
+  if (forceRefresh) {
+    // Refresco manual (o partida nueva vía poller): los dependientes de
+    // partidas quedan invalidados y se re-piden perezosamente en su próxima
+    // lectura, una vez y deduplicados; nada se pide por adelantado.
+    // rankings/ratings/wardmap esperan a su TTL/SWR.
+    invalidatePlayerCache(accountId, { onlyMatchDerived: true });
+  }
   const data = await fetchWithRetry<Player>(`${BASE_URL}/players/${accountId}`, undefined, {
     ...TTL.player,
     skipCache: forceRefresh,
@@ -766,14 +833,19 @@ export async function getPlayer(accountId: number, forceRefresh = false): Promis
 }
 
 /**
- * Triggers OpenDota to refresh a player's Steam profile, medal (rank_tier), and recent matches
- * via POST /players/{account_id}/refresh, then invalidates the local GET cache.
+ * Pide a OpenDota que refresque el jugador (POST /players/{id}/refresh) y,
+ * solo si el POST tuvo éxito, invalida COMPLETA la caché local de esa
+ * cuenta: perfil, héroes, wl, totals, counts, rankings, ratings, wardmap,
+ * lista unificada y listas filtradas, en memoria y persistencia.
+ * Si el POST falla, la caché se conserva intacta y el error se propaga.
+ * Nada se re-pide por adelantado: cada recurso se refresca en su próxima
+ * lectura, deduplicado. Otras cuentas no se tocan.
  */
 export async function refreshOpenDotaPlayer(accountId: number): Promise<void> {
-  invalidatePlayerCache(accountId);
   await fetchWithRetry<unknown>(`${BASE_URL}/players/${accountId}/refresh`, {
     method: 'POST',
   });
+  invalidatePlayerCache(accountId);
 }
 
 function paramsResource(base: string, params?: MatchQueryParams): string {
@@ -1060,6 +1132,11 @@ export async function getWardMap(accountId: number): Promise<WardMap> {
   );
 }
 
+/** Metadatos del último detalle servido: fetchedAt real y si es obsoleto. */
+export function getMatchMeta(matchId: number) {
+  return getServedMeta(matchCacheKey(matchId));
+}
+
 export interface MatchDetailOptions {
   /** Refresco manual / vigilante de parseo: saltar la copia vigente. */
   force?: boolean;
@@ -1070,6 +1147,9 @@ export interface MatchDetailOptions {
  * Fetches full details for a specific match. Detalle parseado: vigencia
  * larga (7 días, también desde IndexedDB/localStorage) y no se re-solicita.
  * Sin parsear: vigencia corta (15 s) para no golpear la API en cada tick.
+ * Con `force` y fallo de OpenDota (429/5xx/red) se devuelve intencionalmente
+ * la copia guardada como respaldo, identificada como obsoleta en
+ * getServedMeta(`match-detail:{id}`) con su fetchedAt real.
  */
 export async function getMatch(matchId: number, opts?: MatchDetailOptions): Promise<MatchDetail> {
   const key = matchCacheKey(matchId);
@@ -1097,18 +1177,40 @@ export async function getMatch(matchId: number, opts?: MatchDetailOptions): Prom
       }
     } catch { /* seguir a red */ }
   }
-  const detail = await fetchWithRetry<MatchDetail>(`${BASE_URL}/matches/${matchId}`, undefined, {
-    cacheKey: key,
-    skipCache: opts?.force,
-    awaitFresh: true,
-    counterClass: opts?.source === 'parseo' ? 'parseo' : 'partida',
-    ttlForData: (data) => {
-      const parsed = typeof (data as MatchDetail)?.version === 'number' && (data as MatchDetail).version! > 0;
-      return parsed ? TTL.matchParsed : TTL.matchUnparsed;
-    },
-  });
-  if (detail?.match_id) {
-    // Persistir para cerrar/abrir y offline; la fecha es la de obtención.
+  let detail: MatchDetail;
+  try {
+    detail = await fetchWithRetry<MatchDetail>(`${BASE_URL}/matches/${matchId}`, undefined, {
+      cacheKey: key,
+      skipCache: opts?.force,
+      awaitFresh: true,
+      counterClass: opts?.source === 'parseo' ? 'parseo' : 'partida',
+      ttlForData: (data) => {
+        const parsed = typeof (data as MatchDetail)?.version === 'number' && (data as MatchDetail).version! > 0;
+        return parsed ? TTL.matchParsed : TTL.matchUnparsed;
+      },
+    });
+  } catch (err) {
+    // Refresco forzado y OpenDota falla (429/5xx/red) sin copia en memoria:
+    // intencionalmente se sirve la copia persistida como respaldo, marcada
+    // obsoleta con su fecha real (getServedMeta: stale=true,
+    // source='offline-fallback'), nunca como recién actualizada.
+    if (opts?.force) {
+      try {
+        const cached = await getCachedMatchFromDb(matchId, { requireParsed: true, nowMs: clientRuntime.nowFn() });
+        if (cached) {
+          directCacheStats.offlineFallbacks++;
+          setServedMeta(key, { fetchedAt: cached.savedAt, stale: true, source: 'offline-fallback' });
+          return cached.data;
+        }
+      } catch { /* sin respaldo: propagar el error original */ }
+    }
+    throw err;
+  }
+  const meta = getServedMeta(key);
+  const servedStaleFallback = meta?.stale === true && meta.source === 'offline-fallback';
+  if (detail?.match_id && !servedStaleFallback) {
+    // Persistir solo datos realmente obtenidos de la red, con su fecha de
+    // obtención. Un fallback obsoleto jamás se re-guarda con fecha nueva.
     void saveCachedMatchToDb(detail, clientRuntime.nowFn()).catch(() => {});
   }
   return detail;
