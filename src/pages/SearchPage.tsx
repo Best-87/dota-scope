@@ -16,12 +16,12 @@ import {
 } from 'lucide-react';
 import { getPlayer, searchPlayers } from '../api/opendota';
 import type { SearchResult } from '../api/types';
-import { parsePlayerId, toAccountId } from '../utils/steamId';
+import { parsePlayerId } from '../utils/steamId';
 import { playerInitials } from '../utils/playerInitials';
 import { usePlayerContext } from '../context/PlayerContext';
 import Loading from '../components/common/Loading';
 import { isNativeApp } from '../native/push';
-import { onNativeSteamReturn, openNativeSteamLogin } from '../native/steamLogin';
+import { extractSteamAccountId, openNativeSteamLogin, STEAM_RETURN_ERROR } from '../native/steamLogin';
 
 // Popular players for immediate testing
 const DEMO_PLAYERS = [
@@ -47,27 +47,6 @@ function getSteamLoginUrl(): string {
     'openid.claimed_id': 'http://specs.openid.net/auth/2.0/identifier_select',
   });
   return `${STEAM_OPENID_URL}?${params.toString()}`;
-}
-
-/** Extracts Steam64 ID from OpenID return URL, then converts to accountId */
-function extractSteamIdFromUrl(url: string): number | null {
-  try {
-    const match = url.match(/openid\.claimed_id=https%3A%2F%2Fsteamcommunity\.com%2Fopenid%2Fid%2F(\d+)/);
-    if (match) {
-      return Number(toAccountId(match[1]));
-    }
-    const urlObj = new URL(url);
-    const claimedId = urlObj.searchParams.get('openid.claimed_id');
-    if (claimedId) {
-      const idMatch = claimedId.match(/\/id\/(\d+)$/);
-      if (idMatch) {
-        return Number(toAccountId(idMatch[1]));
-      }
-    }
-  } catch {
-    // ignore
-  }
-  return null;
 }
 
 /** Format time ago in Spanish */
@@ -133,23 +112,19 @@ export const SearchPage: React.FC = () => {
         window.location.href = `dotascope://auth${window.location.search}`;
         return;
       }
-      const steamAccountId = extractSteamIdFromUrl(fullUrl);
-      if (steamAccountId && !isNaN(steamAccountId) && steamAccountId > 0) {
+      const steamAccountId = extractSteamAccountId(fullUrl);
+      if (steamAccountId) {
         setOwnAccountId(steamAccountId);
         window.history.replaceState({}, '', window.location.pathname);
         navigate(`/profile/${steamAccountId}`);
+      } else {
+        // Retorno de Steam sin ID válido: avisar, no fallar en silencio.
+        window.history.replaceState({}, '', window.location.pathname);
+        setError(STEAM_RETURN_ERROR);
       }
     }
-    // Deep link de vuelta en la APK (dotascope://auth?openid.claimed_id=...)
-    let cleanup = () => {};
-    void onNativeSteamReturn((url) => {
-      const steamAccountId = extractSteamIdFromUrl(url);
-      if (steamAccountId && !isNaN(steamAccountId) && steamAccountId > 0) {
-        setOwnAccountId(steamAccountId);
-        navigate(`/profile/${steamAccountId}`);
-      }
-    }).then((fn) => { cleanup = fn; });
-    return () => cleanup();
+    // El deep link de vuelta en la APK (dotascope://auth?...) lo escucha
+    // globalmente App (SteamReturnProvider), no esta pantalla.
   }, []);
 
   const performSearch = async (searchTerm: string) => {

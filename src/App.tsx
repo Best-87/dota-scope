@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useCallback } from 'react';
-import { Routes, Route, Navigate, useParams } from 'react-router-dom';
+import { Routes, Route, Navigate, useNavigate, useParams } from 'react-router-dom';
 import Layout from './components/layout/Layout';
 import ProfilePage from './pages/ProfilePage';
 import { usePlayerContext } from './context/PlayerContext';
@@ -12,6 +12,7 @@ import { getRankName } from './utils/formatting';
 import { syncManualParseWatches } from './utils/parseCoordinator';
 import { formatMatchNotificationBody, newMatchInboxOnly } from './utils/notifications';
 import { getStoredFcmToken, isNativeApp } from './native/push';
+import { initNativeSteamReturn } from './native/steamLogin';
 
 // Lazy-load heavier routes to make initial bundle tiny & startup instant
 const HeroesPage = lazy(() => import('./pages/HeroesPage'));
@@ -108,9 +109,59 @@ const MatchNotificationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   return <>{children}</>;
 };
 
+// ─── Steam Login Return (global) ─────────────────────────────────────────────
+// El retorno del login de Steam en la APK se escucha aquí, una sola vez y con
+// cualquier pantalla montada, incluido el cold start por deep link. Antes
+// vivía en SearchPage y el evento se perdía si esa pantalla no estaba abierta.
+const SteamReturnProvider: React.FC = () => {
+  const navigate = useNavigate();
+  const { setOwnAccountId } = usePlayerContext();
+  const [steamError, setSteamError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    let cleanup = () => {};
+    let cancelled = false;
+    void initNativeSteamReturn({
+      onLogin: (accountId) => {
+        setSteamError(null);
+        setOwnAccountId(accountId);
+        navigate(`/profile/${accountId}`);
+      },
+      onError: (message) => {
+        setSteamError(message);
+        navigate('/search');
+      },
+    }).then((fn) => {
+      if (cancelled) fn();
+      else cleanup = fn;
+    });
+    return () => {
+      cancelled = true;
+      cleanup();
+    };
+    // Solo al montar: el procesador deduplica retornos repetidos.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (!steamError) return null;
+  return (
+    <div className="fixed inset-x-4 bottom-24 sm:bottom-6 z-[90] mx-auto max-w-md rounded-2xl border border-red-500/40 bg-[#1a0f14]/95 px-4 py-3 shadow-2xl backdrop-blur">
+      <p className="text-sm font-semibold text-red-200">{steamError}</p>
+      <button
+        type="button"
+        onClick={() => setSteamError(null)}
+        className="mt-2 text-xs font-black uppercase tracking-widest text-amber-300 hover:text-amber-200"
+      >
+        Entendido
+      </button>
+    </div>
+  );
+};
+
 export const App: React.FC = () => {
   return (
     <>
+    <SteamReturnProvider />
     <Routes>
       <Route path="/" element={
         <MatchNotificationProvider>
