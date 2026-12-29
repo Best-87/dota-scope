@@ -1,6 +1,7 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.55';
+export const APP_VERSION = '1.8.56';
 export const APP_CHANGELOG: string[] = [
+  '[Ambas] Lectura del pick en el Draft: nota /10 y explicación en llano con matchups reales y tu pool personal, barras contra cada enemigo, y comparador de dos héroes con veredicto en la Enciclopedia.',
   '[Android] Login con Steam corregido: al volver de Steam la app inicia sesión siempre, también si estaba cerrada o en otra pantalla; si Steam vuelve sin ID válido, ahora avisa en vez de fallar en silencio.',
   '[Ambas] A1 acceso directo: menos peticiones a OpenDota sin cambiar la interfaz — héroes y partidas se comparten entre pantallas, las constantes viven en una sola copia, el detalle parseado no se vuelve a pedir, un solo vigilante por parseo y respaldo offline con la fecha real de los datos.',
   '[Ambas] Notificación de partida corregida: una sola por partida entre la app y el servidor, y nunca más K/D/A -/-/-; si Steam tarda en dar el detalle, el aviso espera y llega completo.',

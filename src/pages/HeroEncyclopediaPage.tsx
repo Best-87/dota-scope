@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { CustomSelect } from '../components/common/CustomSelect';
+import { HeroCompare } from '../components/common/HeroCompare';
 import {
   Search,
   Shield,
@@ -1907,6 +1908,7 @@ export const HeroEncyclopediaPage: React.FC = () => {
 
   // View States
   const [selectedHeroId, setSelectedHeroId] = useState<number | null>(null);
+  const [showCompare, setShowCompare] = useState(false);
 
   // Filters & Search
   const [searchTerm, setSearchTerm] = useState('');
@@ -2054,11 +2056,41 @@ export const HeroEncyclopediaPage: React.FC = () => {
             </div>
 
             {/* Quick Stats Pill */}
-            <div className="flex items-center gap-2 text-xs font-mono bg-slate-900 border border-slate-800 px-3.5 py-2 rounded-xl shadow-lg">
-              <span className="text-gray-400">Total en catálogo:</span>
-              <strong className="text-white font-bold">{heroCounts.total} Héroes</strong>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <div className="flex items-center gap-2 text-xs font-mono bg-slate-900 border border-slate-800 px-3.5 py-2 rounded-xl shadow-lg">
+                <span className="text-gray-400">Total en catálogo:</span>
+                <strong className="text-white font-bold">{heroCounts.total} Héroes</strong>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCompare((v) => !v)}
+                className={`px-3.5 py-2 rounded-xl border text-xs font-bold transition ${
+                  showCompare
+                    ? 'bg-amber-500 text-slate-950 border-amber-400'
+                    : 'bg-slate-900 text-amber-300 border-amber-500/40 hover:border-amber-400'
+                }`}
+              >
+                {showCompare ? 'Cerrar comparador' : 'Comparar héroes'}
+                {!showCompare && (
+                  <span className="ml-1.5 text-[9px] font-extrabold uppercase tracking-wide bg-amber-500 text-slate-950 px-1.5 py-0.5 rounded-md align-middle">
+                    Nuevo
+                  </span>
+                )}
+              </button>
             </div>
           </div>
+
+          {/* Comparador de dos héroes con veredicto (idea Dota Forge) */}
+          {showCompare && (
+            <HeroCompare
+              heroes={Object.values(heroes).map((h) => ({
+                id: h.id,
+                name: h.localized_name,
+                img: getHeroImageUrl(getHeroCdnKey(h.name)),
+                roles: h.roles || [],
+              }))}
+            />
+          )}
 
           {/* Control Bar: Search & Primary Filters */}
           <div className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800/90 shadow-xl space-y-3.5">
