@@ -28,6 +28,8 @@ import { usePlayerContext } from '../context/PlayerContext';
 import { useConstants } from '../hooks/useConstants';
 import { getHeroes, getHeroMatchups } from '../api/opendota';
 import type { HeroStats } from '../api/types';
+import { PickReadCard } from '../components/common/PickReadCard';
+import { computePickRead, type MatchupRow } from '../utils/pickRead';
 
 /* =========================================================================
    Types & Interfaces
@@ -977,6 +979,67 @@ export const DraftPage: React.FC = () => {
     return candidates.sort((a, b) => b.score - a.score).slice(0, 4);
   }, [accountId, playerHeroStats, allyHeroes, enemyHeroes, enemyMatchups, heroes, pickedHeroIds]);
 
+  // 2C. Lectura del pick: nota + viñetas + head-to-head (idea Dota Forge).
+  // Cero llamadas nuevas: reusa enemyMatchups y el pool personal ya cargados.
+  const [readHeroId, setReadHeroId] = useState<number | null>(null);
+  const readCandidates = useMemo(() => {
+    const seen = new Set<number>();
+    const list: Hero[] = [];
+    for (const rec of personalPoolRecommendations) {
+      if (!seen.has(rec.hero.id)) {
+        seen.add(rec.hero.id);
+        list.push(rec.hero);
+      }
+    }
+    for (const { suggestedPicks } of countersAnalysis) {
+      for (const pick of suggestedPicks) {
+        if (!seen.has(pick.hero.id) && !pickedHeroIds.has(pick.hero.id)) {
+          seen.add(pick.hero.id);
+          list.push(pick.hero);
+        }
+      }
+    }
+    return list.slice(0, 6);
+  }, [personalPoolRecommendations, countersAnalysis, pickedHeroIds]);
+
+  const readHero =
+    readCandidates.find((h) => h.id === readHeroId) ?? readCandidates[0] ?? null;
+
+  const readRows = useMemo<MatchupRow[]>(() => {
+    if (!readHero) return [];
+    return enemyHeroes.map((enemy) => {
+      const stat = enemyMatchups[enemy.id]?.get(readHero.id);
+      return {
+        enemyId: enemy.id,
+        enemyName: enemy.localized_name,
+        games: stat?.games ?? 0,
+        winRate: stat ? stat.allyWinRate : null,
+      };
+    });
+  }, [readHero, enemyHeroes, enemyMatchups]);
+
+  const pickRead = useMemo(() => {
+    if (!readHero) return null;
+    const needs: Array<[string, string]> = [
+      ['Initiator', 'Iniciación'],
+      ['Support', 'Soporte'],
+      ['Disabler', 'CC'],
+      ['Carry', 'Carry'],
+      ['Durable', 'Tanque'],
+    ];
+    const coveredRoles = needs
+      .filter(([role]) => !allyHeroes.some((h) => h.roles?.includes(role)))
+      .filter(([role]) => readHero.roles?.includes(role))
+      .map(([, label]) => label);
+    const personal = playerHeroStatsMap.get(readHero.id);
+    return computePickRead({
+      heroName: readHero.localized_name,
+      rows: readRows,
+      personal: personal ? { games: personal.games, winRate: personal.wr } : null,
+      coveredRoles,
+    });
+  }, [readHero, readRows, allyHeroes, playerHeroStatsMap]);
+
   // 3. Detected Synergies in User's Team
   const detectedSynergies = useMemo(() => {
     const list: Array<{
@@ -1764,6 +1827,28 @@ export const DraftPage: React.FC = () => {
               })}
             </div>
           </div>
+
+          {/* 2C. Lectura del pick (nota, viñetas y head-to-head) */}
+          {readHero && pickRead && enemyHeroes.length > 0 && (
+            <PickReadCard
+              hero={{
+                id: readHero.id,
+                name: readHero.localized_name,
+                img: getHeroImageUrl(readHero),
+              }}
+              read={pickRead}
+              rows={readRows}
+              candidates={readCandidates.map((h) => ({
+                id: h.id,
+                name: h.localized_name,
+                img: getHeroImageUrl(h),
+              }))}
+              onSelectCandidate={setReadHeroId}
+              onPick={() => handleQuickPickForAlly(readHero)}
+              canPick={allySlots.some((s) => s.hero === null)}
+              teamLabel={userSide === 'radiant' ? 'Radiant' : 'Dire'}
+            />
+          )}
 
           {/* 2B. Recomendaciones de Tu Pool Personal */}
           <div className="bg-slate-900/80 border border-amber-500/25 rounded-3xl p-6 shadow-xl">
