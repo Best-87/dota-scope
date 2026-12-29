@@ -6,6 +6,7 @@ Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más r
 
 ## 1.8.56 — 2026-12-29
 
+- [Ambas] Elegir una opción en un desplegable ya no activa lo que había debajo: tocar «Pool Personal (30 días)» cambia la vista del pool en vez de abrir el Draft.
 - [Ambas] Corregidos los solapes al hacer scroll en móvil: el desplegable ya no flota sobre las tarjetas, la cabecera y la barra inferior son opacas y las tarjetas ya no se desplazan bajo el dedo.
 
 ## 1.8.55 — 2026-12-29

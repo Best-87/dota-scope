@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
+import { GHOST_CLICK_SHIELD_MS } from '../../utils/ghostClickGuard';
 
 export interface CustomSelectOption<T extends string | number> {
   value: T;
@@ -19,11 +20,15 @@ interface Props<T extends string | number> {
 /** DotaScope-styled replacement for native <select> (no Android/iOS native sheet). */
 export function CustomSelect<T extends string | number>({ value, options, onChange, className = '', ariaLabel, title }: Props<T>) {
   const [open, setOpen] = useState(false);
+  const [shield, setShield] = useState(false);
+  const shieldTimer = useRef<number | null>(null);
   const [pos, setPos] = useState<{ left: number; top?: number; bottom?: number; width: number }>({ left: 0, top: 0, width: 200 });
   const btnRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const id = useId();
   const selected = options.find((o) => o.value === value) ?? options[0];
+
+  useEffect(() => () => { if (shieldTimer.current) window.clearTimeout(shieldTimer.current); }, []);
 
   const toggle = () => {
     if (!open && btnRef.current) {
@@ -69,7 +74,7 @@ export function CustomSelect<T extends string | number>({ value, options, onChan
       <button
         ref={btnRef} type="button" title={title} aria-label={ariaLabel}
         aria-haspopup="listbox" aria-expanded={open} aria-controls={id}
-        onClick={toggle} onKeyDown={onButtonKey}
+        onClick={(e) => { e.stopPropagation(); toggle(); }} onKeyDown={onButtonKey}
         className={`inline-flex items-center justify-between gap-2 text-left cursor-pointer ${className}`}
       >
         <span className="truncate">{selected?.label}</span>
@@ -86,7 +91,22 @@ export function CustomSelect<T extends string | number>({ value, options, onChan
             return (
               <button
                 key={String(o.value)} type="button" role="option" aria-selected={active} disabled={o.disabled}
-                onClick={() => { onChange(o.value); setOpen(false); btnRef.current?.focus(); }}
+                onClick={(e) => {
+                  // El panel es fixed sobre contenido clicable (p. ej. las
+                  // tarjetas de Picks que navegan a Draft). Al desmontarse
+                  // en el tap, el WebView puede despachar un click
+                  // sintético al elemento de debajo: escudo breve que lo
+                  // absorbe para que elegir una opción nunca active lo
+                  // que había detrás del panel.
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onChange(o.value);
+                  setOpen(false);
+                  setShield(true);
+                  if (shieldTimer.current) window.clearTimeout(shieldTimer.current);
+                  shieldTimer.current = window.setTimeout(() => setShield(false), GHOST_CLICK_SHIELD_MS);
+                  btnRef.current?.focus();
+                }}
                 className={`w-full flex items-center justify-between gap-2 px-3 min-h-[42px] rounded-lg text-[13px] text-left transition ${o.disabled ? 'text-[#EDE6D6]/35 cursor-not-allowed' : active ? 'bg-[#D6AD55]/15 text-[#ECCA7D] font-semibold' : 'text-[#EDE6D6] hover:bg-white/5'}`}
               >
                 <span className="truncate">{o.label}</span>
@@ -95,6 +115,14 @@ export function CustomSelect<T extends string | number>({ value, options, onChan
             );
           })}
         </div>
+      )}
+      {shield && (
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 z-[95]"
+          onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
+          onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}
+        />
       )}
     </>
   );
