@@ -1,14 +1,17 @@
 import { useState, useEffect, useCallback } from 'react';
 import { getHeroConstants, getItemConstants } from '../api/opendota';
+import { readUnifiedConstant } from '../utils/directAccess';
 import type { HeroConstant, ItemConstant } from '../api/types';
 
-const CACHE_KEY = 'dotascope_constants_cache_v1';
-const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
-
-interface CachedPayload {
-  heroes: Record<number, HeroConstant>;
-  items: Record<string, ItemConstant>;
-  timestamp: number;
+// A1: sin copia local propia. Las constantes viven en la copia unificada
+// (una sola, un reloj de expiración) que sirve también a Enciclopedia e
+// Ítems; el estado inicial se siembra desde ahí para pintar al instante.
+function loadUnifiedInitial(): { heroes: Record<number, HeroConstant>; items: Record<string, ItemConstant> } | null {
+  const now = Date.now();
+  const heroes = readUnifiedConstant<Record<number, HeroConstant>>('heroes', now);
+  const items = readUnifiedConstant<Record<string, ItemConstant>>('items', now);
+  if (!heroes || !items) return null;
+  return { heroes: heroes.data, items: items.data };
 }
 
 const normalizeHeroes = (raw: unknown): Record<number, HeroConstant> => {
@@ -61,41 +64,6 @@ const normalizeItems = (raw: unknown): Record<string, ItemConstant> => {
   return result;
 };
 
-const loadFromCache = (): CachedPayload | null => {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage) return null;
-    const item = window.localStorage.getItem(CACHE_KEY);
-    if (!item) return null;
-
-    const parsed: CachedPayload = JSON.parse(item);
-    if (!parsed || typeof parsed !== 'object') return null;
-
-    const now = Date.now();
-    if (typeof parsed.timestamp !== 'number' || now - parsed.timestamp > CACHE_TTL_MS) {
-      window.localStorage.removeItem(CACHE_KEY);
-      return null;
-    }
-
-    return parsed;
-  } catch {
-    return null;
-  }
-};
-
-const saveToCache = (heroes: Record<number, HeroConstant>, items: Record<string, ItemConstant>): void => {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
-    const payload: CachedPayload = {
-      heroes,
-      items,
-      timestamp: Date.now(),
-    };
-    window.localStorage.setItem(CACHE_KEY, JSON.stringify(payload));
-  } catch {
-    // Gracefully handle storage errors (e.g. storage full)
-  }
-};
-
 export interface UseConstantsResult {
   heroes: Record<number, HeroConstant>;
   items: Record<string, ItemConstant>;
@@ -108,25 +76,14 @@ export interface UseConstantsResult {
 }
 
 export const useConstants = (): UseConstantsResult => {
-  const [heroes, setHeroes] = useState<Record<number, HeroConstant>>(() => {
-    const cached = loadFromCache();
-    return cached ? cached.heroes : {};
-  });
-
-  const [items, setItems] = useState<Record<string, ItemConstant>>(() => {
-    const cached = loadFromCache();
-    return cached ? cached.items : {};
-  });
-
-  const [loading, setLoading] = useState<boolean>(() => {
-    const cached = loadFromCache();
-    return cached === null;
-  });
+  const [heroes, setHeroes] = useState<Record<number, HeroConstant>>(() => loadUnifiedInitial()?.heroes ?? {});
+  const [items, setItems] = useState<Record<string, ItemConstant>>(() => loadUnifiedInitial()?.items ?? {});
+  const [loading, setLoading] = useState<boolean>(() => loadUnifiedInitial() === null);
 
   const [error, setError] = useState<Error | null>(null);
 
   const fetchConstants = useCallback(async () => {
-    setLoading(true);
+    if (loadUnifiedInitial() === null) setLoading(true);
     setError(null);
     try {
       const [rawHeroes, rawItems] = await Promise.all([
@@ -139,7 +96,6 @@ export const useConstants = (): UseConstantsResult => {
 
       setHeroes(normalizedHeroes);
       setItems(normalizedItems);
-      saveToCache(normalizedHeroes, normalizedItems);
     } catch (err: unknown) {
       const formattedError =
         err instanceof Error ? err : new Error(String(err) || 'Failed to fetch Dota 2 constants');
@@ -150,10 +106,8 @@ export const useConstants = (): UseConstantsResult => {
   }, []);
 
   useEffect(() => {
-    const cached = loadFromCache();
-    if (!cached) {
-      fetchConstants();
-    }
+    // La capa A1 decide: vigente = 0 red, vencida = SWR + revalidación única.
+    void fetchConstants();
   }, [fetchConstants]);
 
   const getHeroName = useCallback(

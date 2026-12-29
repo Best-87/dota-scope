@@ -32,7 +32,6 @@ import {
   resolveHeroPortraitUrl,
   resolveHeroFullBodyUrl,
 } from '../utils/formatting';
-import { getCachedMatchFromDb, saveCachedMatchToDb } from '../utils/matchCacheDb';
 import HeroIcon from '../components/common/HeroIcon';
 import { MobileTabSelect } from '../components/common/CustomSelect';
 import Loading from '../components/common/Loading';
@@ -96,16 +95,10 @@ export const ProfilePage: React.FC = () => {
     let active = true;
     (async () => {
       try {
-        const cached = await getCachedMatchFromDb(latestMatchId);
-        if (cached && active) {
-          setLastMatchDetail(cached.data);
-          return;
-        }
+        // A1: getMatch sirve el detalle parseado vigente desde caché
+        // persistida (0 red) y solo pide red si no hay copia válida.
         const detail = await getMatch(latestMatchId);
-        if (active && detail) {
-          setLastMatchDetail(detail);
-          void saveCachedMatchToDb(detail);
-        }
+        if (active && detail) setLastMatchDetail(detail);
       } catch {
         // Non-blocking: card gracefully uses RecentMatch telemetry
       }

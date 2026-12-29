@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { getRecentMatches, getMatches } from '../api/opendota';
+import { getRecentMatches, getMatches, getMatchListMeta } from '../api/opendota';
 import type { RecentMatch } from '../api/types';
-import { getCachedPlayerMatches, saveCachedPlayerMatches } from '../utils/matchCacheDb';
+import { getCachedPlayerMatches } from '../utils/matchCacheDb';
 
 export interface MatchFilters {
   hero_id?: number;
@@ -92,11 +92,10 @@ export const useMatches = (
         if (active) {
           const list = Array.isArray(result) ? result : [];
           setMatches(list);
-          setIsOfflineCache(false);
-          setCachedAt(null);
-          if (list.length > 0 && (!filters?.offset || filters.offset === 0)) {
-            void saveCachedPlayerMatches(accountId, list);
-          }
+          // SWR seguro: si se sirvió obsoleto, se marca con su fecha real.
+          const meta = getMatchListMeta(accountId);
+          setIsOfflineCache(Boolean(meta?.stale));
+          setCachedAt(meta?.stale ? meta.fetchedAt : null);
           if (list.length < limit) {
             setHasMore(false);
           }
@@ -179,18 +178,16 @@ export const useMatches = (
           limit,
           offset: filters?.offset ?? 0,
           ...filters,
-        });
+        }, { force: true });
       } else {
-        result = await getRecentMatches(accountId);
+        result = await getRecentMatches(accountId, { force: true });
       }
 
       const list = Array.isArray(result) ? result : [];
       setMatches(list);
-      setIsOfflineCache(false);
-      setCachedAt(null);
-      if (list.length > 0 && (!filters?.offset || filters.offset === 0)) {
-        void saveCachedPlayerMatches(accountId, list);
-      }
+      const meta = getMatchListMeta(accountId);
+      setIsOfflineCache(Boolean(meta?.stale));
+      setCachedAt(meta?.stale ? meta.fetchedAt : null);
       if (list.length < limit) {
         setHasMore(false);
       }

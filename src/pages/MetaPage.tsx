@@ -23,7 +23,8 @@ import {
   Activity,
 } from 'lucide-react';
 import Loading from '../components/common/Loading';
-import { getHeroStats, getPatchConstants } from '../api/opendota';
+import { getHeroStats, getPatchConstants, getServedMeta } from '../api/opendota';
+import { globalCacheKey, readPersisted } from '../utils/directAccess';
 import { heroPositionLabel } from '../utils/positionDetector';
 
 // ==========================================
@@ -114,18 +115,11 @@ export interface ProcessedHero {
   bracketStats: Record<BracketKey, { picks: number; wins: number; winrate: number }>;
 }
 
-interface CachedMetaPayload {
-  heroes: RawHeroStat[];
-  patch: string;
-  timestamp: number;
-}
-
 // ==========================================
 // Constants & Configuration
 // ==========================================
 
-const CACHE_KEY = 'dotascope_meta_stats_cache_v1';
-const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+// A1: sin copia local propia; heroStats global persistido con SWR en la capa API.
 const DEFAULT_PATCH = '7.37d';
 const MIN_PICKS_THRESHOLD = 100;
 
@@ -844,46 +838,16 @@ export const MetaPage: React.FC = () => {
   // ------------------------------------------
 
   const loadCachedData = useCallback((): boolean => {
-    try {
-      if (typeof window === 'undefined' || !window.localStorage) return false;
-      const raw = window.localStorage.getItem(CACHE_KEY);
-      if (!raw) return false;
-
-      const parsed: CachedMetaPayload = JSON.parse(raw);
-      if (!parsed || !Array.isArray(parsed.heroes) || parsed.heroes.length === 0) {
-        return false;
-      }
-
-      const now = Date.now();
-      const isExpired = now - parsed.timestamp > CACHE_TTL_MS;
-
-      // Even if expired, use as fast initial render while background revalidating
-      setRawHeroes(parsed.heroes);
-      setPatchVersion(parsed.patch || DEFAULT_PATCH);
-      setLastUpdated(parsed.timestamp);
-
-      if (!isExpired) {
-        setLoading(false);
-        return true;
-      }
-      return false;
-    } catch {
-      return false;
+    // Pintado instantáneo desde la copia global persistida (fecha real).
+    const persisted = readPersisted<RawHeroStat[]>(globalCacheKey('heroStats'), null);
+    if (!persisted || !Array.isArray(persisted.data) || persisted.data.length === 0) return false;
+    setRawHeroes(persisted.data);
+    setLastUpdated(persisted.fetchedAt);
+    if (Date.now() < persisted.expiresAt) {
+      setLoading(false);
+      return true;
     }
-  }, []);
-
-  const saveCacheData = useCallback((heroes: RawHeroStat[], patch: string) => {
-    try {
-      if (typeof window === 'undefined' || !window.localStorage) return;
-      const payload: CachedMetaPayload = {
-        heroes,
-        patch,
-        timestamp: Date.now(),
-      };
-      window.localStorage.setItem(CACHE_KEY, JSON.stringify(payload));
-    } catch {
-      // Ignore quota errors
-    }
+    return false; // obsoleta: se muestra marcada por su fecha y revalida
   }, []);
 
   const fetchMetaData = useCallback(async (isManualRefresh = false) => {
@@ -893,33 +857,25 @@ export const MetaPage: React.FC = () => {
       setLoading(true);
     }
     setError(null);
-
     try {
-      // Fetch hero stats from OpenDota API via rate-limited client
       const heroStatsData = await getHeroStats<RawHeroStat>(isManualRefresh);
-
       if (!Array.isArray(heroStatsData) || heroStatsData.length === 0) {
         throw new Error('No se recibieron datos válidos de héroes desde OpenDota.');
       }
-
-      // Try fetching latest patch info if available, otherwise default
       let detectedPatch = DEFAULT_PATCH;
       try {
         const patchList = await getPatchConstants();
         if (Array.isArray(patchList) && patchList.length > 0) {
           const lastPatch = patchList[patchList.length - 1];
-          if (lastPatch?.name) {
-            detectedPatch = lastPatch.name;
-          }
+          if (lastPatch?.name) detectedPatch = lastPatch.name;
         }
       } catch {
         // Silently keep default patch
       }
-
       setRawHeroes(heroStatsData);
       setPatchVersion(detectedPatch);
-      setLastUpdated(Date.now());
-      saveCacheData(heroStatsData, detectedPatch);
+      // Fecha real de obtención: obsoleto nunca como recién actualizado.
+      setLastUpdated(getServedMeta('global:heroStats')?.fetchedAt ?? Date.now());
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Error al cargar los datos del meta';
       setError(msg);
@@ -927,7 +883,7 @@ export const MetaPage: React.FC = () => {
       setLoading(false);
       setIsRefreshing(false);
     }
-  }, [saveCacheData]);
+  }, []);
 
   useEffect(() => {
     const hasFreshCache = loadCachedData();
