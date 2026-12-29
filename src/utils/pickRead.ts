@@ -44,9 +44,9 @@ const round1 = (v: number) => Math.round(v * 10) / 10;
  * Nota /10 del pick:
  * - base 5.0
  * - matchups: promedio ponderado por raíz de partidas; cada punto de
- *   winrate sobre 50 suma 0.18 (tope ±2.5)
+ *   winrate sobre 50 suma 0.30 (tope ±2.5)
  * - punto débil: algún enemigo con <45% y muestra ≥30 resta 0.7
- * - pool personal (≥3 partidas): cada punto sobre 50 suma 0.06 (tope ±1.5),
+ * - pool personal (≥3 partidas): cada punto sobre 50 suma 0.08 (tope ±1.5),
  *   más hasta +0.5 de confianza si el winrate personal es ≥50%
  * - roles cubiertos que el equipo necesita: +0.3 c/u, tope +0.9
  */
@@ -110,11 +110,11 @@ export function computePickRead(input: PickReadInput): PickRead {
   }
 
   let score = 5;
-  if (avgWinRate !== null) score += clamp((avgWinRate - 50) * 0.18, -2.5, 2.5);
+  if (avgWinRate !== null) score += clamp((avgWinRate - 50) * 0.3, -2.5, 2.5);
   const hasWeakPoint = sampled.some((r) => (r.winRate as number) < 45 && r.games >= 30);
   if (hasWeakPoint) score -= 0.7;
   if (personal) {
-    score += clamp((personal.winRate - 50) * 0.06, -1.5, 1.5);
+    score += clamp((personal.winRate - 50) * 0.08, -1.5, 1.5);
     if (personal.winRate >= 50) score += (Math.min(personal.games, 30) / 30) * 0.5;
   }
   score += Math.min(covered.length, 3) * 0.3;
