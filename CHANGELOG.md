@@ -4,6 +4,11 @@ Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más r
 
 **Plataforma de cada nota (obligatorio):** `[Web]` = solo navegador/PWA (PC y móvil web), `[Android]` = solo APK Android (incluye push/servidor para la APK), `[Ambas]` = Web y Android. Toda nota nueva debe empezar con una de estas tres etiquetas; si un cambio mezcla plataformas, se divide en notas separadas.
 
+## 1.8.56 — 2026-12-29
+
+- [Ambas] Elegir una opción en un desplegable ya no activa lo que había debajo: tocar «Pool Personal (30 días)» cambia la vista del pool en vez de abrir el Draft.
+- [Ambas] Corregidos los solapes al hacer scroll en móvil: el desplegable ya no flota sobre las tarjetas, la cabecera y la barra inferior son opacas y las tarjetas ya no se desplazan bajo el dedo.
+
 ## 1.8.55 — 2026-12-29
 
 - [Android] Login con Steam corregido: al volver de Steam la app inicia sesión siempre, también si estaba cerrada o en otra pantalla; si Steam vuelve sin ID válido, ahora avisa en vez de fallar en silencio.

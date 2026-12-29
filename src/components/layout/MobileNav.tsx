@@ -226,7 +226,7 @@ export const MobileNav: React.FC = () => {
         </div>, document.body)}
 
       {/* Fixed Bottom Navigation Bar */}
-      <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0B0A08]/96 backdrop-blur-xl border-t border-[#D6AD55]/25 py-1 px-1.5 shadow-2xl">
+      <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0B0A08] border-t border-[#D6AD55]/25 py-1 px-1.5 shadow-2xl">
         <div className="flex items-center justify-around max-w-md mx-auto">
           {primaryItems.map((item) => {
             const Icon = item.icon;
