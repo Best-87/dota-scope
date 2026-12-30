@@ -4,6 +4,10 @@ Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más r
 
 **Plataforma de cada nota (obligatorio):** `[Web]` = solo navegador/PWA (PC y móvil web), `[Android]` = solo APK Android (incluye push/servidor para la APK), `[Ambas]` = Web y Android. Toda nota nueva debe empezar con una de estas tres etiquetas; si un cambio mezcla plataformas, se divide en notas separadas.
 
+## 1.8.58 — 2026-12-30
+
+- [Ambas] Historial móvil corregido: el tipo de partida (Ranked, Turbo…) se ve siempre en la cabecera de cada tarjeta y el botón Parsear ya no lo tapa; las tarjetas respiran un poco más sin perder lo compacto.
+
 ## 1.8.57 — 2026-12-29
 
 - [Ambas] Modo celular más compacto: las tarjetas del Historial ocupan menos espacio y entran más partidas por pantalla, con el mismo criterio en Battle Report, Mis Héroes y Picks del Perfil. El diseño de PC no cambia.
