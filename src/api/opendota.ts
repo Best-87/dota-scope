@@ -53,6 +53,15 @@ export type { DirectAccessClass, ServedMeta } from '../utils/directAccess';
 
 const BASE_URL = 'https://api.opendota.com/api';
 
+// Proxy del POST /players/{id}/refresh en el Worker propio dotascope-api.
+// Demostrado 2026-12-30 con datos reales: OpenDota rechaza ese POST desde
+// el navegador con 403 "Invalid Origin header" (github.io, raw.githack,
+// localhost), pero lo acepta sin Origin (200) y el avatar nuevo aparece
+// en segundos (<9 s medido en XTM). Sin este proxy, el botón Refrescar
+// nunca actualizaba la foto. No activa la Etapa 1 de datos globales:
+// SHARED_GLOBAL_API_BASE sigue vacío.
+export const REFRESH_PROXY_BASE = 'https://dotascope-api.rzamoraconde87.workers.dev';
+
 // Fase 2 Etapa 1: datos globales vía Worker API con caché compartida.
 // Vacío = desactivado (todo directo a OpenDota, comportamiento Fase 1).
 // Se activa poniendo la URL del Worker dotascope-api tras desplegarlo y
@@ -888,10 +897,29 @@ export async function getPlayer(accountId: number, forceRefresh = false): Promis
  * lectura, deduplicado. Otras cuentas no se tocan.
  */
 export async function refreshOpenDotaPlayer(accountId: number): Promise<void> {
-  await fetchWithRetry<unknown>(`${BASE_URL}/players/${accountId}/refresh`, {
-    method: 'POST',
-  }, { noRetry: true });
-  invalidatePlayerCache(accountId);
+  // Primero el proxy del Worker propio (sin Origin: OpenDota lo acepta).
+  // Si el proxy aún no está desplegado o falla, se intenta el POST directo
+  // como último recurso; su 403 por Origin se propaga como error.
+  try {
+    const res = await fetch(`${REFRESH_PROXY_BASE}/refresh-player/${accountId}`, {
+      method: 'POST',
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (res.ok) {
+      invalidatePlayerCache(accountId);
+      return;
+    }
+    throw new Error(`refresh proxy ${res.status}`);
+  } catch (proxyError) {
+    try {
+      await fetchWithRetry<unknown>(`${BASE_URL}/players/${accountId}/refresh`, {
+        method: 'POST',
+      }, { noRetry: true });
+    } catch {
+      throw proxyError instanceof Error ? proxyError : new Error('refresh failed');
+    }
+    invalidatePlayerCache(accountId);
+  }
 }
 
 export interface RefreshPlayerProfileResult {
@@ -900,6 +928,8 @@ export interface RefreshPlayerProfileResult {
   postedRefresh: boolean;
   /** true si el POST se saltó por el límite de frecuencia de la cuenta. */
   throttled: boolean;
+  /** true si la foto cambió durante la espera de propagación. */
+  avatarChanged: boolean;
 }
 
 // Un solo refresco manual en vuelo por cuenta: doble toque = un POST.
@@ -926,17 +956,45 @@ export function refreshPlayerProfile(accountId: number): Promise<RefreshPlayerPr
     const mayPost = shouldPostOpenDotaRefresh(readLastRefreshPostAt(accountId), now);
     let postedRefresh = false;
     if (mayPost) {
-      // Marcar al intentarlo: un POST fallido también cuenta para el límite.
-      markRefreshPostAt(accountId, now);
       try {
         await refreshOpenDotaPlayer(accountId);
         postedRefresh = true;
+        // Solo un POST aceptado cuenta para el límite: si fue rechazado
+        // (403 por Origin, proxy caído), no bloquear el próximo intento
+        // durante 10 minutos como pasaba antes.
+        markRefreshPostAt(accountId, clientRuntime.nowFn());
       } catch {
         // Se sigue a la re-lectura; el fallo del POST no deja pantalla vacía.
       }
     }
-    const player = await getPlayer(accountId, true);
-    return { player, postedRefresh, throttled: !mayPost };
+    // OpenDota encola el refresco: la foto nueva tarda unos segundos en
+    // aparecer (<9 s medido). Re-leer una sola vez al instante devolvía
+    // la vieja y la dejaba cacheada como fresca. Se re-lee con backoff
+    // hasta que la foto cambie o se agote la ventana (~26 s); cada
+    // lectura sale forzada pero sin invalidar dependientes otra vez.
+    const avatarOf = (pl: Player) => pl.profile?.avatarfull ?? pl.avatarfull ?? '';
+    let player = await getPlayer(accountId, true);
+    const initialAvatar = avatarOf(player);
+    let avatarChanged = false;
+    if (postedRefresh) {
+      for (const delayMs of [2_000, 4_000, 8_000, 12_000]) {
+        await clientRuntime.sleepFn(delayMs);
+        const next = await fetchWithRetry<Player>(`${BASE_URL}/players/${accountId}`, undefined, {
+          ...TTL.player,
+          skipCache: true,
+          ...playerPersist(accountId, 'player'),
+        }).then((data) => ({
+          ...data,
+          account_id: data.profile?.account_id ?? data.account_id ?? accountId,
+          personaname: data.profile?.personaname ?? data.personaname ?? '',
+          avatarfull: data.profile?.avatarfull ?? data.avatarfull ?? '',
+        })).catch(() => null);
+        if (!next) break;
+        player = next;
+        if (avatarOf(player) !== initialAvatar) { avatarChanged = true; break; }
+      }
+    }
+    return { player, postedRefresh, throttled: !mayPost, avatarChanged };
   })();
 
   refreshProfileInFlight.set(accountId, run);

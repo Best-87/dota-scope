@@ -125,13 +125,13 @@ test('aislamiento al invalidar: 123 no toca a 1234 ni a otra cuenta', async () =
 test('refreshOpenDotaPlayer: POST ok invalida todo; POST fallido conserva la caché', async () => {
   let failRefresh = false;
   const calls = setup((url) => {
-    if (url.endsWith('/refresh') && failRefresh) return json({ error: 'boom' }, 500);
+    if ((url.includes('/refresh-player/') || url.endsWith('/refresh')) && failRefresh) return json({ error: 'boom' }, 500);
     return playerHandler(url);
   });
   try {
     await seedAccount(123);
     await refreshOpenDotaPlayer(123);
-    assert.ok(calls.some((c) => c.startsWith('POST') && c.endsWith('/players/123/refresh')));
+    assert.ok(calls.some((c) => c.startsWith('POST') && c.includes('/refresh-player/123')));
     assert.deepEqual([...store.keys()].filter((k) => k.startsWith('dotascope_player_v2:123:')), []);
 
     await seedAccount(123);

@@ -1,7 +1,7 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
 export const APP_VERSION = '1.8.65';
 export const APP_CHANGELOG: string[] = [
-  '[Ambas] Tu foto de perfil ya no se queda vieja: el botón Refrescar del Perfil pide a OpenDota que actualice tu foto desde Steam y la muestra al instante; además las fotos del historial y de los jugadores pro de Buscar caducan y se renuevan solas.',
+  '[Ambas] Tu foto de perfil ya no se queda vieja: el botón Refrescar del Perfil actualiza tu foto desde Steam de verdad (vía el servidor propio, porque OpenDota rechaza el pedido desde el navegador) y espera unos segundos hasta verla nueva; además las fotos del historial y de los jugadores pro de Buscar caducan y se renuevan solas.',
   '[Ambas] Historial más limpio: fuera el botón Ver de las tarjetas de partida, queda solo Parsear; tocar la tarjeta (o la fila en PC) abre esa partida, y la marca Parseada sigue visible cuando ya está analizada.',
   '[Ambas] Compartir la tarjeta de Última Partida ahora es rápido: la imagen se prepara en segundo plano al mostrar la tarjeta y el arte del héroe se descarga ligero, así el selector se abre casi al instante al tocar compartir.',
   '[Ambas] Marca de agua por cuenta: ninguna partida ya conocida vuelve a avisarse como nueva en ninguna ruta (app, push o web), aunque el aviso original hubiera llegado con la app cerrada; si aparecen varias partidas de golpe solo avisa la última, y los duplicados viejos entre perfiles se limpian conservando su fecha real.',

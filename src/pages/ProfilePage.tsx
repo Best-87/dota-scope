@@ -414,7 +414,7 @@ export const ProfilePage: React.FC = () => {
                     className="inline-flex items-center gap-1.5 px-3 min-h-[40px] rounded-xl bg-[#14100B]/70 hover:bg-[#1D1B19] border border-[#D6AD55]/35 text-xs font-semibold text-[#F4F0E8] transition disabled:opacity-50 flex-shrink-0"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 text-[#D6AD55] ${refreshingProfile ? 'animate-spin' : ''}`} />
-                    {refreshingProfile ? 'Refrescando…' : 'Refrescar'}
+                    {refreshingProfile ? 'Actualizando foto…' : 'Refrescar'}
                   </button>
                 </div>
 

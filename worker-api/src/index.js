@@ -21,6 +21,7 @@ const TTL = {
 
 const ALLOWED_ORIGINS = new Set([
   'https://best-87.github.io',
+  'https://raw.githack.com',
   'capacitor://localhost',
   'ionic://localhost',
   'http://localhost',
@@ -38,7 +39,7 @@ function corsHeaders(request) {
   const headers = { Vary: 'Origin' };
   if (ALLOWED_ORIGINS.has(origin)) {
     headers['Access-Control-Allow-Origin'] = origin;
-    headers['Access-Control-Allow-Methods'] = 'GET, OPTIONS';
+    headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS';
     headers['Access-Control-Expose-Headers'] = 'X-DotaScope-Cache, Cf-Cache-Status';
   }
   return headers;
@@ -60,13 +61,13 @@ export function matchRoute(pathname) {
   return null;
 }
 
-function rateLimited(ip, now = Date.now()) {
-  const windowStart = now - 60_000;
+function rateLimited(ip, now = Date.now(), limit = RATE_LIMIT_PER_MIN, windowMs = 60_000) {
+  const windowStart = now - windowMs;
   const hits = (rateBuckets.get(ip) || []).filter((t) => t > windowStart);
   hits.push(now);
   rateBuckets.set(ip, hits);
   if (rateBuckets.size > 5_000) rateBuckets.clear();
-  return hits.length > RATE_LIMIT_PER_MIN;
+  return hits.length > limit;
 }
 
 export async function handleRequest(request, fetchFn = fetch) {
@@ -80,6 +81,45 @@ export async function handleRequest(request, fetchFn = fetch) {
     return Response.json(
       { ok: true, service: 'dotascope-api', stage: 'fase2-etapa1-globales' },
       { headers: { ...cors, 'Cache-Control': 'no-store' } }
+    );
+  }
+  // Proxy del POST /players/{id}/refresh de OpenDota. Demostrado 2026-12-30:
+  // OpenDota rechaza ese POST desde el navegador con 403 "Invalid Origin
+  // header" (github.io, raw.githack y localhost), pero lo acepta sin Origin
+  // (200) y el avatar se actualiza en segundos. Este Worker lo pide del
+  // lado servidor, sin Origin, con allowlist de origen y freno por
+  // IP+cuenta. No es la Etapa 1 de datos globales: SHARED_GLOBAL_API_BASE
+  // sigue vacío y ningún dato personal pasa por caché compartida.
+  const refreshMatch = url.pathname.match(/^\/refresh-player\/(\d{1,12})$/);
+  if (refreshMatch) {
+    if (request.method !== 'POST') {
+      return Response.json({ ok: false, error: 'method_not_allowed' },
+        { status: 405, headers: { ...cors, 'Cache-Control': 'no-store' } });
+    }
+    const origin = request.headers.get('Origin') || '';
+    if (!ALLOWED_ORIGINS.has(origin)) {
+      return Response.json({ ok: false, error: 'origin_not_allowed' },
+        { status: 403, headers: { ...cors, 'Cache-Control': 'no-store' } });
+    }
+    const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+    if (rateLimited(`${ip}:refresh:${refreshMatch[1]}`, Date.now(), 1, 5 * 60_000)) {
+      return Response.json({ ok: false, error: 'rate_limited' },
+        { status: 429, headers: { ...cors, 'Cache-Control': 'no-store', 'Retry-After': '300' } });
+    }
+    let upstream;
+    try {
+      upstream = await fetchFn(`${UPSTREAM}/players/${refreshMatch[1]}/refresh`, {
+        method: 'POST',
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+      });
+    } catch {
+      return Response.json({ ok: false, error: 'upstream_unreachable' },
+        { status: 502, headers: { ...cors, 'Cache-Control': 'no-store' } });
+    }
+    return Response.json(
+      { ok: upstream.ok, upstreamStatus: upstream.status },
+      { status: upstream.ok ? 200 : 502, headers: { ...cors, 'Cache-Control': 'no-store' } }
     );
   }
   if (request.method !== 'GET') {

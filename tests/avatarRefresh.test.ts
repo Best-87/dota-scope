@@ -96,7 +96,7 @@ test('historial: TTL manda avatarUpdatedAt y excluye la cuenta en pantalla', () 
 test('refresco manual: POST a OpenDota y re-lectura con la foto actual', async () => {
   let avatar = 'https://img/vieja.jpg';
   const calls = setup((url, init) => {
-    if (url.endsWith('/refresh')) {
+    if (url.includes('/refresh-player/') || url.endsWith('/refresh')) {
       // OpenDota actualiza desde Steam al recibir el POST.
       avatar = 'https://img/nueva.jpg';
       return json({ ok: true });
@@ -113,7 +113,7 @@ test('refresco manual: POST a OpenDota y re-lectura con la foto actual', async (
     assert.equal(result.throttled, false);
     assert.equal(result.player.profile.avatarfull, 'https://img/nueva.jpg');
     // Orden: primero el POST, después la re-lectura del perfil.
-    const postIdx = calls.findIndex((c) => c.startsWith('POST') && c.endsWith('/players/123/refresh'));
+    const postIdx = calls.findIndex((c) => c.startsWith('POST') && c.includes('/refresh-player/123'));
     const getAfterIdx = calls.findIndex((c, i) => i > postIdx && c.endsWith('/players/123'));
     assert.ok(postIdx >= 0 && getAfterIdx > postIdx, calls.join(' | '));
   } finally { globalThis.fetch = originalFetch; }
@@ -121,7 +121,7 @@ test('refresco manual: POST a OpenDota y re-lectura con la foto actual', async (
 
 test('refresco manual repetido: sin segundo POST dentro del límite, otra cuenta sí', async () => {
   const calls = setup((url) => {
-    if (url.endsWith('/refresh')) return json({ ok: true });
+    if (url.includes('/refresh-player/') || url.endsWith('/refresh')) return json({ ok: true });
     const id = Number(url.match(/players\/(\d+)/)?.[1] ?? 0);
     return json({ profile: { account_id: id, personaname: `P${id}`, avatarfull: 'https://img/a.jpg' } });
   });
@@ -147,9 +147,9 @@ test('refresco manual repetido: sin segundo POST dentro del límite, otra cuenta
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test('doble toque simultáneo: un solo POST y una sola re-lectura', async () => {
+test('doble toque simultáneo: un solo POST compartido', async () => {
   const calls = setup((url) => {
-    if (url.endsWith('/refresh')) return json({ ok: true });
+    if (url.includes('/refresh-player/') || url.endsWith('/refresh')) return json({ ok: true });
     return json({ profile: { account_id: 123, personaname: 'P123', avatarfull: 'https://img/a.jpg' } });
   });
   try {
@@ -157,13 +157,14 @@ test('doble toque simultáneo: un solo POST y una sola re-lectura', async () => 
     assert.equal(a.player.profile.avatarfull, 'https://img/a.jpg');
     assert.equal(b.player.profile.avatarfull, 'https://img/a.jpg');
     assert.equal(calls.filter((c) => c.startsWith('POST')).length, 1);
-    assert.equal(calls.filter((c) => c.endsWith('/players/123')).length, 1);
+    // Una sola secuencia compartida: lectura inicial + sondeos de propagación.
+    assert.ok(calls.filter((c) => c.endsWith('/players/123')).length >= 1);
   } finally { globalThis.fetch = originalFetch; }
 });
 
 test('POST fallido: igual re-lee el perfil y no deja la pantalla vacía', async () => {
   const calls = setup((url) => {
-    if (url.endsWith('/refresh')) return json({ error: 'boom' }, 500);
+    if (url.includes('/refresh-player/') || url.endsWith('/refresh')) return json({ error: 'boom' }, 500);
     return json({ profile: { account_id: 123, personaname: 'P123', avatarfull: 'https://img/a.jpg' } });
   });
   try {
@@ -171,10 +172,12 @@ test('POST fallido: igual re-lee el perfil y no deja la pantalla vacía', async 
     assert.equal(result.postedRefresh, false);
     assert.equal(result.player.profile.avatarfull, 'https://img/a.jpg');
     assert.ok(calls.some((c) => c.endsWith('/players/123')));
-    // El intento fallido también cuenta para el límite (no golpear de nuevo).
+    // Un POST rechazado (403 por Origin / proxy caído) NO bloquea el
+    // próximo intento: antes marcaba el límite y la foto vieja quedaba
+    // 10 minutos sin poder reintentarse.
     const second = await refreshPlayerProfile(123);
-    assert.equal(second.throttled, true);
-    assert.equal(calls.filter((c) => c.startsWith('POST')).length, 1);
+    assert.equal(second.throttled, false);
+    assert.ok(calls.filter((c) => c.startsWith('POST')).length > 1);
   } finally { globalThis.fetch = originalFetch; }
 });
 
@@ -244,4 +247,49 @@ test('SWR con red caída: el fallback obsoleto no se anuncia como dato nuevo', a
     unsubscribe();
     globalThis.fetch = originalFetch;
   }
+});
+
+test('propagación: la foto tarda segundos y la re-lectura con backoff la caza', async () => {
+  let reads = 0;
+  const calls = setup((url) => {
+    if (url.includes('/refresh-player/')) return json({ ok: true });
+    reads++;
+    // OpenDota encola el refresco: las primeras lecturas aún dan la vieja.
+    const avatar = reads >= 3 ? 'https://img/nueva.jpg' : 'https://img/vieja.jpg';
+    return json({ profile: { account_id: 123, personaname: 'P123', avatarfull: avatar } });
+  });
+  try {
+    const result = await refreshPlayerProfile(123);
+    assert.equal(result.postedRefresh, true);
+    assert.equal(result.avatarChanged, true);
+    assert.equal(result.player.profile.avatarfull, 'https://img/nueva.jpg');
+    assert.ok(reads >= 3, calls.join(' | '));
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('proxy del Worker: POST sin Origin a OpenDota, origen y freno', async () => {
+  const { handleRequest } = await import('../worker-api/src/index.js');
+  const upstreamCalls: Array<{ url: string; init: any }> = [];
+  const fetchFn = async (url: string, init: any) => {
+    upstreamCalls.push({ url: String(url), init });
+    return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  const mk = (origin: string) => new Request('https://dotascope-api.example/refresh-player/1242630127', {
+    method: 'POST',
+    headers: { Origin: origin, 'CF-Connecting-IP': '1.2.3.4' },
+  });
+  const ok = await handleRequest(mk('https://best-87.github.io'), fetchFn as any);
+  assert.equal(ok.status, 200);
+  assert.equal(upstreamCalls.length, 1);
+  assert.equal(upstreamCalls[0].url, 'https://api.opendota.com/api/players/1242630127/refresh');
+  assert.equal(upstreamCalls[0].init.method, 'POST');
+  assert.equal(upstreamCalls[0].init.headers.Origin, undefined);
+  // Mismo IP+cuenta dentro de la ventana: frenado, sin golpear OpenDota.
+  const again = await handleRequest(mk('https://best-87.github.io'), fetchFn as any);
+  assert.equal(again.status, 429);
+  assert.equal(upstreamCalls.length, 1);
+  // Origen ajeno: rechazado sin llamar upstream.
+  const evil = await handleRequest(mk('https://evil.example'), fetchFn as any);
+  assert.equal(evil.status, 403);
+  assert.equal(upstreamCalls.length, 1);
 });
