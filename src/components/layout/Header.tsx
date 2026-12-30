@@ -234,7 +234,7 @@ export const Header: React.FC = () => {
               <X className="w-5 h-5" />
             ) : player?.profile?.avatarfull ? (
               <>
-                <img src={player.profile.avatarfull} alt={player.profile.personaname || 'Perfil actual'} className="w-full h-full rounded-[10px] object-cover" />
+                <img src={player.profile.avatarfull} alt={player.profile.personaname || 'Perfil actual'} className="w-full h-full rounded-[10px] object-cover ring-1 ring-white/25" />
                 <span className="absolute -bottom-1 -right-1 flex items-center justify-center w-[18px] h-[18px] rounded-full bg-[#D6AD55] text-slate-950 border border-[#0B0A08]">
                   <Search className="w-3 h-3" strokeWidth={3} />
                 </span>
@@ -266,7 +266,7 @@ export const Header: React.FC = () => {
               className="flex items-center gap-2 h-[42px] max-w-[230px] rounded-xl border border-[#D6AD55]/35 bg-[#171310] px-1.5 pr-3 text-slate-200 hover:border-[#D6AD55]/65 transition"
             >
               {player?.profile?.avatarfull ? (
-                <img src={player.profile.avatarfull} alt={player.profile.personaname || 'Perfil actual'} className="w-8 h-8 rounded-[9px] object-cover flex-shrink-0" />
+                <img src={player.profile.avatarfull} alt={player.profile.personaname || 'Perfil actual'} className="w-8 h-8 rounded-[9px] object-cover flex-shrink-0 ring-1 ring-white/25" />
               ) : (
                 <span className="flex items-center justify-center w-8 h-8 rounded-[9px] bg-[#D6AD55]/15 text-[#ECCA7D] flex-shrink-0"><User className="w-4 h-4" /></span>
               )}
