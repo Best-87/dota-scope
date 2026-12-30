@@ -4,6 +4,10 @@ Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más r
 
 **Plataforma de cada nota (obligatorio):** `[Web]` = solo navegador/PWA (PC y móvil web), `[Android]` = solo APK Android (incluye push/servidor para la APK), `[Ambas]` = Web y Android. Toda nota nueva debe empezar con una de estas tres etiquetas; si un cambio mezcla plataformas, se divide en notas separadas.
 
+## 1.8.67 — 2026-12-30
+
+- [Ambas] Tema de prueba inspirado en app de fútbol: fondo negro puro, tarjetas píldora, pills con activa azul y barra inferior flotante. Solo para probar cómo queda; producción intacta hasta aprobación.
+
 ## 1.8.66 — 2026-12-30
 
 - [Ambas] Eliminar perfil guardado: papelera discreta en cada jugador del historial reciente (panel de jugadores del header y Historial Reciente en Buscar), con confirmación en dos toques (¿Eliminar? Sí/No) y aviso visible al borrar. Quita el perfil de la lista local y desregistra sus notificaciones en este dispositivo: sale de los perfiles registrados y su documento en Firestore se marca vencido (las reglas no permiten borrarlo desde el cliente; el Worker lo ignora y lo borra en su siguiente pasada). No borra nada en Steam ni en OpenDota. Si se elimina el perfil activo, la app pasa al perfil propio o al más reciente que quede, y si no queda ninguno vuelve a Buscar; si era el propio, deja de serlo.

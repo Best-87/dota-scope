@@ -226,7 +226,7 @@ export const MobileNav: React.FC = () => {
         </div>, document.body)}
 
       {/* Fixed Bottom Navigation Bar */}
-      <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0B0A08] border-t border-[#D6AD55]/25 py-0.5 px-1 shadow-2xl">
+      <nav className="sm:hidden fixed bottom-3 left-3 right-3 z-40 bg-[#141419]/95 backdrop-blur border border-white/10 rounded-full py-1.5 px-2 shadow-2xl shadow-black/70">
         <div className="flex items-center justify-around max-w-md mx-auto">
           {primaryItems.map((item) => {
             const Icon = item.icon;
@@ -235,15 +235,15 @@ export const MobileNav: React.FC = () => {
                 key={item.label}
                 to={item.to}
                 aria-current={item.active ? 'page' : undefined}
-                className={`flex flex-1 flex-col items-center justify-center py-0.5 px-1 rounded-lg transition text-[9px] leading-tight font-bold min-h-[40px] ${
+                className={`flex flex-1 flex-col items-center justify-center py-0.5 px-1 rounded-full transition text-[9px] leading-tight font-bold min-h-[40px] ${
                   item.disabled
                     ? 'opacity-35 pointer-events-none text-slate-600'
                     : item.active
-                    ? 'text-[#ECCA7D] bg-[#D6AD55]/16 border border-[#D6AD55]/35 shadow-sm'
-                    : 'text-[#B3AA9C] hover:text-white border border-transparent'
+                    ? 'text-white bg-[#2f7bff] border border-transparent shadow-sm'
+                    : 'text-[#9a9aa3] hover:text-white border border-transparent'
                 }`}
               >
-                <Icon className={`w-[18px] h-[18px] mb-0.5 ${item.highlight ? 'text-amber-400' : ''}`} />
+                <Icon className={`w-[18px] h-[18px] mb-0.5 ${item.highlight ? 'text-[#6aa6ff]' : ''}`} />
                 <span className="text-center">{item.label}</span>
               </NavLink>
             );
@@ -252,10 +252,10 @@ export const MobileNav: React.FC = () => {
           <button
             onClick={() => setIsOpen((prev) => !prev)}
             type="button"
-            className={`flex flex-1 flex-col items-center justify-center py-0.5 px-1 rounded-lg transition text-[9.5px] font-bold cursor-pointer min-h-[40px] ${
+            className={`flex flex-1 flex-col items-center justify-center py-0.5 px-1 rounded-full transition text-[9.5px] font-bold cursor-pointer min-h-[40px] ${
               isOpen || isMoreActive
-                ? 'text-[#ECCA7D] bg-[#D6AD55]/16 border border-[#D6AD55]/35'
-                : 'text-[#B3AA9C] hover:text-white border border-transparent'
+                ? 'text-white bg-[#2f7bff] border border-transparent'
+                : 'text-[#9a9aa3] hover:text-white border border-transparent'
             }`}
             aria-expanded={isOpen}
             aria-label="Más"

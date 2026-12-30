@@ -1,6 +1,7 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.66';
+export const APP_VERSION = '1.8.67';
 export const APP_CHANGELOG: string[] = [
+  '[Ambas] Tema de prueba inspirado en app de fútbol: fondo negro puro, tarjetas píldora, pills con activa azul y barra inferior flotante. Solo para probar cómo queda.',
   '[Ambas] Eliminar perfil guardado: papelera en cada jugador del historial reciente (panel de jugadores y Buscar), con confirmación en dos toques. Quita el perfil de este dispositivo y desregistra sus avisos aquí; no borra nada en Steam ni en OpenDota. Si eliminas el perfil activo, la app pasa a tu perfil propio o al más reciente que quede.',
   '[Ambas] Tu foto de perfil ya no se queda vieja: el botón Refrescar del Perfil actualiza tu foto desde Steam de verdad (vía el servidor propio, porque OpenDota rechaza el pedido desde el navegador) y espera unos segundos hasta verla nueva; además las fotos del historial y de los jugadores pro de Buscar caducan y se renuevan solas.',
   '[Ambas] Historial más limpio: fuera el botón Ver de las tarjetas de partida, queda solo Parsear; tocar la tarjeta (o la fila en PC) abre esa partida, y la marca Parseada sigue visible cuando ya está analizada.',
