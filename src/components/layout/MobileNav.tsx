@@ -226,7 +226,7 @@ export const MobileNav: React.FC = () => {
         </div>, document.body)}
 
       {/* Fixed Bottom Navigation Bar */}
-      <nav className="sm:hidden fixed bottom-3 left-3 right-3 z-40 bg-[#141419]/95 backdrop-blur border border-white/10 rounded-full py-1.5 px-2 shadow-2xl shadow-black/70">
+      <nav className="sm:hidden fixed bottom-3 left-3 right-3 z-40 bg-white/[0.08] backdrop-blur-xl backdrop-saturate-150 border border-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_18px_40px_-16px_rgba(0,0,0,0.9)] rounded-full py-1.5 px-2 shadow-2xl shadow-black/70">
         <div className="flex items-center justify-around max-w-md mx-auto">
           {primaryItems.map((item) => {
             const Icon = item.icon;
@@ -239,11 +239,11 @@ export const MobileNav: React.FC = () => {
                   item.disabled
                     ? 'opacity-35 pointer-events-none text-slate-600'
                     : item.active
-                    ? 'text-white bg-[#2f7bff] border border-transparent shadow-sm'
+                    ? 'text-[#1a1408] bg-gradient-to-b from-[#f0d48a] to-[#d6ad55] border border-white/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.55)]'
                     : 'text-[#9a9aa3] hover:text-white border border-transparent'
                 }`}
               >
-                <Icon className={`w-[18px] h-[18px] mb-0.5 ${item.highlight ? 'text-[#6aa6ff]' : ''}`} />
+                <Icon className={`w-[18px] h-[18px] mb-0.5 ${item.highlight ? 'text-[#ecca7d]' : ''}`} />
                 <span className="text-center">{item.label}</span>
               </NavLink>
             );
@@ -254,7 +254,7 @@ export const MobileNav: React.FC = () => {
             type="button"
             className={`flex flex-1 flex-col items-center justify-center py-0.5 px-1 rounded-full transition text-[9.5px] font-bold cursor-pointer min-h-[40px] ${
               isOpen || isMoreActive
-                ? 'text-white bg-[#2f7bff] border border-transparent'
+                ? 'text-[#1a1408] bg-gradient-to-b from-[#f0d48a] to-[#d6ad55] border border-white/40'
                 : 'text-[#9a9aa3] hover:text-white border border-transparent'
             }`}
             aria-expanded={isOpen}

@@ -6,7 +6,7 @@ Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más r
 
 ## 1.8.67 — 2026-12-30
 
-- [Ambas] Tema de prueba inspirado en app de fútbol: fondo negro puro, tarjetas píldora, pills con activa azul y barra inferior flotante. Solo para probar cómo queda; producción intacta hasta aprobación.
+- [Ambas] Tema de prueba inspirado en app de fútbol: fondo negro puro, tarjetas píldora, pills con activa dorada (sin azul), efecto Glass tipo iPhone y barra inferior flotante de cristal. Solo para probar cómo queda; producción intacta hasta aprobación.
 
 ## 1.8.66 — 2026-12-30
 
