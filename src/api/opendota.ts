@@ -37,6 +37,11 @@ import {
   type PersistedEntry,
 } from '../utils/directAccess';
 import { getCachedMatchFromDb, saveCachedMatchToDb } from '../utils/matchCacheDb';
+import {
+  markRefreshPostAt,
+  readLastRefreshPostAt,
+  shouldPostOpenDotaRefresh,
+} from '../utils/avatarRefresh';
 
 export {
   directAccessStats,
@@ -47,6 +52,15 @@ export {
 export type { DirectAccessClass, ServedMeta } from '../utils/directAccess';
 
 const BASE_URL = 'https://api.opendota.com/api';
+
+// Proxy del POST /players/{id}/refresh en el Worker propio dotascope-api.
+// Demostrado 2026-12-30 con datos reales: OpenDota rechaza ese POST desde
+// el navegador con 403 "Invalid Origin header" (github.io, raw.githack,
+// localhost), pero lo acepta sin Origin (200) y el avatar nuevo aparece
+// en segundos (<9 s medido en XTM). Sin este proxy, el botón Refrescar
+// nunca actualizaba la foto. No activa la Etapa 1 de datos globales:
+// SHARED_GLOBAL_API_BASE sigue vacío.
+export const REFRESH_PROXY_BASE = 'https://dotascope-api.rzamoraconde87.workers.dev';
 
 // Fase 2 Etapa 1: datos globales vía Worker API con caché compartida.
 // Vacío = desactivado (todo directo a OpenDota, comportamiento Fase 1).
@@ -383,6 +397,8 @@ interface FetchConfig {
   ttlForData?: (data: unknown) => { ttlMs: number; staleMs: number };
   /** No servir SWR: si venció, esperar a la red (poller/parseo). */
   awaitFresh?: boolean;
+  /** Un solo intento, sin reintentos (POST /refresh: no quemar llamadas). */
+  noRetry?: boolean;
 }
 
 interface CacheEntry {
@@ -390,6 +406,40 @@ interface CacheEntry {
   fetchedAt: number;
   expiresAt: number;
   staleUntil: number;
+}
+
+// ─── Aviso de revalidación SWR ───────────────────────────────────────────────
+// Cuando una revalidación de fondo trae dato NUEVO de la red, quien esté en
+// pantalla se entera y puede actualizarse (antes la foto/dato nuevo quedaba
+// en caché hasta la próxima navegación). Solo se avisa con dato real de red:
+// un fallback obsoleto por 429/5xx/red caída no dispara el aviso.
+export type CacheRevalidatedListener = (key: string, data: unknown) => void;
+const cacheRevalidatedListeners = new Set<CacheRevalidatedListener>();
+
+export function onCacheRevalidated(listener: CacheRevalidatedListener): () => void {
+  cacheRevalidatedListeners.add(listener);
+  return () => { cacheRevalidatedListeners.delete(listener); };
+}
+
+function notifyCacheRevalidated(key: string, data: unknown): void {
+  // Solo dato fresco de red; el fallback obsoleto se marca como tal.
+  const meta = getServedMeta(key);
+  if (!meta || meta.stale || meta.source !== 'network') return;
+  for (const listener of [...cacheRevalidatedListeners]) {
+    try { listener(key, data); } catch { /* un oyente roto no rompe la caché */ }
+  }
+}
+
+/** Clave de caché del perfil de una cuenta (la URL, como en fetchWithRetry). */
+export function playerProfileCacheKey(accountId: number): string {
+  return `${BASE_URL}/players/${accountId}`;
+}
+
+/** Cuenta dueña de una clave de perfil, o null si la clave es de otra cosa. */
+export function accountIdFromPlayerProfileKey(key: string): number | null {
+  const match = key.match(/\/players\/(\d+)$/);
+  if (!match || key !== playerProfileCacheKey(Number(match[1]))) return null;
+  return Number(match[1]);
 }
 
 // Caché unificada A1: memoria + persistencia local por cuenta, deduplicación
@@ -657,7 +707,10 @@ async function fetchWithRetry<T>(
         const revalidate = runNetwork<T>(url, options, config, key, counterClass, cached.entry, epochAtStart);
         inFlightGets.set(key, revalidate as Promise<unknown>);
         const cleanup = () => { if (inFlightGets.get(key) === revalidate) inFlightGets.delete(key); };
-        revalidate.then(cleanup, () => { directCacheStats.revalidationFailures++; cleanup(); });
+        revalidate.then(
+          (data) => { cleanup(); notifyCacheRevalidated(key, data); },
+          () => { directCacheStats.revalidationFailures++; cleanup(); }
+        );
       } else {
         directCacheStats.deduped++;
       }
@@ -754,7 +807,9 @@ async function runNetwork<T>(
     lastError = outcome.error;
     // Red/timeout: un solo reintento (no colgar la UI 30s); 429/5xx: hasta
     // maxRetries con backoff exponencial + jitter y Retry-After si viene.
-    const maxAttemptsForStatus = outcome.status === 0 ? 1 : clientRuntime.maxRetries;
+    const maxAttemptsForStatus = config?.noRetry
+      ? 0
+      : outcome.status === 0 ? 1 : clientRuntime.maxRetries;
     if (attempt < maxAttemptsForStatus) {
       const expBackoff =
         clientRuntime.baseBackoffMs * Math.pow(2, attempt) +
@@ -842,10 +897,112 @@ export async function getPlayer(accountId: number, forceRefresh = false): Promis
  * lectura, deduplicado. Otras cuentas no se tocan.
  */
 export async function refreshOpenDotaPlayer(accountId: number): Promise<void> {
-  await fetchWithRetry<unknown>(`${BASE_URL}/players/${accountId}/refresh`, {
-    method: 'POST',
-  });
-  invalidatePlayerCache(accountId);
+  // Primero el proxy del Worker propio (sin Origin: OpenDota lo acepta).
+  // Si el proxy aún no está desplegado o falla, se intenta el POST directo
+  // como último recurso; su 403 por Origin se propaga como error.
+  try {
+    const res = await fetch(`${REFRESH_PROXY_BASE}/refresh-player/${accountId}`, {
+      method: 'POST',
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (res.ok) {
+      invalidatePlayerCache(accountId);
+      return;
+    }
+    throw new Error(`refresh proxy ${res.status}`);
+  } catch (proxyError) {
+    try {
+      await fetchWithRetry<unknown>(`${BASE_URL}/players/${accountId}/refresh`, {
+        method: 'POST',
+      }, { noRetry: true });
+    } catch {
+      throw proxyError instanceof Error ? proxyError : new Error('refresh failed');
+    }
+    invalidatePlayerCache(accountId);
+  }
+}
+
+export interface RefreshPlayerProfileResult {
+  player: Player;
+  /** true si salió el POST /refresh a OpenDota en esta llamada. */
+  postedRefresh: boolean;
+  /** true si el POST se saltó por el límite de frecuencia de la cuenta. */
+  throttled: boolean;
+  /** true si la foto cambió durante la espera de propagación. */
+  avatarChanged: boolean;
+}
+
+// Un solo refresco manual en vuelo por cuenta: doble toque = un POST.
+const refreshProfileInFlight = new Map<number, Promise<RefreshPlayerProfileResult>>();
+
+/**
+ * Refresco manual del perfil, conectado de verdad con OpenDota:
+ * 1. POST /players/{id}/refresh para que OpenDota actualice la foto y los
+ *    datos desde Steam (sin esto, re-leer el perfil devuelve la foto vieja
+ *    que OpenDota tenga guardada). Con límite de frecuencia POR CUENTA
+ *    (ver avatarRefresh) para no quemar llamadas tocando refrescar.
+ * 2. Re-lectura forzada del perfil y devolución para actualizar pantalla.
+ * Si el POST falla (429/5xx/red) igual se re-lee el perfil: la pantalla se
+ * queda con lo último que OpenDota tenga, nunca vacía por un POST caído.
+ * Si el POST está limitado por frecuencia, la re-lectura forzada sigue
+ * trayendo lo más nuevo que OpenDota ya tenga.
+ */
+export function refreshPlayerProfile(accountId: number): Promise<RefreshPlayerProfileResult> {
+  const existing = refreshProfileInFlight.get(accountId);
+  if (existing) return existing;
+
+  const run = (async (): Promise<RefreshPlayerProfileResult> => {
+    const now = clientRuntime.nowFn();
+    const mayPost = shouldPostOpenDotaRefresh(readLastRefreshPostAt(accountId), now);
+    let postedRefresh = false;
+    if (mayPost) {
+      try {
+        await refreshOpenDotaPlayer(accountId);
+        postedRefresh = true;
+        // Solo un POST aceptado cuenta para el límite: si fue rechazado
+        // (403 por Origin, proxy caído), no bloquear el próximo intento
+        // durante 10 minutos como pasaba antes.
+        markRefreshPostAt(accountId, clientRuntime.nowFn());
+      } catch {
+        // Se sigue a la re-lectura; el fallo del POST no deja pantalla vacía.
+      }
+    }
+    // OpenDota encola el refresco: la foto nueva tarda unos segundos en
+    // aparecer (<9 s medido). Re-leer una sola vez al instante devolvía
+    // la vieja y la dejaba cacheada como fresca. Se re-lee con backoff
+    // hasta que la foto cambie o se agote la ventana (~26 s); cada
+    // lectura sale forzada pero sin invalidar dependientes otra vez.
+    const avatarOf = (pl: Player) => pl.profile?.avatarfull ?? pl.avatarfull ?? '';
+    let player = await getPlayer(accountId, true);
+    const initialAvatar = avatarOf(player);
+    let avatarChanged = false;
+    if (postedRefresh) {
+      for (const delayMs of [2_000, 4_000, 8_000, 12_000]) {
+        await clientRuntime.sleepFn(delayMs);
+        const next = await fetchWithRetry<Player>(`${BASE_URL}/players/${accountId}`, undefined, {
+          ...TTL.player,
+          skipCache: true,
+          ...playerPersist(accountId, 'player'),
+        }).then((data) => ({
+          ...data,
+          account_id: data.profile?.account_id ?? data.account_id ?? accountId,
+          personaname: data.profile?.personaname ?? data.personaname ?? '',
+          avatarfull: data.profile?.avatarfull ?? data.avatarfull ?? '',
+        })).catch(() => null);
+        if (!next) break;
+        player = next;
+        if (avatarOf(player) !== initialAvatar) { avatarChanged = true; break; }
+      }
+    }
+    return { player, postedRefresh, throttled: !mayPost, avatarChanged };
+  })();
+
+  refreshProfileInFlight.set(accountId, run);
+  const cleanup = () => {
+    if (refreshProfileInFlight.get(accountId) === run) refreshProfileInFlight.delete(accountId);
+  };
+  run.then(cleanup, cleanup);
+  return run;
 }
 
 function paramsResource(base: string, params?: MatchQueryParams): string {
@@ -1283,7 +1440,10 @@ async function getConstant<T>(part: ConstantPart, path: string, opts?: { force?:
       const revalidate = fetchFresh();
       inFlightGets.set(key, revalidate as Promise<unknown>);
       const cleanup = () => { if (inFlightGets.get(key) === revalidate) inFlightGets.delete(key); };
-      revalidate.then(cleanup, () => { directCacheStats.revalidationFailures++; cleanup(); });
+      revalidate.then(
+        (data) => { cleanup(); notifyCacheRevalidated(key, data); },
+        () => { directCacheStats.revalidationFailures++; cleanup(); }
+      );
     } else {
       directCacheStats.deduped++;
     }

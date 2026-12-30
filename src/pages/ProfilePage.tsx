@@ -12,6 +12,7 @@ import {
   Share2,
   ChevronRight,
   Check,
+  RefreshCw,
 } from 'lucide-react';
 import { usePlayer } from '../hooks/usePlayer';
 import { usePlayerContext } from '../context/PlayerContext';
@@ -71,7 +72,19 @@ export const ProfilePage: React.FC = () => {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tabParam]);
-  const { player } = usePlayerContext();
+  const { player, refetchPlayer } = usePlayerContext();
+  const [refreshingProfile, setRefreshingProfile] = useState(false);
+  // Refresco manual real: pide a OpenDota que actualice la foto desde
+  // Steam y re-lee el perfil (con límite de frecuencia por cuenta).
+  const handleRefreshProfile = async () => {
+    if (refreshingProfile) return;
+    setRefreshingProfile(true);
+    try {
+      await refetchPlayer();
+    } finally {
+      setRefreshingProfile(false);
+    }
+  };
   const { winLoss, heroes: playerHeroes, rankings, counts, loading: playerLoading } = usePlayer(accountId, ['winLoss', 'heroes', 'rankings', 'counts']);
   const matchFilters = useMemo(() => ({ limit: 200 }), []);
   const {
@@ -392,6 +405,17 @@ export const ProfilePage: React.FC = () => {
                     <h1 className="df-page-title">Perfil</h1>
                     <p className="df-page-sub">Tu rendimiento en Dota 2</p>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleRefreshProfile()}
+                    disabled={refreshingProfile}
+                    title="Refrescar perfil y foto desde Steam"
+                    aria-label="Refrescar perfil y foto desde Steam"
+                    className="inline-flex items-center gap-1.5 px-3 min-h-[40px] rounded-xl bg-[#14100B]/70 hover:bg-[#1D1B19] border border-[#D6AD55]/35 text-xs font-semibold text-[#F4F0E8] transition disabled:opacity-50 flex-shrink-0"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 text-[#D6AD55] ${refreshingProfile ? 'animate-spin' : ''}`} />
+                    {refreshingProfile ? 'Actualizando foto…' : 'Refrescar'}
+                  </button>
                 </div>
 
                 <div className="rounded-[22px] border border-[#D6AD55]/25 bg-[#100E0B] px-5 py-5 lg:px-7 lg:py-6 shadow-[0_18px_45px_rgba(0,0,0,0.35)]">
