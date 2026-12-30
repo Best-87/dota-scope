@@ -865,3 +865,25 @@ header.sticky {
 /* Rendimiento: blur utilitario repetido (selectores, badges) fuera;
    el cristal real queda en header, barra flotante y dropdowns. */
 .backdrop-blur, .backdrop-blur-sm { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+/* Optimización glass (blur SE MANTIENE): radio mínimo que sigue viéndose
+   cristal, saturación menor, sombras más cortas, un solo resplandor
+   ambiental y transiciones solo de color. El blur real queda en header,
+   barra flotante, dropdowns y modales/toasts (backdrop-blur-md/xl). */
+:root { --df-glass-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 10px 24px -14px rgba(0,0,0,0.8); }
+body { background: radial-gradient(560px 380px at 85% -5%, rgba(214,173,85,0.12), transparent 65%), #000000; }
+header.sticky, [role="listbox"] {
+  -webkit-backdrop-filter: blur(10px) saturate(130%); backdrop-filter: blur(10px) saturate(130%);
+}
+header.sticky { box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 8px 20px -14px rgba(0,0,0,0.85); }
+[role="listbox"] { box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 16px 32px -14px rgba(0,0,0,0.85) !important; }
+.backdrop-blur-md { -webkit-backdrop-filter: blur(8px) saturate(130%) !important; backdrop-filter: blur(8px) saturate(130%) !important; }
+.backdrop-blur-xl { -webkit-backdrop-filter: blur(10px) saturate(130%) !important; backdrop-filter: blur(10px) saturate(130%) !important; }
+.df-card { transition: border-color .18s ease; }
+.df-tab-active, .df-tab-active:hover { box-shadow: inset 0 1px 0 rgba(255,255,255,0.55), 0 6px 16px -10px rgba(214,173,85,0.5); }
+.df-btn-gold { box-shadow: inset 0 1px 0 rgba(255,255,255,0.55), 0 8px 18px -12px rgba(214,173,85,0.55); transition: background .15s ease, color .15s ease; }
+.df-btn-gold:hover { filter: none; background: linear-gradient(160deg, #f6e0a4, #ecca7d 55%, #d6ad55); }
+.glow-amber, .glow-amber-sm { box-shadow: 0 8px 20px -14px rgba(214,173,85,0.45); }
+@media (max-width: 1023px) {
+  header.sticky, [role="listbox"] { -webkit-backdrop-filter: blur(8px) saturate(130%); backdrop-filter: blur(8px) saturate(130%); }
+}
