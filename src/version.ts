@@ -1,6 +1,7 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.63';
+export const APP_VERSION = '1.8.64';
 export const APP_CHANGELOG: string[] = [
+  '[Ambas] Historial más limpio: fuera el botón Ver de las tarjetas de partida, queda solo Parsear; tocar la tarjeta (o la fila en PC) abre esa partida, y la marca Parseada sigue visible cuando ya está analizada.',
   '[Ambas] Compartir la tarjeta de Última Partida ahora es rápido: la imagen se prepara en segundo plano al mostrar la tarjeta y el arte del héroe se descarga ligero, así el selector se abre casi al instante al tocar compartir.',
   '[Ambas] Marca de agua por cuenta: ninguna partida ya conocida vuelve a avisarse como nueva en ninguna ruta (app, push o web), aunque el aviso original hubiera llegado con la app cerrada; si aparecen varias partidas de golpe solo avisa la última, y los duplicados viejos entre perfiles se limpian conservando su fecha real.',
   '[Android] Tocar una notificación abre esa partida de verdad, también con la app cerrada: la app captura el toque en nativo como red de seguridad y la fila de la campana navega directo con la cuenta del aviso. Requiere instalar la APK nueva para la captura nativa; el resto llega por OTA.',
