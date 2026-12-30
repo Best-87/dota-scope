@@ -55,10 +55,15 @@ export const Layout: React.FC = () => {
     const key = 'dotascope-scroll:' + location.pathname;
     const saved = sessionStorage.getItem(key);
     if (saved) requestAnimationFrame(() => window.scrollTo(0, Number(saved) || 0));
-    let raf = 0;
-    const onScroll = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => sessionStorage.setItem(key, String(window.scrollY))); };
+    // Guardar scroll como mucho cada 250 ms: escribir en sessionStorage
+    // en cada frame de scroll compite con el pintado en WebView.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onScroll = () => {
+      if (timer) return;
+      timer = setTimeout(() => { timer = undefined; sessionStorage.setItem(key, String(window.scrollY)); }, 250);
+    };
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(raf); };
+    return () => { window.removeEventListener('scroll', onScroll); if (timer) clearTimeout(timer); };
   }, [location.pathname]);
 
   useEffect(() => {
@@ -212,11 +217,10 @@ export const Layout: React.FC = () => {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#0A0908] text-[#F4F0E8] flex selection:bg-[#D6AD55]/30 selection:text-[#F4F0E8] relative">
-      {/* Background ambient lighting - Dark Fantasy */}
-      <div className="fixed top-0 left-1/4 w-[520px] max-w-[90vw] h-[340px] bg-[#8F6B30]/10 rounded-full blur-[140px] pointer-events-none -z-10" />
-      <div className="fixed top-1/3 right-10 w-[420px] max-w-[90vw] h-[320px] bg-[#D6AD55]/5 rounded-full blur-[150px] pointer-events-none -z-10" />
-      <div className="fixed bottom-10 left-1/3 w-[560px] max-w-[90vw] h-[280px] bg-[#1D1B19]/40 rounded-full blur-[150px] pointer-events-none -z-10" />
+    <div className="min-h-screen text-white flex selection:bg-[#D6AD55]/30 selection:text-white relative">
+      {/* Resplandor ambiental: un degradado radial sin filtro blur;
+          los tres blur-[140px] fijos anteriores repintaban en cada scroll. */}
+      <div aria-hidden="true" className="fixed inset-x-0 top-0 h-[420px] pointer-events-none -z-10" style={{ background: 'radial-gradient(560px 380px at 85% -5%, rgba(214,173,85,0.12), transparent 65%)' }} />
 
       <NotificationToast />
       <Sidebar />

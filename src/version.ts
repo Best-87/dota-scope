@@ -1,6 +1,7 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.67';
+export const APP_VERSION = '1.8.68';
 export const APP_CHANGELOG: string[] = [
+  '[Ambas] Pulido Glass y fluidez: el Historial abre con 20 partidas y carga de 20 en 20 con «Cargar más»; la Racha de Resultados vive ahora como franja compacta dentro de «Últimos días» y la racha diaria como chip en tu resumen, ganando ese espacio en Perfil. Navegación más ligera: precarga de Historial/Battle Report/Análisis al tocar, fuera los resplandores con blur gigante que repintaban al hacer scroll y filas fuera de pantalla sin pintar.',
   '[Ambas] Tema de prueba inspirado en app de fútbol: fondo negro puro, tarjetas píldora, pills con activa azul y barra inferior flotante. Solo para probar cómo queda.',
   '[Ambas] Eliminar perfil guardado: papelera en cada jugador del historial reciente (panel de jugadores y Buscar), con confirmación en dos toques. Quita el perfil de este dispositivo y desregistra sus avisos aquí; no borra nada en Steam ni en OpenDota. Si eliminas el perfil activo, la app pasa a tu perfil propio o al más reciente que quede.',
   '[Ambas] Tu foto de perfil ya no se queda vieja: el botón Refrescar del Perfil actualiza tu foto desde Steam de verdad (vía el servidor propio, porque OpenDota rechaza el pedido desde el navegador) y espera unos segundos hasta verla nueva; además las fotos del historial y de los jugadores pro de Buscar caducan y se renuevan solas.',

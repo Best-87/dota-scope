@@ -887,3 +887,11 @@ header.sticky { box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 8px 20px -14
 @media (max-width: 1023px) {
   header.sticky, [role="listbox"] { -webkit-backdrop-filter: blur(8px) saturate(130%); backdrop-filter: blur(8px) saturate(130%); }
 }
+
+/* Pulido post-Glass: filas del historial fuera de pantalla no se pintan
+   (content-visibility), entrada de página más corta y sin desplazamiento
+   lateral que compita con el swipe entre apartados. */
+.df-match-card { content-visibility: auto; contain-intrinsic-size: auto 92px; }
+.df-match-row { content-visibility: auto; contain-intrinsic-size: auto 64px; }
+.df-page-enter { animation-duration: 140ms; }
+@keyframes df-page-enter { from { opacity: 0; } to { opacity: 1; } }

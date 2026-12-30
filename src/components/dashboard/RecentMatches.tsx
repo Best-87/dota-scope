@@ -30,6 +30,7 @@ import { detectMatchMvp } from '../../utils/matchAnalytics';
 import { useNotifications } from '../../context/NotificationContext';
 import { rememberManualParse } from '../../utils/manualParse';
 import { formatMatchNotificationBody } from '../../utils/notifications';
+import { HISTORY_PAGE_SIZE, nextVisibleCount } from '../../utils/historyPaging';
 
 interface RecentMatchesProps {
   matches: RecentMatch[];
@@ -50,23 +51,20 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
   const { getHeroName } = useConstants();
   const { sendNotification, currentAccountId } = useNotifications();
   const [filter, setFilter] = useState<'all' | 'win' | 'loss'>('all');
-  // Historial perf: render matches incrementally instead of mounting all
-  // ~200 rows at once — 30 on mobile/tablet, 50 on desktop.
-  const [visibleCount, setVisibleCount] = useState(30);
-  const [viewportWidth, setViewportWidth] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth : 1280
+  // Historial: 20 partidas al abrir y de 20 en 20 con «Cargar más»,
+  // en móvil y PC. Menos filas montadas = entrada y scroll más ligeros.
+  const [visibleCount, setVisibleCount] = useState(HISTORY_PAGE_SIZE);
+  const [isCardLayout, setIsCardLayout] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)').matches : false
   );
   useEffect(() => {
-    const onResize = () => setViewportWidth(window.innerWidth);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    // matchMedia solo avisa al cruzar el breakpoint, no en cada resize.
+    const mq = window.matchMedia('(max-width: 767px)');
+    const onChange = () => setIsCardLayout(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
   }, []);
-  const isCardLayout = viewportWidth < 768;
-  const isDesktop = viewportWidth >= 1024;
-  const pageSize = isDesktop ? 50 : 30;
-  useEffect(() => {
-    setVisibleCount(pageSize);
-  }, [pageSize]);
+  const pageSize = HISTORY_PAGE_SIZE;
   const [parseStates, setParseStates] = useState<
     Record<number, 'idle' | 'requesting' | 'polling' | 'parsed' | 'error'>
   >({});
@@ -85,7 +83,7 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
     const checkCachedJmv = async () => {
       const next: Record<number, boolean> = {};
       await Promise.all(
-        matches.slice(0, 30).map(async (m) => {
+        matches.slice(0, HISTORY_PAGE_SIZE).map(async (m) => {
           try {
             const cached = await getCachedMatchFromDb(m.match_id);
             if (cached?.data && detectMatchMvp(cached.data)?.player_slot === m.player_slot) {
@@ -166,8 +164,8 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
           status === 'error'
             ? 'bg-rose-500/15 border-rose-500/40 text-rose-300 hover:bg-rose-500/25'
             : isBusy
-            ? 'bg-cyan-500/15 border-cyan-500/30 text-cyan-300 cursor-wait'
-            : 'bg-cyan-500/10 hover:bg-cyan-500/20 border-cyan-500/30 hover:border-cyan-400/60 text-cyan-300'
+            ? 'bg-[#D6AD55]/15 border-[#D6AD55]/35 text-[#ECCA7D] cursor-wait'
+            : 'bg-[#D6AD55]/10 hover:bg-[#D6AD55]/20 border-[#D6AD55]/35 hover:border-[#D6AD55]/60 text-[#ECCA7D]'
         }`}
       >
         {isBusy ? (
@@ -289,7 +287,7 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
                       navigate(`/match/${match.match_id}`);
                     }
                   }}
-                  className={`bg-[#100d0a]/95 border rounded-lg px-3 py-2.5 space-y-2 transition cursor-pointer ${
+                  className={`df-match-card bg-white/[0.04] border rounded-2xl px-3 py-2.5 space-y-2 transition cursor-pointer ${
                     won ? 'border-emerald-500/25 hover:border-emerald-500/45' : 'border-rose-500/25 hover:border-rose-500/45'
                   }`}
                 >
@@ -326,10 +324,10 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
                     <div className="flex items-center gap-1.5 flex-shrink-0">
                       {isParsed && (
                         <span
-                          className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30"
+                          className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
                           title="Partida analizada"
                         >
-                          <CheckCircle2 className="w-3 h-3 text-cyan-400" />
+                          <CheckCircle2 className="w-3 h-3 text-emerald-400" />
                           <span>Parseada</span>
                         </span>
                       )}
@@ -346,7 +344,7 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
                       <span className="font-bold text-slate-100">{match.kills}/{match.deaths}/{match.assists}</span>
                       <span className="text-slate-500"> KDA · </span>
                       <span className="font-bold text-amber-400">{match.gold_per_min}</span>
-                      <span className="text-cyan-400">/{match.xp_per_min}</span>
+                      <span className="text-sky-300">/{match.xp_per_min}</span>
                       <span className="text-slate-500"> · {formatDuration(match.duration)}</span>
                     </span>
                     <div className="flex items-center gap-1.5 flex-shrink-0">
@@ -387,7 +385,7 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
                   return (
                     <tr
                       key={match.match_id}
-                      className="group cursor-pointer"
+                      className="group cursor-pointer df-match-row"
                       onClick={() => navigate(`/match/${match.match_id}`)}
                       title={`Abrir partida con ${heroName}`}
                     >
@@ -417,10 +415,10 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
                               )}
                               {Boolean(match.version != null && match.version > 0) && (
                                 <span
-                                  className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30"
+                                  className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
                                   title="Partida analizada"
                                 >
-                                  <CheckCircle2 className="w-2.5 h-2.5 text-cyan-400" />
+                                  <CheckCircle2 className="w-2.5 h-2.5 text-emerald-400" />
                                   <span>Parseada</span>
                                 </span>
                               )}
@@ -498,11 +496,11 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
           {hasHiddenMatches && (
             <div className="mt-5 pt-4 border-t border-[#D6AD55]/18 text-center">
               <button
-                onClick={() => setVisibleCount((c) => c + pageSize)}
+                onClick={() => setVisibleCount((c) => nextVisibleCount(c, filteredMatches.length))}
                 className="px-6 py-2.5 min-h-[44px] rounded-xl bg-[#171310] hover:bg-[#201912] border border-[#D6AD55]/35 hover:border-[#D6AD55]/65 text-[#E3C078] font-bold text-xs transition-all shadow-md inline-flex items-center gap-2 cursor-pointer"
               >
                 <span>
-                  Mostrar más ({visibleMatches.length} de {filteredMatches.length})
+                  Cargar más ({visibleMatches.length} de {filteredMatches.length})
                 </span>
                 <ChevronRight className="w-4 h-4 text-amber-400" />
               </button>
@@ -524,7 +522,7 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
                   </>
                 ) : (
                   <>
-                    <span>Cargar más partidas del historial</span>
+                    <span>Cargar más partidas</span>
                     <ChevronRight className="w-4 h-4 text-amber-400" />
                   </>
                 )}
