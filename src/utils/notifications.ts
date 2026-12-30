@@ -217,11 +217,44 @@ export function canonicalNotificationTag(tag: string | undefined, data?: Record<
 export function newMatchInboxOnly(native: boolean, hasFcmToken: boolean): boolean {
   return native && hasFcmToken;
 }
+/**
+ * Siembra el ledger desde la bandeja ya guardada (actualizar OTA/APK no
+ * debe revivir avisos viejos: 30/12 la partida de Silencer de XTM del 29/12
+ * seguía apareciendo como nueva porque el ledger nunca se sembró desde el
+ * inbox preexistente). Filas legacy sin matchId en data se reconocen por el
+ * tag new_match_<id>/parsed_<id>; sin cuenta conocida se siembra también la
+ * clave comodín :0 para bloquear cualquier ruta que la re-emita.
+ */
+export function seedLedgerFromNotifications(
+  ledger: Record<string, number>,
+  list: DotaNotification[],
+): Record<string, number> {
+  const out = { ...ledger };
+  for (const item of list) {
+    const key = notificationDedupeKey(item.tag, item.accountId, item.data);
+    if (!key) continue;
+    const ts = Number(item.timestamp) || Date.now();
+    if (!out[key] || ts < out[key]) out[key] = ts;
+    const m = /^(new_match|parsed)_(\d+):/.exec(key);
+    if (m) {
+      const wild = `${m[1]}_${m[2]}:0`;
+      if (!out[wild] || ts < out[wild]) out[wild] = ts;
+    }
+  }
+  return out;
+}
+
 export const NOTIFICATION_DEDUPE_WINDOW_MS = 24 * 60 * 60 * 1000;
 export function shouldEmitNotification(ledger: Record<string, number>, tag: string | undefined, now = Date.now()): boolean {
   if (!tag || tag === 'test' || tag.startsWith('test_')) return true;
   const last = ledger[tag];
-  if (!last) return true;
+  if (!last) {
+    // Comodín sembrado desde una fila legacy sin cuenta: esa partida ya se
+    // notificó, ninguna ruta (poller/FCM/SW) la vuelve a emitir.
+    const m = /^(new_match|parsed)_(\d+):/.exec(tag);
+    if (m && ledger[`${m[1]}_${m[2]}:0`]) return false;
+    return true;
+  }
   // Partida ya notificada (clave partida+cuenta): nunca otra vez, aunque
   // pasen días. El ledger se poda a 30 días en claimNotification.
   if (/^(new_match|parsed)_/.test(tag)) return false;

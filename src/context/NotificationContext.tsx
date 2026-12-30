@@ -12,7 +12,7 @@ import {
   loadNotificationPreferences,
   NOTIFICATION_BADGE,
   NOTIFICATION_ICON,
-  mergeNotificationWithDedup, dedupeStoredNotifications, notificationDedupeKey, canonicalNotificationTag, shouldEmitNotification, withProfileName,
+  mergeNotificationWithDedup, dedupeStoredNotifications, notificationDedupeKey, seedLedgerFromNotifications, canonicalNotificationTag, shouldEmitNotification, withProfileName,
   resolveNotificationRoute,
   saveNotificationPreferences,
   shouldSendNotificationByPrefs,
@@ -83,6 +83,7 @@ function loadDedupeLedger(): Record<string, number> {
 function claimNotification(tag: string | undefined, accountId?: number | null, data?: Record<string, unknown>): boolean {
   const key = notificationDedupeKey(tag, accountId, data);
   if (!key) return true;
+  seedLedgerFromAllInboxes();
   const now = Date.now(); const ledger = loadDedupeLedger();
   if (!shouldEmitNotification(ledger, key, now)) return false;
   ledger[key] = now;
@@ -105,12 +106,32 @@ function getStorageKey(accountId: number | null): string {
   return accountId ? `${NOTIF_STORE_PREFIX}${accountId}` : `${NOTIF_STORE_PREFIX}guest`;
 }
 
+function seedLedgerFromAllInboxes(): void {
+  try {
+    let ledger = loadDedupeLedger();
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || !k.startsWith(NOTIF_STORE_PREFIX)) continue;
+      const parsed = JSON.parse(localStorage.getItem(k) || '[]');
+      if (Array.isArray(parsed)) ledger = seedLedgerFromNotifications(ledger, parsed as DotaNotification[]);
+    }
+    localStorage.setItem(DEDUPE_LEDGER_KEY, JSON.stringify(ledger));
+  } catch {}
+}
+
 function loadStored(accountId: number | null): DotaNotification[] {
   try {
     const raw = localStorage.getItem(getStorageKey(accountId));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? dedupeStoredNotifications(parsed as DotaNotification[]) : [];
+    if (!Array.isArray(parsed)) return [];
+    const deduped = dedupeStoredNotifications(parsed as DotaNotification[]);
+    // Persistir la limpieza y sembrar el ledger desde lo ya guardado: una
+    // fila vieja (Silencer 29/12) nunca vuelve como nueva tras OTA/APK.
+    if (deduped.length !== parsed.length) saveStored(accountId, deduped);
+    const ledger = seedLedgerFromNotifications(loadDedupeLedger(), deduped);
+    try { localStorage.setItem(DEDUPE_LEDGER_KEY, JSON.stringify(ledger)); } catch {}
+    return deduped;
   } catch {
     return [];
   }
@@ -257,6 +278,9 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
         read: false,
       };
 
+      // La ruta SW también pasa por el ledger: sin esto re-emitía partidas
+      // ya notificadas y la fila volvía como "ahora".
+      if (!claimNotification(canonicalNotificationTag(p.tag, p.data), targetUser, p.data)) return;
       const existing = loadStored(targetUser ?? null);
       const updated = mergeNotificationWithDedup(existing, incoming, MAX_STORED);
       saveStored(targetUser ?? null, updated);
