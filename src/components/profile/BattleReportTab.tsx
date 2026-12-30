@@ -446,7 +446,7 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
                 </label>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 lg:gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 lg:gap-3">
                 {analytics.heroList
                   .filter((h) => h.games >= minHeroGames)
                   .sort((a, b) => b.games - a.games || b.winrate - a.winrate)
@@ -456,13 +456,13 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
                     return (
                       <div
                         key={h.heroId}
-                        className="flex items-center gap-2.5 lg:gap-3 df-card rounded-xl p-2.5 lg:p-3.5"
+                        className="flex items-center gap-2 lg:gap-3 df-card rounded-lg px-2 py-1.5 lg:p-3.5"
                       >
                         {img && (
-                          <img src={img} alt={name} className="w-12 h-8 lg:w-14 lg:h-9 rounded-lg object-cover shrink-0" />
+                          <img src={img} alt={name} className="w-10 h-7 lg:w-14 lg:h-9 rounded-lg object-cover shrink-0" />
                         )}
                         <div className="min-w-0 flex-1">
-                          <div className="text-sm font-bold text-white truncate">{name}</div>
+                          <div className="text-[13px] lg:text-sm leading-tight font-bold text-white truncate">{name}</div>
                           <div className="text-xs font-mono text-slate-400 leading-tight">
                             {h.games}P · {h.wins}V-{h.losses}D · KDA {h.kda}
                           </div>

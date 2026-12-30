@@ -648,3 +648,44 @@ button:active,a:active{transform:translateY(1px)}
   .df-card:active { transform: none; }
   button:active, a:active, [role=button]:active { transform: none; }
 }
+
+/* Compactación extra móvil pedida por el usuario: letras y botones
+   más pequeños, tarjetas más bajas. Solo <lg; desktop intacto. */
+@media (max-width: 1023px) {
+  html.density-compact { font-size: 13px; }
+  html.density-compact .df-page-title { font-size: 1.2rem; line-height: 1.15; }
+  html.density-compact .df-section-title { font-size: 0.88rem; }
+  html.density-compact .df-hero-banner { padding: 12px; }
+  html.density-compact .df-kpi-box { padding: 7px 6px; }
+  html.density-compact .df-kpi-val { font-size: 1.05rem; }
+  html.density-compact button, html.density-compact a, html.density-compact input, html.density-compact select { min-height: 36px; }
+  html.density-compact .df-btn-gold { min-height: 36px; padding: 6px 11px; font-size: 12px; }
+  html.density-compact .df-input, html.density-compact .df-select { min-height: 36px; font-size: 12px; padding-top: 6px; padding-bottom: 6px; }
+  html.density-compact .df-tab { min-height: 36px; padding: 5px 8px; font-size: 10.5px; }
+  html.density-compact .df-pill-win, html.density-compact .df-pill-loss { padding: 1px 8px; font-size: 10px; }
+}
+
+/* Todo el modo celular más pequeño (pedido del usuario): gana a la
+   cascada anterior de "breathing room". Solo <lg. */
+@media (max-width: 1023px) {
+  .p-8 { padding: 14px; }
+  .p-6 { padding: 12px; }
+  .p-5 { padding: 11px; }
+  .p-4 { padding: 10px; }
+  .p-3\.5 { padding: 9px; }
+  .sm\:p-6 { padding: 12px; }
+  .space-y-6 > :not([hidden]) ~ :not([hidden]) { margin-top: 10px; }
+  .space-y-5 > :not([hidden]) ~ :not([hidden]) { margin-top: 9px; }
+  .space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top: 8px; }
+  .space-y-3 > :not([hidden]) ~ :not([hidden]) { margin-top: 7px; }
+  .gap-6 { gap: 10px; }
+  .gap-5 { gap: 9px; }
+  .gap-4 { gap: 8px; }
+  .gap-3 { gap: 7px; }
+  .df-card { border-radius: 12px; }
+  .df-hero-banner { padding: 12px; border-radius: 12px; }
+  .df-page-sub { font-size: 11.5px; margin-top: 1px; }
+  .text-\[9px\] { font-size: 9.5px; }
+  .text-\[10px\] { font-size: 10px; }
+  .text-\[11px\] { font-size: 10.5px; }
+}

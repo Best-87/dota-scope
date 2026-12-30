@@ -224,7 +224,7 @@ export const Layout: React.FC = () => {
         <Header />
         <main
           ref={mainRef}
-          className="flex-1 w-full max-w-[1500px] mx-auto p-3 sm:p-5 lg:p-6 overflow-x-hidden pb-[76px] sm:pb-10"
+          className="flex-1 w-full max-w-[1500px] mx-auto p-2 sm:p-5 lg:p-6 overflow-x-hidden pb-[64px] sm:pb-10"
         >
           <div key={location.pathname} className="df-page-enter">
             <Outlet />

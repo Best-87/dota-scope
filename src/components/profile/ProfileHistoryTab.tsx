@@ -84,7 +84,7 @@ export const ProfileHistoryTab: React.FC<ProfileHistoryTabProps> = ({
   const steamProfileUrl = player?.profile?.profileurl;
 
   return (
-    <div className="space-y-4 lg:space-y-6">
+    <div className="space-y-3 lg:space-y-6">
       {variant==='history' && (<div>
         <h1 className="df-page-title">Historial de Partidas</h1>
         <p className="df-page-sub">Todas tus partidas en un solo lugar</p>

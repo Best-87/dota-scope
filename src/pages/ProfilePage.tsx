@@ -777,7 +777,7 @@ export const ProfilePage: React.FC = () => {
               ...heroPool.avoid.map((h) => ({ ...h, group: 'Evitar', tone: 'text-rose-300 border-rose-500/30 bg-rose-500/10' })),
             ].sort((a, b) => b.wr - a.wr || b.games - a.games);
             return (
-              <section id="picks-hoy" className="order-5 df-card rounded-2xl p-3 lg:p-5 shadow-xl space-y-3 lg:space-y-4 scroll-mt-20">
+              <section id="picks-hoy" className="order-5 df-card rounded-2xl p-2.5 lg:p-5 shadow-xl space-y-2 lg:space-y-4 scroll-mt-20">
                 <div className="flex items-center justify-between gap-3 flex-wrap">
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-[#D6AD55]" />
@@ -813,8 +813,8 @@ export const ProfilePage: React.FC = () => {
                       const wr = Math.round((hero.win / hero.games) * 100);
                       const role = heroPositionLabel(hero.hero_id, statsMatches);
                       return (
-                        <button key={hero.hero_id} type="button" onClick={() => navigate('/draft')} className="w-full text-left flex gap-2.5 lg:gap-3 rounded-xl border border-white/[0.06] bg-[#0d0b09]/85 p-2 lg:p-2.5 hover:border-[#D6AD55]/40 transition">
-                          <img src={getHeroImg(hero.hero_id)} alt={getHeroName(hero.hero_id)} loading="lazy" decoding="async" className="w-20 h-[45px] lg:w-24 lg:h-[54px] rounded-lg object-cover shrink-0 border border-white/10" />
+                        <button key={hero.hero_id} type="button" onClick={() => navigate('/draft')} className="w-full text-left flex gap-2 lg:gap-3 rounded-lg border border-white/[0.06] bg-[#0d0b09]/85 p-1.5 lg:p-2.5 hover:border-[#D6AD55]/40 transition">
+                          <img src={getHeroImg(hero.hero_id)} alt={getHeroName(hero.hero_id)} loading="lazy" decoding="async" className="w-16 h-[36px] lg:w-24 lg:h-[54px] rounded-lg object-cover shrink-0 border border-white/10" />
                           <span className="min-w-0 flex-1">
                             <span className="flex items-center gap-2 flex-wrap">
                               <span className="text-sm font-black text-white">{getHeroName(hero.hero_id)}</span>
@@ -839,7 +839,7 @@ export const ProfilePage: React.FC = () => {
                     {poolRows.length === 0 ? (
                       <p className="text-xs text-slate-500 px-2">Sin héroes en el pool (mín. 3 partidas).</p>
                     ) : poolRows.map((h) => (
-                      <div key={h.hero_id} className="grid grid-cols-[1fr_52px_52px_52px] gap-2 items-center rounded-lg border border-white/[0.05] bg-[#0d0b09]/70 px-2 py-1.5">
+                      <div key={h.hero_id} className="grid grid-cols-[1fr_52px_52px_52px] gap-2 items-center rounded-lg border border-white/[0.05] bg-[#0d0b09]/70 px-2 py-1">
                         <span className="flex items-center gap-2 min-w-0">
                           <HeroIcon heroId={h.hero_id} size="sm" />
                           <span className="min-w-0">
@@ -855,7 +855,7 @@ export const ProfilePage: React.FC = () => {
                   </div>
                 </div>
 
-                <button type="button" onClick={() => navigate('/draft')} className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#D6AD55] hover:bg-[#ECCA7D] text-slate-950 font-black text-sm transition">
+                <button type="button" onClick={() => navigate('/draft')} className="w-full flex items-center justify-center gap-2 py-2 lg:py-2.5 px-4 rounded-xl bg-[#D6AD55] hover:bg-[#ECCA7D] text-slate-950 font-black text-sm transition">
                   <Swords className="w-4 h-4" />
                   <span>Iniciar Draft ahora</span>
                   <ArrowRight className="w-4 h-4" />
