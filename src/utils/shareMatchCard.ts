@@ -261,7 +261,7 @@ export function drawMatchCard(
   ctx.fillText(url, left + ctx.measureText('DotaScope  ').width + 40, size - 72);
 }
 
-function loadImage(url: string, timeoutMs = 4500): Promise<HTMLImageElement | null> {
+function loadImage(url: string, timeoutMs = 2000): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
@@ -278,15 +278,49 @@ function loadImage(url: string, timeoutMs = 4500): Promise<HTMLImageElement | nu
   });
 }
 
-async function loadHeroArt(url?: string | null): Promise<HTMLImageElement | null> {
-  if (!url) return null;
-  // El CDN de Valve solo permite CORS a dota2.com: proxy de imágenes con
-  // CORS abierto; si falla, intento directo y luego sin arte.
-  const proxied = `https://images.weserv.nl/?url=${encodeURIComponent(url.replace(/^https?:\/\//, ''))}&w=800&output=png`;
-  return (await loadImage(proxied)) || (await loadImage(url));
+/**
+ * URL del arte optimizada para la tarjeta: el render se dibuja a 400px de
+ * ancho, así que pedir 800px PNG al proxy era descargar ~628 KB para nada;
+ * 480px WebP son ~43 KB (medido 2026-12-30) sin pérdida visible.
+ */
+export function heroArtProxyUrl(url: string): string {
+  return `https://images.weserv.nl/?url=${encodeURIComponent(url.replace(/^https?:\/\//, ''))}&w=480&output=webp&q=85`;
 }
 
-export async function generateMatchCardPng(data: MatchCardData): Promise<Blob> {
+// Caché del arte por URL: se precarga al mostrar la tarjeta (antes del tap)
+// y compartir reutiliza la misma promesa en vez de esperar la red.
+const heroArtCache = new Map<string, Promise<HTMLImageElement | null>>();
+
+function loadHeroArt(url?: string | null): Promise<HTMLImageElement | null> {
+  if (!url) return Promise.resolve(null);
+  let cached = heroArtCache.get(url);
+  if (!cached) {
+    // El CDN de Valve solo permite CORS a dota2.com: proxy con CORS abierto
+    // y, en paralelo, intento directo; gana el primero que cargue y el
+    // timeout corto degrada a tarjeta sin arte en vez de colgar el tap.
+    // (Antes eran dos esperas secuenciales de 4,5 s: hasta 9 s.)
+    cached = new Promise((resolve) => {
+      let settled = false;
+      const done = (img: HTMLImageElement | null) => {
+        if (settled) return;
+        settled = true;
+        resolve(img);
+      };
+      loadImage(heroArtProxyUrl(url)).then((img) => { if (img) done(img); });
+      loadImage(url).then((img) => { if (img) done(img); });
+      setTimeout(() => done(null), 2000);
+    });
+    heroArtCache.set(url, cached);
+  }
+  return cached;
+}
+
+/** Precarga el arte del héroe al mostrar la tarjeta, antes de tocar compartir. */
+export function preloadMatchCardArt(url?: string | null): void {
+  if (url) void loadHeroArt(url);
+}
+
+async function renderMatchCardPng(data: MatchCardData): Promise<Blob> {
   const canvas = document.createElement('canvas');
   canvas.width = 1080;
   canvas.height = 1080;
@@ -300,6 +334,49 @@ export async function generateMatchCardPng(data: MatchCardData): Promise<Blob> {
       'image/png',
     );
   });
+}
+
+// PNG pre-generado por contenido de la tarjeta: la UI lo calienta en
+// segundo plano al mostrar Última Partida y el tap solo abre el selector.
+const cardPngCache = new Map<string, Promise<Blob>>();
+
+function cardCacheKey(data: MatchCardData): string {
+  return JSON.stringify(data);
+}
+
+export function generateMatchCardPng(data: MatchCardData): Promise<Blob> {
+  const key = cardCacheKey(data);
+  let cached = cardPngCache.get(key);
+  if (!cached) {
+    cached = renderMatchCardPng(data);
+    cardPngCache.set(key, cached);
+    // Un fallo no debe envenenar la caché: el próximo tap reintenta.
+    cached.catch(() => cardPngCache.delete(key));
+    // Solo importa la tarjeta visible; no acumular PNGs de partidas viejas.
+    if (cardPngCache.size > 3) {
+      const oldest = cardPngCache.keys().next().value;
+      if (oldest && oldest !== key) cardPngCache.delete(oldest);
+    }
+  }
+  return cached;
+}
+
+/**
+ * Calienta la imagen en segundo plano (arte + canvas + PNG) para que tocar
+ * compartir abra el selector casi al instante. Silencioso si falla.
+ */
+const prewarmScheduled = new Set<string>();
+
+export function prewarmMatchCard(data: MatchCardData): void {
+  const key = cardCacheKey(data);
+  if (cardPngCache.has(key) || prewarmScheduled.has(key)) return;
+  prewarmScheduled.add(key);
+  // Fuera del camino crítico de pintado: la tarjeta se ve primero y la
+  // imagen se prepara justo después, sin competir con el render.
+  setTimeout(() => {
+    prewarmScheduled.delete(key);
+    void generateMatchCardPng(data).catch(() => { /* el tap reintentará */ });
+  }, 350);
 }
 
 /**

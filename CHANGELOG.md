@@ -4,6 +4,10 @@ Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más r
 
 **Plataforma de cada nota (obligatorio):** `[Web]` = solo navegador/PWA (PC y móvil web), `[Android]` = solo APK Android (incluye push/servidor para la APK), `[Ambas]` = Web y Android. Toda nota nueva debe empezar con una de estas tres etiquetas; si un cambio mezcla plataformas, se divide en notas separadas.
 
+## 1.8.63 — 2026-12-30
+
+- [Ambas] Compartir la tarjeta de Última Partida rápido: el PNG se pre-genera en segundo plano al mostrar la tarjeta (arte + canvas + codificación fuera del tap), el arte del héroe se pide al proxy en WebP 480px (~43 KB medidos) en vez de PNG 800px (~628 KB), las cargas del arte van en paralelo con timeout corto de 2 s y degradación sin arte (antes dos esperas secuenciales de 4,5 s), y el botón muestra «Preparando imagen…» con spinner al instante. Misma imagen 1080×1080; llega por OTA, sin APK nueva.
+
 ## 1.8.62 — 2026-12-30
 
 - [Ambas] Marca de agua por cuenta: ninguna partida ya conocida vuelve a avisarse como nueva en ninguna ruta (poller local, FCM en primer plano, Service Worker web y Worker), aunque el aviso original hubiera llegado con la app cerrada sin fila local; si aparecen varias partidas de golpe solo avisa la más reciente y las intermedias se absorben en silencio; los duplicados de la misma partida entre bandejas de distintos perfiles colapsan a la fila más antigua con su fecha real, leída si ya no es fresca. Las parseadas quedan fuera: un parseo manual de partida vieja sigue avisando.
