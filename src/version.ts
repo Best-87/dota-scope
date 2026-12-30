@@ -1,6 +1,8 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.58';
+export const APP_VERSION = '1.8.59';
 export const APP_CHANGELOG: string[] = [
+  '[Android] Notificación de partida completa de verdad: si Steam tarda en dar el K/D/A y el resultado, el aviso espera hasta una hora reintentando y completa los datos con OpenDota antes de salir; ya no llega sin información, y una partida ya notificada nunca vuelve a aparecer como nueva. Al tocarla abre esa partida, también si estaba cerrada y es de un amigo.',
+  '[Ambas] Compartir la tarjeta de Última Partida ahora comparte la tarjeta como imagen: arte del héroe, victoria/derrota, K/D/A, duración y análisis, con enlace público. Fuera el texto con enlace localhost.',
   '[Ambas] Historial móvil corregido: el tipo de partida (Ranked, Turbo…) se ve siempre en la cabecera de cada tarjeta y el botón Parsear ya no lo tapa; las tarjetas respiran un poco más sin perder lo compacto.',
   '[Ambas] Modo celular más compacto: las tarjetas del Historial ocupan menos espacio y entran más partidas por pantalla, con el mismo criterio en Battle Report, Mis Héroes y Picks del Perfil. El diseño de PC no cambia.',
   '[Ambas] Los desplegables abren pegados a su botón en cualquier pantalla: el panel de periodo de Battle Report ya no flota desanclado sobre las tarjetas.',

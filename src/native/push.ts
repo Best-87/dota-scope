@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { PushNotifications } from '@capacitor/push-notifications';
 import { App } from '@capacitor/app';
+import { storePendingNotificationRoute } from '../utils/notificationTap';
 
 export const FCM_TOKEN_KEY = 'dotascope_fcm_token';
 
@@ -88,4 +89,19 @@ export async function initNativePush(handlers: {
     handles.forEach((h) => void h.remove());
     if (resume) void resume.remove();
   };
+}
+
+let earlyTapStarted = false;
+/**
+ * Listener de tap lo antes posible (main.tsx, antes de renderizar): en frío
+ * el evento puede llegar antes de que NotificationContext monte su listener.
+ * Guarda la ruta pendiente; el router la consume al montar. La entrega
+ * doble con initNativePush se deduplica en storePendingNotificationRoute.
+ */
+export function initEarlyPushTap(): void {
+  if (!isNativeApp() || earlyTapStarted) return;
+  earlyTapStarted = true;
+  void PushNotifications.addListener('pushNotificationActionPerformed', (action) => {
+    storePendingNotificationRoute((action.notification.data ?? {}) as Record<string, string>);
+  }).catch(() => { earlyTapStarted = false; });
 }

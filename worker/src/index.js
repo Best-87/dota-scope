@@ -168,15 +168,41 @@ export function matchBody(playerName, m, suffix) {
   return `${parts.join(' · ')} · ${suffix}`;
 }
 // Si Steam aún no da el detalle (KDA/resultado) de la partida nueva, el aviso
-// se difiere y se reintenta el detalle en la próxima corrida (1/min), en vez
-// de enviar un aviso incompleto y marcar la partida como ya avisada. Tras
-// MAX_DETAIL_ATTEMPTS se avisa igual, con cuerpo limpio sin placeholders.
-export const MAX_DETAIL_ATTEMPTS = 10;
-export function planNewMatchAlert(prev, latest) {
-  if (!latest || !prev?.lastMatchId || latest.match_id === prev.lastMatchId) return { action: 'none', attempts: 0 };
-  const attempts = prev.pendingMatchId === latest.match_id ? (prev.pendingAttempts || 0) : 0;
-  if (!hasMatchStats(latest) && attempts < MAX_DETAIL_ATTEMPTS) return { action: 'defer', attempts: attempts + 1 };
-  return { action: 'alert', attempts };
+// se difiere: completitud primero. Ventana por tiempo (60 min) con backoff
+// de detalle (cada minuto al principio, luego cada 5) y fallback a OpenDota
+// para esa partida concreta. Solo tras agotar la ventana se avisa limpio,
+// sin placeholders, antes que perder el aviso. (30/12: XTM/Chaos Knight
+// salió sin KDA a los ~14 min porque el tope era 10 intentos y nunca se
+// intentó OpenDota, que sí tenía el detalle completo.)
+export const MAX_DETAIL_ATTEMPTS = 10; // compat: intentos cada minuto antes del backoff
+export const DETAIL_WINDOW_MS = 60 * 60 * 1000;
+export function planNewMatchAlert(prev, latest, now = Date.now()) {
+  if (!latest || !prev?.lastMatchId || latest.match_id === prev.lastMatchId) return { action: 'none', attempts: 0, pendingSince: null };
+  const samePending = prev.pendingMatchId === latest.match_id;
+  const attempts = samePending ? (prev.pendingAttempts || 0) : 0;
+  const pendingSince = samePending && prev.pendingSince ? prev.pendingSince : now;
+  if (!hasMatchStats(latest) && now - pendingSince < DETAIL_WINDOW_MS)
+    return { action: 'defer', attempts: attempts + 1, pendingSince };
+  return { action: 'alert', attempts, pendingSince: null };
+}
+/** Backoff del detalle: cada minuto los primeros intentos, luego cada 5. */
+export function shouldFetchMatchDetail(prev, matchId) {
+  const attempts = prev?.pendingMatchId === matchId ? (prev.pendingAttempts || 0) : 0;
+  return attempts < MAX_DETAIL_ATTEMPTS || attempts % 5 === 0;
+}
+/** OpenDota solo para la partida pendiente y espaciado: cuota compartida. */
+export function shouldTryOpenDotaFallback(prev, latest) {
+  if (!latest || prev?.pendingMatchId !== latest.match_id) return false;
+  const attempts = prev.pendingAttempts || 0;
+  return attempts >= 3 && (attempts === 3 || attempts % 5 === 0);
+}
+/** Fusiona KDA/resultado de OpenDota recentMatches en la partida pendiente. */
+export function mergeOpenDotaStats(latest, odMatches) {
+  const od = (odMatches || []).find((m) => Number(m.match_id) === Number(latest.match_id));
+  if (!od) return false;
+  for (const k of ['kills', 'deaths', 'assists', 'radiant_win', 'player_slot', 'hero_id', 'duration', 'game_mode'])
+    if (od[k] !== undefined && od[k] !== null) latest[k] = od[k];
+  return hasMatchStats(latest);
 }
 
 // Steam Web API (clave gratuita): fuente principal de partidas nuevas.
@@ -189,19 +215,41 @@ export async function fetchSteam(env, accountId, prev) {
   if (hist?.status !== 1) throw new Error(`Steam history status=${hist?.status} ${hist?.statusDetail || ''}`);
   const raw = hist.matches || [];
   const matches = [];
+  let detailError = null;
+  // Detalle solo para la partida que se va a avisar: la pendiente o la
+  // primera nueva no-Circo. Antes era el primer elemento crudo: si era
+  // Circo u otra, la pendiente nunca recibía detalle.
+  const targetId = prev?.pendingMatchId
+    ?? raw.find((rm) => rm.lobby_type !== 12 && prev?.lastMatchId && rm.match_id !== prev.lastMatchId)?.match_id
+    ?? null;
   for (const rm of raw.slice(0, 10)) {
     const me = (rm.players || []).find((pl) => String(pl.account_id) === String(accountId));
     const base = { match_id: rm.match_id, start_time: rm.start_time, lobby_type: rm.lobby_type,
       player_slot: me?.player_slot ?? 0, hero_id: me?.hero_id ?? 0 };
-    // Detalle (KDA, resultado, duración, modo) SOLO si es partida nueva
-    // respecto al estado conocido: en régimen estable = 1 llamada/cuenta.
-    if (prev?.baselineAt && prev.lastMatchId && rm.match_id !== prev.lastMatchId && matches.length === 0) {
-      const dRes = await fetch(`https://api.steampowered.com/IDOTA2Match_570/GetMatchDetails/v1/?key=${encodeURIComponent(key)}&match_id=${rm.match_id}`);
-      if (dRes.ok) {
-        const d = (await dRes.json())?.result || {};
-        const dm = (d.players || []).find((pl) => String(pl.account_id) === String(accountId)) || {};
-        Object.assign(base, { duration: d.duration, game_mode: d.game_mode, radiant_win: d.radiant_win,
-          kills: dm.kills, deaths: dm.deaths, assists: dm.assists, hero_id: dm.hero_id ?? base.hero_id, player_slot: dm.player_slot ?? base.player_slot });
+    if (prev?.baselineAt && prev.lastMatchId && rm.match_id === targetId && shouldFetchMatchDetail(prev, rm.match_id)) {
+      try {
+        const dRes = await fetch(`https://api.steampowered.com/IDOTA2Match_570/GetMatchDetails/v1/?key=${encodeURIComponent(key)}&match_id=${rm.match_id}`);
+        if (!dRes.ok) {
+          detailError = `steam_detail_http_${dRes.status}`;
+        } else {
+          const d = (await dRes.json())?.result || {};
+          if (!Array.isArray(d.players) || !d.players.length) {
+            detailError = 'steam_detail_empty';
+          } else {
+            // account_id puede venir anonimizado: fallback por player_slot
+            // (único en la partida), reforzado con el héroe del historial.
+            const dm = d.players.find((pl) => String(pl.account_id) === String(accountId))
+              || d.players.find((pl) => pl.player_slot === base.player_slot && pl.hero_id === base.hero_id)
+              || d.players.find((pl) => pl.player_slot === base.player_slot)
+              || null;
+            Object.assign(base, { duration: d.duration, game_mode: d.game_mode, radiant_win: d.radiant_win });
+            if (dm) Object.assign(base, { kills: dm.kills, deaths: dm.deaths, assists: dm.assists,
+              hero_id: dm.hero_id ?? base.hero_id, player_slot: dm.player_slot ?? base.player_slot });
+            else detailError = 'steam_detail_player_not_found';
+          }
+        }
+      } catch (err) {
+        detailError = `steam_detail_error:${String(err?.message || err).slice(0, 80)}`;
       }
     }
     matches.push(base);
@@ -212,7 +260,7 @@ export async function fetchSteam(env, accountId, prev) {
     const sRes = await fetch(`https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/?key=${encodeURIComponent(key)}&steamids=${steam64}`);
     if (sRes.ok) playerName = (await sRes.json())?.response?.players?.[0]?.personaname || playerName;
   }
-  return { matches, playerName: playerName || `ID ${accountId}`, rankTier: prev?.rankTier ?? null, source: 'steam' };
+  return { matches, playerName: playerName || `ID ${accountId}`, rankTier: prev?.rankTier ?? null, source: 'steam', detailError };
 }
 
 async function fetchOpenDota(env, accountId, prev) {
@@ -293,7 +341,7 @@ export function buildDailyRecommendation(matches, nowSec = Math.floor(Date.now()
   return null;
 }
 
-async function checkAccount(sa, token, accountId, devices, prev, env, fsToken = null, allDevices = devices) {
+export async function checkAccount(sa, token, accountId, devices, prev, env, fsToken = null, allDevices = devices) {
   let fetched;
   try {
     fetched = env?.STEAM_API_KEY ? await fetchSteam(env, accountId, prev) : await fetchOpenDota(env, accountId, prev);
@@ -307,6 +355,19 @@ async function checkAccount(sa, token, accountId, devices, prev, env, fsToken = 
   }
   const { player, playerName, rankTier, source } = fetched;
   const list = fetched.matches;
+  let detailError = fetched.detailError || null;
+  // Fallback OpenDota para la partida pendiente: Steam responde el historial
+  // pero no el detalle; OpenDota recentMatches ya trae KDA/resultado.
+  const pendingLatest = list.filter((m) => m.game_mode !== 19 && m.lobby_type !== 12)[0] ?? null;
+  if (source === 'steam' && pendingLatest && !hasMatchStats(pendingLatest) && shouldTryOpenDotaFallback(prev, pendingLatest)) {
+    try {
+      const od = await fetchOpenDota(env, accountId, { ...prev, _rankAt: Date.now() });
+      if (mergeOpenDotaStats(pendingLatest, od.matches)) detailError = null;
+      else detailError = `${detailError || 'steam_detail_missing'}+opendota_sin_stats`;
+    } catch (err) {
+      detailError = `${detailError || 'steam_detail_missing'}+opendota_${safeError(err).slice(0, 60)}`;
+    }
+  }
   const matches = list.filter((m) => m.game_mode !== 19 && m.lobby_type !== 12);
   const latest = matches[0] ?? null;
   // Steam no indica parseo: conservar el estado conocido de OpenDota.
@@ -314,7 +375,8 @@ async function checkAccount(sa, token, accountId, devices, prev, env, fsToken = 
   const unparsedIds = source === 'steam' ? (prev?.knownUnparsed || []) : matches.slice(0, 10).filter((m) => !(m.version > 0)).map((m) => m.match_id);
   const next = { lastMatchId: latest?.match_id ?? null, rankTier, knownParsed: parsedIds, knownUnparsed: unparsedIds,
     baselineAt: prev?.baselineAt || Date.now(), playerName, _rankAt: player ? Date.now() : (prev?._rankAt || 0),
-    pendingMatchId: prev?.pendingMatchId ?? null, pendingAttempts: prev?.pendingAttempts || 0 };
+    pendingMatchId: prev?.pendingMatchId ?? null, pendingAttempts: prev?.pendingAttempts || 0,
+    pendingSince: prev?.pendingSince ?? null, pendingDetailError: detailError };
   // Sin línea base sembrada (p. ej. OpenDota 429 en los primeros chequeos):
   // sembrar en silencio. Nunca avisar partidas históricas.
   if (!prev?.baselineAt) return { ...next, _baseline: true };
@@ -325,12 +387,14 @@ async function checkAccount(sa, token, accountId, devices, prev, env, fsToken = 
   if (plan.action === 'defer') {
     // No avanzar lastMatchId: la próxima corrida reintenta GetMatchDetails.
     return { ...next, lastMatchId: prev.lastMatchId, pendingMatchId: latest.match_id,
-      pendingAttempts: plan.attempts, _alerts: [], _source: source };
+      pendingAttempts: plan.attempts, pendingSince: plan.pendingSince, _alerts: [], _source: source };
   }
   if (plan.action === 'alert') {
-    next.pendingMatchId = null; next.pendingAttempts = 0;
+    next.pendingMatchId = null; next.pendingAttempts = 0; next.pendingSince = null;
     const won = (latest.player_slot < 128) === latest.radiant_win;
-    alerts.push({ title: won ? '⚔️ ¡Victoria registrada!' : '⚔️ Partida finalizada',
+    const title = typeof latest.radiant_win !== 'boolean' ? '⚔️ Partida finalizada'
+      : won ? '⚔️ ¡Victoria registrada!' : '⚔️ Derrota registrada';
+    alerts.push({ title,
       body: matchBody(playerName, latest, 'Toca para ver el análisis.'),
       data: { tag: `new_match_${latest.match_id}`, profileName: playerName, matchId: String(latest.match_id), accountId: String(accountId), route: `/match/${latest.match_id}` } });
   }
@@ -414,6 +478,8 @@ async function run(env) {
         const { _alerts, _baseline, _error, _retryAfterSec, _source, ...clean } = next;
         if (!_error || clean.lastMatchId) state.accounts[accountId] = { ...clean, dailyRecSentKey: state.accounts[accountId]?.dailyRecSentKey };
         accountsDiag[accountId] = { lastMatchId: clean.lastMatchId, rankTier: clean.rankTier,
+          pendingMatchId: clean.pendingMatchId || null, pendingAttempts: clean.pendingAttempts || 0,
+          pendingDetailError: clean.pendingDetailError || null,
           knownParsed: (clean.knownParsed || []).length, knownUnparsed: (clean.knownUnparsed || []).length, baseline: !!_baseline, source: _source || null, alertsSent: _alerts || [], ...(_error ? { error: _error } : {}) };
       }
     } catch (err) { console.log(`Error ${accountId}:`, err.message); accountsDiag[accountId] = { error: safeError(err) }; }

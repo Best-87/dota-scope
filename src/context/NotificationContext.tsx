@@ -12,9 +12,8 @@ import {
   loadNotificationPreferences,
   NOTIFICATION_BADGE,
   NOTIFICATION_ICON,
-  mergeNotificationWithDedup, canonicalNotificationTag, shouldEmitNotification, withProfileName,
+  mergeNotificationWithDedup, dedupeStoredNotifications, notificationDedupeKey, canonicalNotificationTag, shouldEmitNotification, withProfileName,
   resolveNotificationRoute,
-  routeFromNotificationData,
   saveNotificationPreferences,
   shouldSendNotificationByPrefs,
   type DotaNotification,
@@ -22,6 +21,7 @@ import {
   type NotificationPreferences,
 } from '../utils/notifications';
 import { getStoredFcmToken, initNativePush, isNativeApp, registerNativePush } from '../native/push';
+import { storePendingNotificationRoute } from '../utils/notificationTap';
 import { ensureNotificationChannel, initLocalNotificationTap, scheduleNativeNotification, scheduleNativeTestNotification } from '../native/localTest';
 import { registerAllProfiles } from '../native/deviceRegistry';
 import { restoreSoundPreference } from '../native/soundPreference';
@@ -80,12 +80,13 @@ const DEDUPE_LEDGER_KEY = 'dotascope_notification_dedupe_v1';
 function loadDedupeLedger(): Record<string, number> {
   try { const v = JSON.parse(localStorage.getItem(DEDUPE_LEDGER_KEY) || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; }
 }
-function claimNotification(tag: string | undefined): boolean {
-  if (!tag || tag === 'test' || tag.startsWith('test_')) return true;
+function claimNotification(tag: string | undefined, accountId?: number | null, data?: Record<string, unknown>): boolean {
+  const key = notificationDedupeKey(tag, accountId, data);
+  if (!key) return true;
   const now = Date.now(); const ledger = loadDedupeLedger();
-  if (!shouldEmitNotification(ledger, tag, now)) return false;
-  ledger[tag] = now;
-  for (const [k, ts] of Object.entries(ledger)) if (now - Number(ts) > 7 * 24 * 60 * 60 * 1000) delete ledger[k];
+  if (!shouldEmitNotification(ledger, key, now)) return false;
+  ledger[key] = now;
+  for (const [k, ts] of Object.entries(ledger)) if (now - Number(ts) > 30 * 24 * 60 * 60 * 1000) delete ledger[k];
   try { localStorage.setItem(DEDUPE_LEDGER_KEY, JSON.stringify(ledger)); } catch {}
   return true;
 }
@@ -109,7 +110,7 @@ function loadStored(accountId: number | null): DotaNotification[] {
     const raw = localStorage.getItem(getStorageKey(accountId));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as DotaNotification[]) : [];
+    return Array.isArray(parsed) ? dedupeStoredNotifications(parsed as DotaNotification[]) : [];
   } catch {
     return [];
   }
@@ -363,9 +364,10 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
       const tag = canonicalNotificationTag(options?.tag, options?.data);
       const profileName = options?.inboxOnly || options?.suppressToast ? null : profileNameFor(targetUser, options?.profileName, options?.data);
       body = withProfileName(body, profileName);
-      // force salta preferencias, nunca el dedupe: manual/poller/FCM comparten tag.
-      // inboxOnly (fila OTA) se deduplica por versión+perfil en su propio efecto.
-      if (!options?.inboxOnly && !claimNotification(tag)) return;
+      // force salta preferencias, nunca el dedupe: manual/poller/FCM comparten
+      // clave partida+cuenta, también inboxOnly (fila en campana). Una partida
+      // ya notificada no vuelve a emitirse ni a re-marcarse como nueva.
+      if (!claimNotification(tag, targetUser, options?.data)) return;
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       const notif: DotaNotification = {
         id,
@@ -556,17 +558,14 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
     if (!isNativeApp()) return;
     let cleanup: (() => void) | undefined;
     let cancelled = false;
-    const routeFromData = (data: Record<string, string>) => routeFromNotificationData(data);
-    const openRoute = (route: string | null) => {
-      if (!route) return;
-      try { sessionStorage.setItem('dotascope_pending_route', route); } catch {}
-      window.location.hash = `#${route}`;
-      // Cold start: el router puede montar después; re-aplicar una vez.
-      setTimeout(() => { if (window.location.hash !== `#${route}`) window.location.hash = `#${route}`; }, 600);
+    // El router consume la ruta pendiente (App/NotificationRouteProvider),
+    // aplicando el accountId del aviso antes de navegar. Sin hash a mano.
+    const openRoute = (data: Record<string, string>) => {
+      storePendingNotificationRoute(data);
     };
     void restoreSoundPreference().then(() => ensureNotificationChannel());
     let cleanupLocal: (() => void) | undefined;
-    void initLocalNotificationTap((data) => { if ((data.tag || '').startsWith('ota_update_')) { void checkForOtaUpdate(true); openRoute(routeFromData(data)); try { window.dispatchEvent(new Event('dotascope-open-mas-changes')); } catch {} return; } openRoute(routeFromData(data)); }).then((fn)=>{ if(cancelled) fn(); else cleanupLocal=fn; });
+    void initLocalNotificationTap((data) => { if ((data.tag || '').startsWith('ota_update_')) { void checkForOtaUpdate(true); openRoute(data); try { window.dispatchEvent(new Event('dotascope-open-mas-changes')); } catch {} return; } openRoute(data); }).then((fn)=>{ if(cancelled) fn(); else cleanupLocal=fn; });
     void initNativePush({
       onToken: (token) => {
         setNativeToken(token);
@@ -581,7 +580,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
           data: { ...data, matchId: data.matchId ? Number(data.matchId) : undefined },
         });
       },
-      onTap: ({ data }) => openRoute(routeFromData(data)),
+      onTap: ({ data }) => openRoute(data),
     }).then((fn) => {
       if (cancelled) fn();
       else cleanup = fn;

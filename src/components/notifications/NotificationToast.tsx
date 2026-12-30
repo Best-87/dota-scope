@@ -1,5 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { storePendingRouteDirect } from '../../utils/notificationTap';
 import { X, ExternalLink } from 'lucide-react';
 import {
   resolveNotificationRoute,
@@ -37,7 +38,8 @@ export const NotificationToast: React.FC = () => {
   const handleClick = () => {
     markRead(activeToast.id);
     if (targetRoute) {
-      navigate(targetRoute);
+      const acct = Number((activeToast.data as any)?.accountId ?? activeToast.accountId);
+      if (!storePendingRouteDirect(targetRoute, Number.isFinite(acct) && acct > 0 ? acct : null, activeToast.tag)) navigate(targetRoute);
     }
     dismissToast();
   };
