@@ -1,6 +1,7 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.57';
+export const APP_VERSION = '1.8.58';
 export const APP_CHANGELOG: string[] = [
+  '[Ambas] Historial móvil corregido: el tipo de partida (Ranked, Turbo…) se ve siempre en la cabecera de cada tarjeta y el botón Parsear ya no lo tapa; las tarjetas respiran un poco más sin perder lo compacto.',
   '[Ambas] Modo celular más compacto: las tarjetas del Historial ocupan menos espacio y entran más partidas por pantalla, con el mismo criterio en Battle Report, Mis Héroes y Picks del Perfil. El diseño de PC no cambia.',
   '[Ambas] Los desplegables abren pegados a su botón en cualquier pantalla: el panel de periodo de Battle Report ya no flota desanclado sobre las tarjetas.',
   '[Ambas] Corregidos los solapes al hacer scroll en móvil: el desplegable ya no flota sobre las tarjetas, la cabecera y la barra inferior son opacas y las tarjetas ya no se desplazan bajo el dedo.',

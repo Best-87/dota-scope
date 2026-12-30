@@ -197,6 +197,21 @@ export function getLobbyTypeName(lobbyType: number): string {
 }
 
 /**
+ * Etiqueta compacta del tipo de partida para cabeceras de tarjeta:
+ * modo siempre, y lobby solo cuando aporta algo no redundante
+ * (Battle Cup, Practice…), nunca "Ranked All Pick · Ranked" ni "Turbo · Normal".
+ */
+export function formatMatchTypeLabel(gameMode: number, lobbyType: number): string {
+  const mode = getGameModeName(gameMode);
+  const lobby = getLobbyTypeName(lobbyType);
+  if (mode === 'Unknown') return lobby;
+  if (lobby === 'Normal' || lobby === 'Ranked' || lobby === mode || mode.includes(lobby)) {
+    return mode;
+  }
+  return `${mode} · ${lobby}`;
+}
+
+/**
  * Returns human-readable lane role name.
  * Example: 1 -> "Safe Lane", 2 -> "Mid Lane", 3 -> "Off Lane", 4 -> "Jungle"
  */

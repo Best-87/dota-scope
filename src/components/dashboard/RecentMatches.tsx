@@ -18,6 +18,7 @@ import {
   formatDuration,
   formatMatchDateTime,
   formatTimeAgo,
+  formatMatchTypeLabel,
   getGameModeName,
   getLobbyTypeName,
   didWin,
@@ -261,7 +262,7 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
         <>
           {/* Mobile Card View (< md) — only this list mounts on phones */}
           {isCardLayout && (
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             {visibleMatches.map((match) => {
               const won = didWin(match.player_slot, match.radiant_win);
               const radiant = isRadiant(match.player_slot);
@@ -273,7 +274,7 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
               return (
                 <div
                   key={match.match_id}
-                  className={`bg-[#100d0a]/95 border rounded-lg px-2.5 py-2 space-y-1.5 transition ${
+                  className={`bg-[#100d0a]/95 border rounded-lg px-3 py-2.5 space-y-2 transition ${
                     won ? 'border-emerald-500/25 hover:border-emerald-500/45' : 'border-rose-500/25 hover:border-rose-500/45'
                   }`}
                 >
@@ -289,14 +290,20 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
                             </span>
                           )}
                         </div>
-                        <div className="text-[10px] leading-tight text-slate-400 flex items-center gap-1 font-mono flex-wrap">
+                        <div className="text-[10.5px] leading-snug text-slate-400 flex items-center gap-x-1.5 gap-y-0.5 font-mono flex-wrap">
                           <span className={radiant ? 'text-emerald-400 font-semibold' : 'text-rose-400 font-semibold'}>
                             {radiant ? 'Radiant' : 'Dire'}
                           </span>
                           <span>•</span>
-                          <span className="flex items-center gap-1 text-slate-300">
+                          <span className="flex items-center gap-1 text-slate-300 whitespace-nowrap">
                             <Calendar className="w-3 h-3 text-amber-500/80" />
                             {formatMatchDateTime(match.start_time)}
+                          </span>
+                          <span>•</span>
+                          {/* Tipo de partida en cabecera: visible siempre,
+                              ningún botón lo tapa ni lo trunca. */}
+                          <span className="font-semibold text-amber-200/90 whitespace-nowrap">
+                            {formatMatchTypeLabel(match.game_mode, match.lobby_type)}
                           </span>
                         </div>
                       </div>
@@ -319,14 +326,13 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 rounded-md bg-[#171310] border border-white/[0.04] px-2 py-1">
-                    <span className="text-[11px] font-mono truncate">
+                  <div className="flex items-center justify-between gap-2 rounded-md bg-[#171310] border border-white/[0.04] px-2.5 py-1.5">
+                    <span className="text-[11.5px] font-mono whitespace-nowrap">
                       <span className="font-bold text-slate-100">{match.kills}/{match.deaths}/{match.assists}</span>
                       <span className="text-slate-500"> KDA · </span>
                       <span className="font-bold text-amber-400">{match.gold_per_min}</span>
                       <span className="text-cyan-400">/{match.xp_per_min}</span>
-                      <span className="text-slate-500"> · {formatDuration(match.duration)} · </span>
-                      <span className="text-slate-400">{getGameModeName(match.game_mode)}</span>
+                      <span className="text-slate-500"> · {formatDuration(match.duration)}</span>
                     </span>
                     <div className="flex items-center gap-1.5 flex-shrink-0">
                       {renderParseButton(match.match_id, isParsed)}
