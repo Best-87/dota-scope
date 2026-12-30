@@ -41,7 +41,7 @@ const AnalysisPage = React.lazy(() => import('./AnalysisPage'));
 import { useConstants } from '../hooks/useConstants';
 import { heroPositionLabel } from '../utils/positionDetector';
 import { aggregatePeriod } from '../utils/last7Days';
-import { shareMatchCard } from '../utils/shareMatchCard';
+import { prewarmMatchCard, shareMatchCard, type MatchCardData } from '../utils/shareMatchCard';
 import { isNativeApp } from '../native/push';
 import { shareCardImageNative } from '../native/shareCard';
 import { fetchHeroesWithFallback, inPeriod, periodLabel, type PeriodDays } from '../utils/periodFallback';
@@ -574,36 +574,44 @@ export const ProfilePage: React.FC = () => {
               summaryText = parts.join(' · ');
             }
 
+            const shareCardData: MatchCardData = {
+              matchId: lastMatch.match_id,
+              heroName,
+              won: lastMatchWon,
+              modeLabel,
+              headline,
+              summary: summaryText,
+              kills: lastMatch.kills,
+              deaths: lastMatch.deaths,
+              assists: lastMatch.assists,
+              durationLabel: formatDuration(lastMatch.duration),
+              gpm: lastMatch.gold_per_min,
+              xpm: lastMatch.xp_per_min,
+              isMvp: isLastMatchMvp,
+              dateLabel: lastMatch.start_time > 0 ? formatRelativeDayTime(lastMatch.start_time) : 'hoy',
+              heroArtUrl: showcaseUrl,
+              profileName: (player as any)?.profile?.personaname || null,
+            };
+            // Imagen lista antes del tap: arte + canvas + PNG en segundo
+            // plano al mostrar la tarjeta; compartir solo abre el selector.
+            prewarmMatchCard(shareCardData);
+
             const handleShareMatch = async () => {
               // Compartir la tarjeta como foto: en el APK abre el selector
               // nativo (plugin ShareCard); en web, Web Share con archivo.
               // Feedback visible siempre; solo cancelar es silencioso.
               if (shareBusy) return;
               setShareBusy(true);
-              setShareFeedback(null);
+              // Feedback inmediato: nunca parece colgado mientras prepara.
+              setShareFeedback('Preparando imagen…');
               try {
-                const mode = await shareMatchCard({
-                  matchId: lastMatch.match_id,
-                  heroName,
-                  won: lastMatchWon,
-                  modeLabel,
-                  headline,
-                  summary: summaryText,
-                  kills: lastMatch.kills,
-                  deaths: lastMatch.deaths,
-                  assists: lastMatch.assists,
-                  durationLabel: formatDuration(lastMatch.duration),
-                  gpm: lastMatch.gold_per_min,
-                  xpm: lastMatch.xp_per_min,
-                  isMvp: isLastMatchMvp,
-                  dateLabel: lastMatch.start_time > 0 ? formatRelativeDayTime(lastMatch.start_time) : 'hoy',
-                  heroArtUrl: showcaseUrl,
-                  profileName: (player as any)?.profile?.personaname || null,
-                }, {
+                const mode = await shareMatchCard(shareCardData, {
                   native: isNativeApp(),
                   nativeShareImage: shareCardImageNative,
                 });
-                if (mode === 'needs-apk') {
+                if (mode === 'native' || mode === 'file' || mode === 'text') {
+                  setShareFeedback(null);
+                } else if (mode === 'needs-apk') {
                   setShareCopied(true);
                   setShareFeedback('Para compartir la foto hace falta actualizar la app (APK nueva). Te copié el texto con el enlace.');
                   setTimeout(() => { setShareCopied(false); setShareFeedback(null); }, 6000);
@@ -748,9 +756,12 @@ export const ProfilePage: React.FC = () => {
                     disabled={shareBusy}
                     title="Compartir tarjeta como imagen"
                     aria-label="Compartir partida"
+                    aria-busy={shareBusy}
                     className="w-11 h-11 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-slate-200 flex items-center justify-center transition flex-shrink-0"
                   >
-                    {shareCopied ? <Check className="w-4 h-4 text-emerald-400" /> : <Share2 className="w-4 h-4" />}
+                    {shareBusy ? (
+                      <span className="w-4 h-4 rounded-full border-2 border-slate-500 border-t-slate-100 animate-spin" aria-hidden="true" />
+                    ) : shareCopied ? <Check className="w-4 h-4 text-emerald-400" /> : <Share2 className="w-4 h-4" />}
                   </button>
                 </div>
                 {shareFeedback && (

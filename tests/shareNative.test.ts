@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  heroArtProxyUrl,
   isSharePluginMissingError,
   shareMatchCard,
   type MatchCardData,
@@ -99,4 +100,12 @@ test('web sin Web Share: descarga + copiar, como antes (sin tocar la vía nativa
   });
   assert.equal(mode, 'download');
   if (copied) assert.doesNotMatch(copied, /localhost/);
+});
+
+test('arte de la tarjeta: proxy ligero WebP 480, no PNG 800', () => {
+  const url = heroArtProxyUrl('https://cdn.cloudflare.steamstatic.com/apps/dota2/videos/dota_react/heroes/renders/chaos_knight.png');
+  assert.match(url, /images\.weserv\.nl/);
+  assert.match(url, /w=480/);
+  assert.match(url, /output=webp/);
+  assert.doesNotMatch(url, /output=png|w=800/);
 });
