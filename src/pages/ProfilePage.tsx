@@ -418,7 +418,7 @@ export const ProfilePage: React.FC = () => {
                   </button>
                 </div>
 
-                <div className="rounded-[22px] border border-[#D6AD55]/25 bg-[#100E0B] px-5 py-5 lg:px-7 lg:py-6 shadow-[0_18px_45px_rgba(0,0,0,0.35)]">
+                <div className="df-card px-5 py-5 lg:px-7 lg:py-6">
                   <div className="flex items-center justify-between gap-4">
                     <div className="flex items-center gap-4 min-w-0">
                       {player?.profile?.avatarfull && (
@@ -431,6 +431,10 @@ export const ProfilePage: React.FC = () => {
                         </div>
                         <div className="text-[15px] lg:text-base font-extrabold text-[#E08A4C] mt-1">
                           {getRankName(player?.rank_tier ?? null)}{player?.leaderboard_rank ? <span className="text-xs font-mono text-[#A6A09A]"> · Top #{player.leaderboard_rank}</span> : null}
+                        </div>
+                        <div className="inline-flex items-center gap-1.5 mt-2 px-2.5 py-1 rounded-full bg-[#D6AD55]/12 border border-[#D6AD55]/30 text-[11px] font-bold text-[#ECCA7D]">
+                          <Flame className="w-3.5 h-3.5" />
+                          Racha diaria: {dailyStreak} {dailyStreak === 1 ? 'día' : 'días'}
                         </div>
                       </div>
                     </div>
@@ -673,7 +677,7 @@ export const ProfilePage: React.FC = () => {
                     </>
                   )}
                   {isRecentMatch && (
-                    <span className="px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/35 text-sky-300 font-bold text-[10px]">
+                    <span className="px-2 py-0.5 rounded-full bg-[#D6AD55]/20 border border-[#D6AD55]/40 text-[#ECCA7D] font-bold text-[10px]">
                       NUEVA
                     </span>
                   )}
@@ -769,7 +773,7 @@ export const ProfilePage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => navigate(`/match/${lastMatch.match_id}`)}
-                    className="flex-1 flex items-center justify-center gap-2 min-h-[44px] py-2.5 px-4 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-black text-sm transition shadow-md"
+                    className="flex-1 flex items-center justify-center gap-2 min-h-[44px] py-2.5 px-4 rounded-xl bg-[#D6AD55] hover:bg-[#ECCA7D] text-[#1A1408] font-black text-sm transition shadow-md"
                   >
                     <span>{lastMatchWon ? 'Ver análisis de la victoria' : 'Ver por qué perdiste'}</span>
                     <ArrowRight className="w-4 h-4" />
@@ -822,16 +826,6 @@ export const ProfilePage: React.FC = () => {
             );
           })()}
 
-          {/* Daily Streak Banner */}
-          <div className="order-4 bg-gradient-to-r from-[#D6AD55]/12 via-[#171310] to-[#100d0a] border border-[#D6AD55]/30 rounded-2xl px-4 py-2.5 lg:px-5 lg:py-3.5 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <span className="text-lg font-black font-mono text-amber-400">{dailyStreak}</span>
-              <span className="text-sm font-bold text-slate-200">
-                Racha diaria: {dailyStreak} {dailyStreak === 1 ? 'día' : 'días'}
-              </span>
-            </div>
-            <Flame className="w-5 h-5 text-amber-400" />
-          </div>
 
           {/* Picks de Hoy & Pool Personal: una tarjeta, selector en móvil, dos columnas en PC. Periodo 30 días con respaldo progresivo. */}
           {(todaysPicks.length > 0 || heroPool.keep.length > 0 || heroPool.practice.length > 0 || heroPool.avoid.length > 0) && (() => {
@@ -964,7 +958,7 @@ export const ProfilePage: React.FC = () => {
                       aria-pressed={chartMode === mode.id}
                       className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                         chartMode === mode.id
-                          ? 'bg-sky-500 text-slate-950 font-black shadow-sm'
+                          ? 'bg-[#D6AD55] text-[#1A1408] font-black shadow-sm'
                           : 'text-slate-400 hover:text-white'
                       }`}
                     >
@@ -1078,15 +1072,12 @@ export const ProfilePage: React.FC = () => {
                 </div>
               )}
               </div>
-            </div>
-          </div>
-
           {/* Racha de Resultados (últimas 20 partidas) + Balance V/D + Tilt Detector */}
           {matches.length > 0 && (
-            <div className="order-7 df-card rounded-2xl p-4 lg:p-5 shadow-xl space-y-3">
+            <div className="mt-4 pt-3 border-t border-white/[0.07] space-y-2">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2.5 flex-wrap">
-                  <h2 className="text-base font-black text-white tracking-tight">Racha de Resultados</h2>
+                  <h3 className="text-sm font-black text-white tracking-tight">Racha de Resultados</h3>
                   <div className="flex items-center gap-0.5 bg-[#0d0b09] p-1 rounded-xl border border-white/[0.08]">
                     {(
                       [
@@ -1101,7 +1092,7 @@ export const ProfilePage: React.FC = () => {
                         onClick={() => setStreakMode(mode.id)}
                         className={`px-2 py-0.5 rounded-lg text-[11px] font-semibold transition-all ${
                           streakMode === mode.id
-                            ? 'bg-sky-500 text-slate-950 font-black shadow-sm'
+                            ? 'bg-[#D6AD55] text-[#1A1408] font-black shadow-sm'
                             : 'text-slate-400 hover:text-white'
                         }`}
                       >
@@ -1139,7 +1130,7 @@ export const ProfilePage: React.FC = () => {
                 {resultStreak.pills.map((won, i) => (
                   <div
                     key={i}
-                    className={`w-7 h-7 rounded-lg flex items-center justify-center text-[11px] font-black border ${
+                    className={`w-6 h-6 rounded-md flex items-center justify-center text-[11px] font-black border ${
                       won
                         ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
                         : 'bg-rose-500/15 border-rose-500/40 text-rose-300'
@@ -1164,14 +1155,11 @@ export const ProfilePage: React.FC = () => {
                     </span>
                   ) : null}
                 </div>
-                <span className="text-slate-400">
-                  Balance: <strong className="text-emerald-400">{resultStreak.wins} victorias</strong> · <strong className="text-rose-400">{resultStreak.losses} derrotas</strong>
-                </span>
               </div>
 
               {/* Banner de tilt si ≥5 derrotas consecutivas */}
               {resultStreak.tilt && (
-                <div className="flex items-start gap-3 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3">
+                <div className="flex items-start gap-3 bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2">
                   <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
                   <div>
                     <p className="text-sm font-black text-amber-300">
@@ -1187,6 +1175,9 @@ export const ProfilePage: React.FC = () => {
               )}
             </div>
           )}
+
+            </div>
+          </div>
 
           {/* Matchups: Nemesis & Prey */}
           <div className="order-8"><React.Suspense fallback={<Loading message="Cargando…" size="md" />}><NemesisAndPrey accountId={accountId}  /></React.Suspense></div>
