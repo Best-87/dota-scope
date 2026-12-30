@@ -210,30 +210,40 @@ export class MatchPollerEngine {
         this.deps.syncSw(exec.accountId, state);
         return;
       }
+      // Emisiones de este ciclo: se marca y se PERSISTE el estado antes de
+      // cualquier callback. Antes el guardado iba tras el await de rango;
+      // cerrar la app o cambiar de cuenta en ese hueco perdía la marca y la
+      // partida volvía como nueva al reabrir (Silencer 29/12, otra vez el
+      // 30/12 tras OTA/APK nuevo).
+      const emitNew: RecentMatch[] = [];
+      const emitParsed: RecentMatch[] = [];
       if (state.lastMatchId !== null && newest.match_id > state.lastMatchId) {
-        // Dedupe persistente por partida: una ya avisada nunca vuelve como
-        // nueva al reabrir, cambiar de cuenta o actualizar (30/12: Silencer
-        // de ayer re-notificada). Se marca antes del callback.
         state.notifiedMatchIds = state.notifiedMatchIds || [];
         matches.filter((m) => m.match_id > (state.lastMatchId ?? 0) && fresh(m))
           .forEach((m) => {
             if (state.notifiedMatchIds!.includes(m.match_id)) return;
             state.notifiedMatchIds!.push(m.match_id);
-            if (this.isCurrent(exec)) exec.callbacks.onNewMatch(m);
+            emitNew.push(m);
           });
       }
-
-      // Detect newly parsed matches (version > 0 means parsed by OpenDota)
       matches.slice(0, 10).forEach((m) => {
         const isParsed = typeof m.version === 'number' && m.version > 0;
         if (isParsed && !state.knownParsed.includes(m.match_id)) {
           state.knownParsed.push(m.match_id);
-          if (fresh(m) && this.isCurrent(exec)) exec.callbacks.onMatchParsed(m);
+          if (fresh(m)) emitParsed.push(m);
         }
       });
+      state.lastMatchId = Math.max(state.lastMatchId ?? 0, newest.match_id);
+      state.lastChecked = now;
+      this.deps.saveState(exec.accountId, state);
+      this.deps.syncSw(exec.accountId, state);
+      if (this.isCurrent(exec)) {
+        emitNew.forEach((m) => exec.callbacks.onNewMatch(m));
+        emitParsed.forEach((m) => exec.callbacks.onMatchParsed(m));
+      }
 
       // Cambio de rango: solo tras partida nueva o cada 30 min.
-      const hadNew = state.lastMatchId !== null && newest.match_id > state.lastMatchId;
+      const hadNew = emitNew.length > 0;
       if (hadNew || now - (state.lastRankCheckAt || 0) > 30 * 60 * 1000) try {
         state.lastRankCheckAt = now;
         const rank = await this.deps.fetchRankTier(exec.accountId);
@@ -280,6 +290,7 @@ export class MatchPollerEngine {
         const matches = await this.deps.fetchRecent(exec.accountId);
         if (!this.isCurrent(exec) || !Array.isArray(matches)) return;
         state.lastMatchId = matches[0]?.match_id ?? null;
+        state.notifiedMatchIds = matches.slice(0, 10).map((m) => m.match_id);
         matches.slice(0, 10).forEach((m) => {
           const isParsed = typeof m.version === 'number' && m.version > 0;
           if (isParsed && !state.knownParsed.includes(m.match_id)) {

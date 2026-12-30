@@ -1,6 +1,7 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.60';
+export const APP_VERSION = '1.8.61';
 export const APP_CHANGELOG: string[] = [
+  '[Ambas] Una partida ya notificada nunca vuelve a aparecer como nueva: al actualizar se siembra el registro desde la bandeja existente, el aviso se marca antes de emitirse y los duplicados viejos se limpian conservando su fecha real.',
   '[Android] Compartir la tarjeta de Última Partida en la app ahora abre el selector de Android con la foto (WhatsApp y demás), en vez de solo copiar el texto. Requiere instalar la APK nueva; con la APK vieja la app avisa y copia el texto con el enlace.',
   '[Android] Notificación de partida completa de verdad: si Steam tarda en dar el K/D/A y el resultado, el aviso espera hasta una hora reintentando y completa los datos con OpenDota antes de salir; ya no llega sin información, y una partida ya notificada nunca vuelve a aparecer como nueva. Al tocarla abre esa partida, también si estaba cerrada y es de un amigo.',
   '[Ambas] Compartir la tarjeta de Última Partida ahora comparte la tarjeta como imagen: arte del héroe, victoria/derrota, K/D/A, duración y análisis, con enlace público. Fuera el texto con enlace localhost.',
