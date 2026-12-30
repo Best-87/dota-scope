@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(SoundPickerPlugin.class);
+        registerPlugin(ShareCardPlugin.class);
         super.onCreate(savedInstanceState);
         // Barras del sistema en el color de la app (negro cálido), iconos claros.
         int appColor = Color.parseColor("#0A0908");

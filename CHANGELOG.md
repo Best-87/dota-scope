@@ -4,6 +4,10 @@ Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más r
 
 **Plataforma de cada nota (obligatorio):** `[Web]` = solo navegador/PWA (PC y móvil web), `[Android]` = solo APK Android (incluye push/servidor para la APK), `[Ambas]` = Web y Android. Toda nota nueva debe empezar con una de estas tres etiquetas; si un cambio mezcla plataformas, se divide en notas separadas.
 
+## 1.8.60 — 2026-12-30
+
+- [Android] Compartir la tarjeta de Última Partida en la app ahora abre el selector de Android con la foto (WhatsApp y demás), en vez de solo copiar el texto: plugin nativo propio ShareCard (ACTION_SEND image/png con FileProvider), sin dependencias nuevas. Requiere instalar la APK nueva (versionCode 15, firma estable, instala encima); con la APK vieja y esta OTA, la app avisa de que hace falta actualizar y copia el texto con el enlace público como último recurso. Web/PC igual que antes.
+
 ## 1.8.59 — 2026-12-30
 
 - [Android] Notificación de partida completa de verdad: si Steam tarda en dar el K/D/A y el resultado, el aviso espera hasta una hora reintentando y completa los datos con OpenDota antes de salir; ya no llega sin información, y una partida ya notificada nunca vuelve a aparecer como nueva. Al tocarla abre esa partida, también si estaba cerrada y es de un amigo.

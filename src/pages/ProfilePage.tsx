@@ -42,6 +42,8 @@ import { useConstants } from '../hooks/useConstants';
 import { heroPositionLabel } from '../utils/positionDetector';
 import { aggregatePeriod } from '../utils/last7Days';
 import { shareMatchCard } from '../utils/shareMatchCard';
+import { isNativeApp } from '../native/push';
+import { shareCardImageNative } from '../native/shareCard';
 import { fetchHeroesWithFallback, inPeriod, periodLabel, type PeriodDays } from '../utils/periodFallback';
 
 export const ProfilePage: React.FC = () => {
@@ -86,6 +88,7 @@ export const ProfilePage: React.FC = () => {
   const [lastMatchDetail, setLastMatchDetail] = useState<MatchDetail | null>(null);
   const [shareCopied, setShareCopied] = useState(false);
   const [shareBusy, setShareBusy] = useState(false);
+  const [shareFeedback, setShareFeedback] = useState<string | null>(null);
 
   const latestMatchId = matches[0]?.match_id ?? null;
 
@@ -572,10 +575,12 @@ export const ProfilePage: React.FC = () => {
             }
 
             const handleShareMatch = async () => {
-              // Compartir la tarjeta como imagen PNG (arte, resultado, KDA,
-              // análisis) con enlace público; nunca localhost.
+              // Compartir la tarjeta como foto: en el APK abre el selector
+              // nativo (plugin ShareCard); en web, Web Share con archivo.
+              // Feedback visible siempre; solo cancelar es silencioso.
               if (shareBusy) return;
               setShareBusy(true);
+              setShareFeedback(null);
               try {
                 const mode = await shareMatchCard({
                   matchId: lastMatch.match_id,
@@ -594,13 +599,25 @@ export const ProfilePage: React.FC = () => {
                   dateLabel: lastMatch.start_time > 0 ? formatRelativeDayTime(lastMatch.start_time) : 'hoy',
                   heroArtUrl: showcaseUrl,
                   profileName: (player as any)?.profile?.personaname || null,
+                }, {
+                  native: isNativeApp(),
+                  nativeShareImage: shareCardImageNative,
                 });
-                if (mode === 'download') {
+                if (mode === 'needs-apk') {
                   setShareCopied(true);
-                  setTimeout(() => setShareCopied(false), 2000);
+                  setShareFeedback('Para compartir la foto hace falta actualizar la app (APK nueva). Te copié el texto con el enlace.');
+                  setTimeout(() => { setShareCopied(false); setShareFeedback(null); }, 6000);
+                } else if (mode === 'download') {
+                  setShareCopied(true);
+                  setShareFeedback('Imagen descargada y texto copiado.');
+                  setTimeout(() => { setShareCopied(false); setShareFeedback(null); }, 4000);
                 }
-              } catch {
-                // Diálogo de compartir cancelado: silencio.
+              } catch (err) {
+                const name = (err as { name?: string } | null)?.name;
+                if (name !== 'AbortError') {
+                  setShareFeedback('No se pudo compartir la tarjeta. Inténtalo de nuevo.');
+                  setTimeout(() => setShareFeedback(null), 6000);
+                }
               } finally {
                 setShareBusy(false);
               }
@@ -736,6 +753,11 @@ export const ProfilePage: React.FC = () => {
                     {shareCopied ? <Check className="w-4 h-4 text-emerald-400" /> : <Share2 className="w-4 h-4" />}
                   </button>
                 </div>
+                {shareFeedback && (
+                  <p role="status" className="mt-2 text-xs font-semibold text-amber-200/90 leading-snug">
+                    {shareFeedback}
+                  </p>
+                )}
 
                 {/* Opposing Lineup Bar (when real match players are loaded) */}
                 {enemyHeroes.length > 0 && (

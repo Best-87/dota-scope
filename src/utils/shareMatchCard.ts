@@ -43,7 +43,7 @@ export function shareMatchText(data: MatchCardData): string {
   return `DotaScope — ${data.heroName} (${data.won ? 'Victoria' : 'Derrota'} ${data.kills}/${data.deaths}/${data.assists}${farm ? ` · ${farm}` : ''}${mvp}) en #${data.matchId} ${publicMatchUrl(data.matchId)}`;
 }
 
-export type ShareMode = 'file' | 'text' | 'download';
+export type ShareMode = 'native' | 'file' | 'text' | 'download' | 'needs-apk';
 export function chooseShareMode(opts: {
   canShareFiles: boolean;
   hasShare: boolean;
@@ -51,6 +51,36 @@ export function chooseShareMode(opts: {
   if (opts.canShareFiles) return 'file';
   if (opts.hasShare) return 'text';
   return 'download';
+}
+
+/**
+ * ¿El error es «el plugin nativo no existe en este APK»? Pasa cuando la OTA
+ * nueva corre sobre un APK viejo sin ShareCard: hay que avisar de que hace
+ * falta actualizar la app, no copiar texto en silencio.
+ */
+export function isSharePluginMissingError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const e = err as { code?: unknown; message?: unknown };
+  if (e.code === 'UNIMPLEMENTED' || e.code === 'SHARE_PLUGIN_MISSING') return true;
+  const msg = String(e.message || '');
+  return /not implemented|unimplemented|plugin.*(not found|not available|missing)|ShareCard/i.test(msg)
+    && /not|missing|unimplemented/i.test(msg);
+}
+
+export interface NativeShareImageOpts {
+  fileName: string;
+  text: string;
+  title: string;
+}
+
+export interface ShareDeps {
+  /** true dentro del APK (Capacitor). En nativo manda el plugin ShareCard. */
+  native?: boolean;
+  /** Abre el selector nativo con la foto (src/native/shareCard.ts). */
+  nativeShareImage?: (blob: Blob, opts: NativeShareImageOpts) => Promise<void>;
+  copyText?: (text: string) => Promise<void>;
+  /** Inyectable para tests; por defecto genera el PNG en canvas. */
+  generatePng?: (data: MatchCardData) => Promise<Blob>;
 }
 
 /** Líneas de texto de la tarjeta (testeable sin canvas). */
@@ -273,42 +303,76 @@ export async function generateMatchCardPng(data: MatchCardData): Promise<Blob> {
 }
 
 /**
- * Comparte la tarjeta como imagen. Android/WebView y web modernos:
- * Web Share con archivo (WhatsApp recibe la foto). Si no, compartir texto
- * con enlace público; en último caso descargar el PNG y copiar el texto.
+ * Comparte la tarjeta como imagen.
+ * - APK (nativo): plugin ShareCard abre el selector de Android con la foto
+ *   (el WebView no expone navigator.share). Si el APK es viejo y no trae el
+ *   plugin, devuelve 'needs-apk' tras copiar el texto como último recurso,
+ *   para que la UI avise de que hay que actualizar la app.
+ * - Web/PC: Web Share con archivo; si no, texto con enlace público; en
+ *   último caso descargar el PNG y copiar el texto.
+ * Los fallos reales lanzan (la UI muestra feedback); solo la cancelación
+ * del usuario (AbortError) es silenciosa, y eso lo decide la UI.
  */
-export async function shareMatchCard(data: MatchCardData): Promise<ShareMode> {
+export async function shareMatchCard(data: MatchCardData, deps: ShareDeps = {}): Promise<ShareMode> {
   const text = shareMatchText(data);
   const url = publicMatchUrl(data.matchId);
-  const blob = await generateMatchCardPng(data).catch(() => null);
-  const file = blob
-    ? new File([blob], `dotascope-partida-${data.matchId}.png`, { type: 'image/png' })
-    : null;
+  const title = `Partida #${data.matchId}`;
+  const fileName = `dotascope-partida-${data.matchId}.png`;
+  const generate = deps.generatePng || generateMatchCardPng;
+
+  if (deps.native) {
+    const blob = await generate(data);
+    if (!deps.nativeShareImage) {
+      await copyShareText(text, deps);
+      return 'needs-apk';
+    }
+    try {
+      await deps.nativeShareImage(blob, { fileName, text, title });
+      return 'native';
+    } catch (err) {
+      if (isSharePluginMissingError(err)) {
+        await copyShareText(text, deps);
+        return 'needs-apk';
+      }
+      throw err;
+    }
+  }
+
+  const blob = await generate(data).catch(() => null);
+  const file = blob ? new File([blob], fileName, { type: 'image/png' }) : null;
   const nav = typeof navigator !== 'undefined' ? navigator : undefined;
   const canShareFiles = Boolean(
     file && nav?.canShare && nav.canShare({ files: [file] } as ShareData),
   );
   const mode = chooseShareMode({ canShareFiles, hasShare: Boolean(nav?.share) });
   if (mode === 'file' && file && nav?.share) {
-    await nav.share({ files: [file], text, title: `Partida #${data.matchId}` } as ShareData);
+    await nav.share({ files: [file], text, title } as ShareData);
     return 'file';
   }
   if (mode === 'text' && nav?.share) {
-    await nav.share({ title: `Partida #${data.matchId}`, text, url });
+    await nav.share({ title, text, url });
     return 'text';
   }
   if (blob) {
     const objectUrl = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = objectUrl;
-    a.download = `dotascope-partida-${data.matchId}.png`;
+    a.download = fileName;
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(objectUrl), 4000);
   }
-  try {
-    await nav?.clipboard?.writeText(text);
-  } catch {}
+  await copyShareText(text, deps);
   return 'download';
+}
+
+async function copyShareText(text: string, deps: ShareDeps): Promise<void> {
+  try {
+    if (deps.copyText) {
+      await deps.copyText(text);
+    } else if (typeof navigator !== 'undefined') {
+      await navigator.clipboard?.writeText(text);
+    }
+  } catch { /* copiar es el último recurso; el modo ya lo declara */ }
 }
