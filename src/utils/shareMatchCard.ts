@@ -21,13 +21,23 @@ export interface MatchCardData {
   deaths: number;
   assists: number;
   durationLabel: string;
+  gpm?: number | null;
+  xpm?: number | null;
   dateLabel: string;
   heroArtUrl?: string | null;
   profileName?: string | null;
 }
 
+function validPerMin(v?: number | null): v is number {
+  return typeof v === 'number' && Number.isFinite(v) && v > 0;
+}
+
 export function shareMatchText(data: MatchCardData): string {
-  return `DotaScope — ${data.heroName} (${data.won ? 'Victoria' : 'Derrota'} ${data.kills}/${data.deaths}/${data.assists}) en #${data.matchId} ${publicMatchUrl(data.matchId)}`;
+  const farm = [
+    validPerMin(data.gpm) ? `GPM ${Math.round(data.gpm)}` : '',
+    validPerMin(data.xpm) ? `XPM ${Math.round(data.xpm)}` : '',
+  ].filter(Boolean).join(' · ');
+  return `DotaScope — ${data.heroName} (${data.won ? 'Victoria' : 'Derrota'} ${data.kills}/${data.deaths}/${data.assists}${farm ? ` · ${farm}` : ''}) en #${data.matchId} ${publicMatchUrl(data.matchId)}`;
 }
 
 export type ShareMode = 'file' | 'text' | 'download';
@@ -47,7 +57,7 @@ export function matchCardLines(data: MatchCardData): string[] {
     `${data.won ? 'VICTORIA' : 'DERROTA'}  ${data.heroName}  ${data.modeLabel}`,
     data.headline,
     data.summary,
-    `BAJAS ${data.kills} · MUERTES ${data.deaths} · ASISTENCIAS ${data.assists} · DURACIÓN ${data.durationLabel}`,
+    `BAJAS ${data.kills} · MUERTES ${data.deaths} · ASISTENCIAS ${data.assists}${validPerMin(data.gpm) ? ` · GPM ${Math.round(data.gpm)}` : ''}${validPerMin(data.xpm) ? ` · XPM ${Math.round(data.xpm)}` : ''} · DURACIÓN ${data.durationLabel}`,
     `DotaScope · ${publicMatchUrl(data.matchId)}`,
   ].filter(Boolean);
 }
@@ -175,16 +185,19 @@ export function drawMatchCard(
     ['BAJAS', String(data.kills), '#ffffff'],
     ['MUERTES', String(data.deaths), '#fb7185'],
     ['ASISTENCIAS', String(data.assists), '#ffffff'],
+    ...(validPerMin(data.gpm) ? [['GPM', String(Math.round(data.gpm)), '#fbbf24'] as [string, string, string]] : []),
+    ...(validPerMin(data.xpm) ? [['XPM', String(Math.round(data.xpm)), '#38bdf8'] as [string, string, string]] : []),
     ['DURACIÓN', data.durationLabel, '#f5f5f4'],
   ];
-  const colW = (size - left * 2) / 4;
+  const colW = (size - left * 2) / stats.length;
+  const compact = stats.length > 4;
   stats.forEach(([label, value, color], i) => {
     const x = left + i * colW;
     ctx.fillStyle = '#78716c';
-    ctx.font = '700 26px system-ui, sans-serif';
+    ctx.font = `700 ${compact ? 22 : 26}px system-ui, sans-serif`;
     ctx.fillText(label, x, statsY);
     ctx.fillStyle = color;
-    ctx.font = '900 62px system-ui, sans-serif';
+    ctx.font = `900 ${compact ? 52 : 62}px system-ui, sans-serif`;
     ctx.fillText(value, x, statsY + 72);
   });
 

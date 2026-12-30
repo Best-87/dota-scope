@@ -67,6 +67,8 @@ const card: MatchCardData = {
   deaths: 13,
   assists: 2,
   durationLabel: '35:22',
+  gpm: 412,
+  xpm: 538,
   dateLabel: 'Hoy 08:41',
   profileName: 'XTM',
 };
@@ -74,11 +76,14 @@ const card: MatchCardData = {
 test('compartir: enlace público real, nunca localhost', () => {
   assert.equal(publicMatchUrl(9180132184), 'https://best-87.github.io/dota-scope/#/match/9180132184');
   const text = shareMatchText(card);
-  assert.match(text, /Chaos Knight \(Derrota 8\/13\/2\)/);
+  assert.match(text, /Chaos Knight \(Derrota 8\/13\/2 · GPM 412 · XPM 538\)/);
   assert.doesNotMatch(text, /localhost/);
   const lines = matchCardLines(card).join('\n');
   assert.match(lines, /DERROTA {2}Chaos Knight {2}Ranked/);
-  assert.match(lines, /BAJAS 8 · MUERTES 13 · ASISTENCIAS 2 · DURACIÓN 35:22/);
+  assert.match(lines, /BAJAS 8 · MUERTES 13 · ASISTENCIAS 2 · GPM 412 · XPM 538 · DURACIÓN 35:22/);
+  assert.match(text, /GPM 412 · XPM 538/);
+  const sinFarm = matchCardLines({ ...card, gpm: null, xpm: 0 }).join('\n');
+  assert.doesNotMatch(sinFarm, /GPM|XPM/);
   assert.doesNotMatch(lines, /localhost/);
 });
 

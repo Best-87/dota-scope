@@ -588,6 +588,8 @@ export const ProfilePage: React.FC = () => {
                   deaths: lastMatch.deaths,
                   assists: lastMatch.assists,
                   durationLabel: formatDuration(lastMatch.duration),
+                  gpm: lastMatch.gold_per_min,
+                  xpm: lastMatch.xp_per_min,
                   dateLabel: lastMatch.start_time > 0 ? formatRelativeDayTime(lastMatch.start_time) : 'hoy',
                   heroArtUrl: showcaseUrl,
                   profileName: (player as any)?.profile?.personaname || null,

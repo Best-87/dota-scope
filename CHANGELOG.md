@@ -7,7 +7,7 @@ Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más r
 ## 1.8.59 — 2026-12-30
 
 - [Android] Notificación de partida completa de verdad: si Steam tarda en dar el K/D/A y el resultado, el aviso espera hasta una hora reintentando y completa los datos con OpenDota antes de salir; ya no llega sin información, y una partida ya notificada nunca vuelve a aparecer como nueva. Al tocarla abre esa partida, también si estaba cerrada y es de un amigo.
-- [Ambas] Compartir la tarjeta de Última Partida ahora comparte la tarjeta como imagen: arte del héroe, victoria/derrota, K/D/A, duración y análisis, con enlace público. Fuera el texto con enlace localhost.
+- [Ambas] Compartir la tarjeta de Última Partida ahora comparte la tarjeta como imagen: arte del héroe, victoria/derrota, K/D/A, GPM, XPM, duración y análisis, con enlace público. Fuera el texto con enlace localhost.
 
 ## 1.8.58 — 2026-12-30
 
