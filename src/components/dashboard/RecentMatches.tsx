@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   Clock,
   Calendar,
@@ -46,6 +46,7 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
   onLoadMore,
   loadingMore = false,
 }) => {
+  const navigate = useNavigate();
   const { getHeroName } = useConstants();
   const { sendNotification, currentAccountId } = useNotifications();
   const [filter, setFilter] = useState<'all' | 'win' | 'loss'>('all');
@@ -154,7 +155,11 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
     return (
       <button
         type="button"
-        onClick={() => handleRequestParse(matchId)}
+        onClick={(e) => {
+          // Parsear no navega: la tarjeta entera abre la partida.
+          e.stopPropagation();
+          void handleRequestParse(matchId);
+        }}
         disabled={isBusy}
         title="Solicitar parseo de replay a OpenDota"
         className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-lg border transition-all ${
@@ -274,7 +279,17 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
               return (
                 <div
                   key={match.match_id}
-                  className={`bg-[#100d0a]/95 border rounded-lg px-3 py-2.5 space-y-2 transition ${
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Abrir partida con ${heroName}`}
+                  onClick={() => navigate(`/match/${match.match_id}`)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      navigate(`/match/${match.match_id}`);
+                    }
+                  }}
+                  className={`bg-[#100d0a]/95 border rounded-lg px-3 py-2.5 space-y-2 transition cursor-pointer ${
                     won ? 'border-emerald-500/25 hover:border-emerald-500/45' : 'border-rose-500/25 hover:border-rose-500/45'
                   }`}
                 >
@@ -336,13 +351,7 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
                     </span>
                     <div className="flex items-center gap-1.5 flex-shrink-0">
                       {renderParseButton(match.match_id, isParsed)}
-                      <Link
-                        to={`/match/${match.match_id}`}
-                        className="inline-flex items-center gap-0.5 text-[11px] font-bold px-2.5 py-1 rounded-lg df-btn-gold transition shadow-md shadow-red-950/40"
-                      >
-                        <span>Ver</span>
-                        <ChevronRight className="w-3 h-3" />
-                      </Link>
+                      <ChevronRight className="w-4 h-4 text-amber-500/70" aria-hidden="true" />
                     </div>
                   </div>
                 </div>
@@ -371,11 +380,16 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
                   const won = didWin(match.player_slot, match.radiant_win);
                   const radiant = isRadiant(match.player_slot);
                   const heroName = getHeroName(match.hero_id);
+                  const isParsed =
+                    Boolean(match.version != null && match.version > 0) ||
+                    parseStates[match.match_id] === 'parsed';
 
                   return (
                     <tr
                       key={match.match_id}
-                      className="group"
+                      className="group cursor-pointer"
+                      onClick={() => navigate(`/match/${match.match_id}`)}
+                      title={`Abrir partida con ${heroName}`}
                     >
                       {/* Hero & Result */}
                       <td>
@@ -466,13 +480,10 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
 
                       {/* Action */}
                       <td className="text-right">
-                        <Link
-                          to={`/match/${match.match_id}`}
-                          className="inline-flex items-center gap-1 text-xs font-bold px-3.5 py-2 min-h-[36px] rounded-lg bg-[#1d1811] hover:bg-[#D6AD55] border border-[#D6AD55]/40 text-[#E3C078] hover:text-[#1a1206] transition-all shadow-sm"
-                        >
-                          <span>Ver</span>
-                          <ChevronRight className="w-3.5 h-3.5" />
-                        </Link>
+                        <div className="inline-flex items-center gap-1.5">
+                          {renderParseButton(match.match_id, isParsed)}
+                          <ChevronRight className="w-4 h-4 text-amber-500/70" aria-hidden="true" />
+                        </div>
                       </td>
                     </tr>
                   );
