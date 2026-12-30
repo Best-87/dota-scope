@@ -123,6 +123,49 @@ export async function registerDevice(token: string, steamId: number, force = fal
   }
 }
 
+/**
+ * Desregistra un perfil de este dispositivo al eliminarlo de la app:
+ * sale de la lista local de perfiles registrados (ya no se re-registra
+ * solo) y su documento en Firestore se marca vencido (updatedAt en el
+ * pasado), porque las reglas no permiten borrarlo desde el cliente.
+ * El Worker ignora registros vencidos (>14 días) y los borra en su
+ * siguiente pasada, así que deja de avisar de ese perfil en este
+ * dispositivo. Devuelve true si Firestore aceptó la marca de vencido;
+ * false si no había token (web) o la red/reglas lo rechazaron (en ese
+ * caso el registro deja de refrescarse y vence solo a los 14 días).
+ */
+export async function forgetRegisteredProfile(steamId: number): Promise<boolean> {
+  try {
+    const list = loadRegisteredProfiles().filter((id) => id !== steamId);
+    localStorage.setItem(PROFILES_KEY, JSON.stringify(list));
+    const markers = (localStorage.getItem(REGISTRY_KEY) || '')
+      .split(',')
+      .filter((m) => m && !m.includes(`:${steamId}:`));
+    localStorage.setItem(REGISTRY_KEY, markers.join(','));
+  } catch { /* almacenamiento no disponible: igual se intenta Firestore */ }
+  let token: string | null = null;
+  try { token = localStorage.getItem('dotascope_fcm_token'); } catch { /* web */ }
+  if (!token || !Number.isFinite(steamId) || steamId <= 0) return false;
+  try {
+    const hash = await tokenHash(`${token}:${steamId}`);
+    const expired = buildDeviceDocument(
+      token,
+      steamId,
+      new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
+      loadSoundPreference().channelId,
+      false
+    );
+    const res = await fetch(deviceDocumentUrl(hash), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(expired),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 /** Re-registra TODOS los perfiles guardados (propio + amigos) con el token
  *  actual. Así, si el token rota o pasan días, ningún amigo queda sin avisos
  *  ni su registro vence por antigüedad. Refresco forzado máx. 1 vez/día. */

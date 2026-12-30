@@ -17,6 +17,8 @@ import {
   refreshPlayerProfile,
 } from '../api/opendota';
 import { staleHistoryAccountIds } from '../utils/avatarRefresh';
+import { planProfileRemoval, type ProfileRemovalPlan } from '../utils/profileRemoval';
+import { forgetRegisteredProfile } from '../native/deviceRegistry';
 import type { Player } from '../api/types';
 
 // ─── Player History ────────────────────────────────────────────────────────────
@@ -107,6 +109,8 @@ export interface PlayerContextValue {
   // History
   playerHistory: PlayerHistoryEntry[];
   clearHistory: () => void;
+  /** Elimina un perfil guardado (solo local/registro del dispositivo). */
+  removeProfile: (id: number) => ProfileRemovalPlan<PlayerHistoryEntry>;
 }
 
 export const PlayerContext = createContext<PlayerContextValue | undefined>(undefined);
@@ -182,6 +186,34 @@ export const PlayerProvider: React.FC<PlayerProviderProps> = ({
       // Ignore storage errors
     }
   }, []);
+
+  /**
+   * Elimina un perfil de la lista guardada y desregistra sus avisos en
+   * este dispositivo. No borra nada en Steam/OpenDota. Si era el perfil
+   * activo, pasa al propio o al más reciente que quede; si no queda
+   * ninguno, la app vuelve a Buscar (accountId null). Si era el propio,
+   * deja de serlo para no resucitar como cuenta principal.
+   */
+  const removeProfile = useCallback((id: number): ProfileRemovalPlan<PlayerHistoryEntry> => {
+    const plan = planProfileRemoval(playerHistory, id, accountIdRef.current, ownAccountId);
+    setPlayerHistory(plan.history);
+    saveHistory(plan.history);
+    void forgetRegisteredProfile(id);
+    if (plan.wasOwn) {
+      setOwnAccountIdState(null);
+      try { localStorage.removeItem(OWN_STORAGE_KEY); } catch {}
+    }
+    if (plan.wasActive) {
+      if (plan.nextAccountId) {
+        setAccountId(plan.nextAccountId);
+      } else {
+        setAccountIdState(null);
+        setPlayer(null);
+        try { localStorage.removeItem(STORAGE_KEY); } catch {}
+      }
+    }
+    return plan;
+  }, [playerHistory, ownAccountId, setAccountId]);
 
   /**
    * Aplica un perfil recién leído: pantalla (si es la cuenta vigente) e
@@ -348,8 +380,9 @@ export const PlayerProvider: React.FC<PlayerProviderProps> = ({
       refreshPlayer: refetchPlayer,
       playerHistory,
       clearHistory,
+      removeProfile,
     }),
-    [accountId, player, loading, error, setAccountId, ownAccountId, setOwnAccountId, refetchPlayer, playerHistory, clearHistory]
+    [accountId, player, loading, error, setAccountId, ownAccountId, setOwnAccountId, refetchPlayer, playerHistory, clearHistory, removeProfile]
   );
 
   return (
