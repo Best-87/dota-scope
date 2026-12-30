@@ -177,7 +177,10 @@ export function matchBody(playerName, m, suffix) {
 export const MAX_DETAIL_ATTEMPTS = 10; // compat: intentos cada minuto antes del backoff
 export const DETAIL_WINDOW_MS = 60 * 60 * 1000;
 export function planNewMatchAlert(prev, latest, now = Date.now()) {
-  if (!latest || !prev?.lastMatchId || latest.match_id === prev.lastMatchId) return { action: 'none', attempts: 0, pendingSince: null };
+  // Marca de agua del servidor: una partida en o por debajo de la ya
+  // notificada nunca alerta, aunque el historial de Steam venga atrasado
+  // o el estado vaya adelantado (antes: !== dejaba pasar una menor).
+  if (!latest || !prev?.lastMatchId || latest.match_id <= prev.lastMatchId) return { action: 'none', attempts: 0, pendingSince: null };
   const samePending = prev.pendingMatchId === latest.match_id;
   const attempts = samePending ? (prev.pendingAttempts || 0) : 0;
   const pendingSince = samePending && prev.pendingSince ? prev.pendingSince : now;
@@ -220,7 +223,7 @@ export async function fetchSteam(env, accountId, prev) {
   // primera nueva no-Circo. Antes era el primer elemento crudo: si era
   // Circo u otra, la pendiente nunca recibía detalle.
   const targetId = prev?.pendingMatchId
-    ?? raw.find((rm) => rm.lobby_type !== 12 && prev?.lastMatchId && rm.match_id !== prev.lastMatchId)?.match_id
+    ?? raw.find((rm) => rm.lobby_type !== 12 && prev?.lastMatchId && rm.match_id > prev.lastMatchId)?.match_id
     ?? null;
   for (const rm of raw.slice(0, 10)) {
     const me = (rm.players || []).find((pl) => String(pl.account_id) === String(accountId));
@@ -373,7 +376,7 @@ export async function checkAccount(sa, token, accountId, devices, prev, env, fsT
   // Steam no indica parseo: conservar el estado conocido de OpenDota.
   const parsedIds = source === 'steam' ? (prev?.knownParsed || []) : matches.slice(0, 10).filter((m) => m.version > 0).map((m) => m.match_id);
   const unparsedIds = source === 'steam' ? (prev?.knownUnparsed || []) : matches.slice(0, 10).filter((m) => !(m.version > 0)).map((m) => m.match_id);
-  const next = { lastMatchId: latest?.match_id ?? null, rankTier, knownParsed: parsedIds, knownUnparsed: unparsedIds,
+  const next = { lastMatchId: Math.max(prev?.lastMatchId ?? 0, latest?.match_id ?? 0) || null, rankTier, knownParsed: parsedIds, knownUnparsed: unparsedIds,
     baselineAt: prev?.baselineAt || Date.now(), playerName, _rankAt: player ? Date.now() : (prev?._rankAt || 0),
     pendingMatchId: prev?.pendingMatchId ?? null, pendingAttempts: prev?.pendingAttempts || 0,
     pendingSince: prev?.pendingSince ?? null, pendingDetailError: detailError };

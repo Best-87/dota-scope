@@ -15,6 +15,7 @@ import { routeFromNotificationData } from './notifications';
 export const PENDING_ROUTE_KEY = 'dotascope_pending_route_v2';
 export const LEGACY_PENDING_ROUTE_KEY = 'dotascope_pending_route';
 export const PENDING_ROUTE_EVENT = 'dotascope-pending-route';
+export const HANDLED_ROUTE_KEY = 'dotascope_handled_route_v1';
 const DEDUPE_WINDOW_MS = 15_000;
 const MAX_AGE_MS = 10 * 60 * 1000;
 
@@ -70,6 +71,19 @@ export function storePendingNotificationRoute(
 ): boolean {
   const pending = pendingFromNotificationData(data, now);
   if (!pending || !storage) return false;
+  // Doble entrega (listener JS + captura nativa del intent): si ese tap ya
+  // se consumió hace segundos, no se vuelve a guardar ni a navegar.
+  try {
+    const handled = JSON.parse(storage.getItem(HANDLED_ROUTE_KEY) || 'null') as PendingNotificationRoute | null;
+    if (
+      handled &&
+      now - handled.at < DEDUPE_WINDOW_MS &&
+      handled.route === pending.route &&
+      (handled.tag === pending.tag || !handled.tag || !pending.tag)
+    ) {
+      return false;
+    }
+  } catch {}
   const existing = readPending(storage);
   if (
     existing &&
@@ -141,5 +155,10 @@ export function consumePendingNotificationRoute(
   }
   if (!pending) return null;
   if (now - pending.at > MAX_AGE_MS) return null; // tap viejo ya atendido
+  if (storage) {
+    try {
+      storage.setItem(HANDLED_ROUTE_KEY, JSON.stringify({ ...pending, at: now }));
+    } catch {}
+  }
   return pending;
 }

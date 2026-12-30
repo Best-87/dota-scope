@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { storePendingRouteDirect } from '../../utils/notificationTap';
+import { usePlayerContext } from '../../context/PlayerContext';
 import { X, ExternalLink } from 'lucide-react';
 import {
   resolveNotificationRoute,
@@ -30,6 +30,7 @@ function notifBorderColor(n: DotaNotification): string {
 export const NotificationToast: React.FC = () => {
   const { activeToast, dismissToast, markRead } = useNotifications();
   const navigate = useNavigate();
+  const { setAccountId } = usePlayerContext();
 
   if (!activeToast) return null;
 
@@ -38,8 +39,10 @@ export const NotificationToast: React.FC = () => {
   const handleClick = () => {
     markRead(activeToast.id);
     if (targetRoute) {
+      // Directo, con la cuenta del aviso en foco; sin ruta pendiente.
       const acct = Number((activeToast.data as any)?.accountId ?? activeToast.accountId);
-      if (!storePendingRouteDirect(targetRoute, Number.isFinite(acct) && acct > 0 ? acct : null, activeToast.tag)) navigate(targetRoute);
+      if (Number.isFinite(acct) && acct > 0) setAccountId(acct);
+      navigate(targetRoute);
     }
     dismissToast();
   };

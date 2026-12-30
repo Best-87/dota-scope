@@ -4,6 +4,11 @@ Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más r
 
 **Plataforma de cada nota (obligatorio):** `[Web]` = solo navegador/PWA (PC y móvil web), `[Android]` = solo APK Android (incluye push/servidor para la APK), `[Ambas]` = Web y Android. Toda nota nueva debe empezar con una de estas tres etiquetas; si un cambio mezcla plataformas, se divide en notas separadas.
 
+## 1.8.62 — 2026-12-30
+
+- [Ambas] Marca de agua por cuenta: ninguna partida ya conocida vuelve a avisarse como nueva en ninguna ruta (poller local, FCM en primer plano, Service Worker web y Worker), aunque el aviso original hubiera llegado con la app cerrada sin fila local; si aparecen varias partidas de golpe solo avisa la más reciente y las intermedias se absorben en silencio; los duplicados de la misma partida entre bandejas de distintos perfiles colapsan a la fila más antigua con su fecha real, leída si ya no es fresca. Las parseadas quedan fuera: un parseo manual de partida vieja sigue avisando.
+- [Android] Tocar una notificación abre esa partida también en frío: MainActivity captura los extras del intent (FCM y local, frío y caliente) en preferencias nativas y JS los consume al arrancar y al volver a primer plano, con deduplicación de la doble entrega; la fila de la campana y el toast navegan directo aplicando la cuenta del aviso. Requiere instalar la APK nueva (versionCode 16, firma estable, instala encima) para la captura nativa; marca de agua, Worker y navegación directa llegan por OTA/despliegue habitual.
+
 ## 1.8.61 — 2026-12-30
 
 - [Ambas] Una partida ya notificada nunca vuelve a aparecer como nueva: al actualizar se siembra el registro desde la bandeja existente, el aviso se marca antes de emitirse y los duplicados viejos se limpian conservando su fecha real.
