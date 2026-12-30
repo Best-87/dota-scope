@@ -23,6 +23,8 @@ export interface MatchCardData {
   durationLabel: string;
   gpm?: number | null;
   xpm?: number | null;
+  /** MVP/JMV de la partida según detectMatchMvp (matchAnalytics); sin dato, se omite. */
+  isMvp?: boolean;
   dateLabel: string;
   heroArtUrl?: string | null;
   profileName?: string | null;
@@ -37,7 +39,8 @@ export function shareMatchText(data: MatchCardData): string {
     validPerMin(data.gpm) ? `GPM ${Math.round(data.gpm)}` : '',
     validPerMin(data.xpm) ? `XPM ${Math.round(data.xpm)}` : '',
   ].filter(Boolean).join(' · ');
-  return `DotaScope — ${data.heroName} (${data.won ? 'Victoria' : 'Derrota'} ${data.kills}/${data.deaths}/${data.assists}${farm ? ` · ${farm}` : ''}) en #${data.matchId} ${publicMatchUrl(data.matchId)}`;
+  const mvp = data.isMvp ? ' · MVP' : '';
+  return `DotaScope — ${data.heroName} (${data.won ? 'Victoria' : 'Derrota'} ${data.kills}/${data.deaths}/${data.assists}${farm ? ` · ${farm}` : ''}${mvp}) en #${data.matchId} ${publicMatchUrl(data.matchId)}`;
 }
 
 export type ShareMode = 'file' | 'text' | 'download';
@@ -54,7 +57,7 @@ export function chooseShareMode(opts: {
 export function matchCardLines(data: MatchCardData): string[] {
   return [
     `ÚLTIMA PARTIDA · ${data.dateLabel}`,
-    `${data.won ? 'VICTORIA' : 'DERROTA'}  ${data.heroName}  ${data.modeLabel}`,
+    `${data.won ? 'VICTORIA' : 'DERROTA'}${data.isMvp ? '  ★ MVP' : ''}  ${data.heroName}  ${data.modeLabel}`,
     data.headline,
     data.summary,
     `BAJAS ${data.kills} · MUERTES ${data.deaths} · ASISTENCIAS ${data.assists}${validPerMin(data.gpm) ? ` · GPM ${Math.round(data.gpm)}` : ''}${validPerMin(data.xpm) ? ` · XPM ${Math.round(data.xpm)}` : ''} · DURACIÓN ${data.durationLabel}`,
@@ -146,6 +149,23 @@ export function drawMatchCard(
   ctx.fill();
   ctx.fillStyle = accent;
   ctx.fillText(pillText, left + 22, 197);
+
+  // Distintivo MVP (JMV): pill dorada junto al resultado, solo si lo fue.
+  if (data.isMvp) {
+    const mvpText = '★ MVP';
+    ctx.font = '800 30px system-ui, sans-serif';
+    const mvpW = ctx.measureText(mvpText).width + 44;
+    const mvpX = left + pillW + 16;
+    ctx.fillStyle = 'rgba(214,173,85,0.22)';
+    roundRect(ctx, mvpX, 160, mvpW, 54, 27);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(214,173,85,0.65)';
+    ctx.lineWidth = 2;
+    roundRect(ctx, mvpX, 160, mvpW, 54, 27);
+    ctx.stroke();
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillText(mvpText, mvpX + 22, 197);
+  }
 
   ctx.fillStyle = '#ffffff';
   ctx.font = '900 54px system-ui, sans-serif';

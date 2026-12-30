@@ -5,6 +5,7 @@ import {
   pendingFromNotificationData,
   storePendingNotificationRoute,
 } from '../src/utils/notificationTap';
+import { detectMatchMvp } from '../src/utils/matchAnalytics';
 import {
   chooseShareMode,
   drawMatchCard,
@@ -85,6 +86,57 @@ test('compartir: enlace público real, nunca localhost', () => {
   const sinFarm = matchCardLines({ ...card, gpm: null, xpm: 0 }).join('\n');
   assert.doesNotMatch(sinFarm, /GPM|XPM/);
   assert.doesNotMatch(lines, /localhost/);
+});
+
+function fakeCtx(texts: string[]): any {
+  return {
+    fillStyle: '', strokeStyle: '', lineWidth: 1, font: '', textBaseline: '', globalAlpha: 1,
+    createLinearGradient: () => ({ addColorStop: () => {} }),
+    fillRect: () => {}, beginPath: () => {}, moveTo: () => {}, arcTo: () => {},
+    lineTo: () => {}, closePath: () => {}, stroke: () => {}, fill: () => {},
+    save: () => {}, restore: () => {},
+    drawImage: () => { throw new Error('sin arte en este test'); },
+    measureText: (t: string) => ({ width: t.length * 18 }),
+    fillText: (t: string) => texts.push(t),
+  };
+}
+
+test('MVP en la tarjeta compartida: presente si lo fue, omitido si no, GPM/XPM intactos', () => {
+  const mvpCard: MatchCardData = {
+    ...card, matchId: 9178890999, heroName: 'Death Prophet', won: true,
+    kills: 18, deaths: 7, assists: 19, gpm: 554, xpm: 1083, isMvp: true,
+  };
+  assert.match(shareMatchText(mvpCard), /Death Prophet \(Victoria 18\/7\/19 · GPM 554 · XPM 1083 · MVP\)/);
+  assert.match(matchCardLines(mvpCard).join('\n'), /VICTORIA {2}★ MVP {2}Death Prophet {2}Ranked/);
+  const texts: string[] = [];
+  drawMatchCard(fakeCtx(texts), mvpCard, null, 1080);
+  assert.ok(texts.includes('★ MVP'), 'la foto debe dibujar el distintivo MVP');
+  assert.ok(texts.includes('554') && texts.includes('1083'), 'GPM/XPM siguen en la foto');
+
+  // Sin MVP (o sin dato): ni distintivo ni texto, nada inventado.
+  assert.doesNotMatch(shareMatchText(card), /MVP/);
+  assert.doesNotMatch(matchCardLines(card).join('\n'), /MVP/);
+  const plain: string[] = [];
+  drawMatchCard(fakeCtx(plain), { ...mvpCard, isMvp: false }, null, 1080);
+  assert.ok(!plain.some((t) => t.includes('MVP')));
+});
+
+test('detectMatchMvp: KUB4_BR fue el JMV real de la 9178890999 (datos OpenDota)', () => {
+  // Equipo ganador (Dire) de la partida real 9178890999, 29/12/2026.
+  const match: any = {
+    radiant_win: false,
+    players: [
+      { player_slot: 128, account_id: 1242630127, hero_id: 43, personaname: 'KUB4_BR', kills: 18, deaths: 7, assists: 19, gold_per_min: 554, xp_per_min: 1083, hero_damage: 40627, tower_damage: 8834, hero_healing: 0 },
+      { player_slot: 129, account_id: 1697509855, hero_id: 75, personaname: 'XTM', kills: 14, deaths: 12, assists: 28, gold_per_min: 476, xp_per_min: 877, hero_damage: 28618, tower_damage: 5745, hero_healing: 0 },
+      { player_slot: 130, hero_id: 16, personaname: 'Meli', kills: 10, deaths: 7, assists: 25, gold_per_min: 529, xp_per_min: 1064, hero_damage: 35609, tower_damage: 2178, hero_healing: 0 },
+      { player_slot: 131, hero_id: 42, personaname: '*ElPatrón*', kills: 9, deaths: 13, assists: 25, gold_per_min: 541, xp_per_min: 986, hero_damage: 27153, tower_damage: 5902, hero_healing: 0 },
+      { player_slot: 132, hero_id: 9, personaname: 'Valhier', kills: 3, deaths: 9, assists: 29, gold_per_min: 348, xp_per_min: 751, hero_damage: 15078, tower_damage: 923, hero_healing: 0 },
+      { player_slot: 2, hero_id: 64, personaname: 'OTTAWAOSAKA', kills: 17, deaths: 6, assists: 14, gold_per_min: 654, xp_per_min: 1038, hero_damage: 0, tower_damage: 0, hero_healing: 0 },
+    ],
+  };
+  const mvp = detectMatchMvp(match);
+  assert.equal(mvp?.personaname, 'KUB4_BR');
+  assert.equal(mvp?.player_slot, 128);
 });
 
 test('chooseShareMode: archivo si se puede, texto si no, descarga en último caso', () => {
