@@ -37,6 +37,11 @@ import {
   type PersistedEntry,
 } from '../utils/directAccess';
 import { getCachedMatchFromDb, saveCachedMatchToDb } from '../utils/matchCacheDb';
+import {
+  markRefreshPostAt,
+  readLastRefreshPostAt,
+  shouldPostOpenDotaRefresh,
+} from '../utils/avatarRefresh';
 
 export {
   directAccessStats,
@@ -383,6 +388,8 @@ interface FetchConfig {
   ttlForData?: (data: unknown) => { ttlMs: number; staleMs: number };
   /** No servir SWR: si venció, esperar a la red (poller/parseo). */
   awaitFresh?: boolean;
+  /** Un solo intento, sin reintentos (POST /refresh: no quemar llamadas). */
+  noRetry?: boolean;
 }
 
 interface CacheEntry {
@@ -390,6 +397,40 @@ interface CacheEntry {
   fetchedAt: number;
   expiresAt: number;
   staleUntil: number;
+}
+
+// ─── Aviso de revalidación SWR ───────────────────────────────────────────────
+// Cuando una revalidación de fondo trae dato NUEVO de la red, quien esté en
+// pantalla se entera y puede actualizarse (antes la foto/dato nuevo quedaba
+// en caché hasta la próxima navegación). Solo se avisa con dato real de red:
+// un fallback obsoleto por 429/5xx/red caída no dispara el aviso.
+export type CacheRevalidatedListener = (key: string, data: unknown) => void;
+const cacheRevalidatedListeners = new Set<CacheRevalidatedListener>();
+
+export function onCacheRevalidated(listener: CacheRevalidatedListener): () => void {
+  cacheRevalidatedListeners.add(listener);
+  return () => { cacheRevalidatedListeners.delete(listener); };
+}
+
+function notifyCacheRevalidated(key: string, data: unknown): void {
+  // Solo dato fresco de red; el fallback obsoleto se marca como tal.
+  const meta = getServedMeta(key);
+  if (!meta || meta.stale || meta.source !== 'network') return;
+  for (const listener of [...cacheRevalidatedListeners]) {
+    try { listener(key, data); } catch { /* un oyente roto no rompe la caché */ }
+  }
+}
+
+/** Clave de caché del perfil de una cuenta (la URL, como en fetchWithRetry). */
+export function playerProfileCacheKey(accountId: number): string {
+  return `${BASE_URL}/players/${accountId}`;
+}
+
+/** Cuenta dueña de una clave de perfil, o null si la clave es de otra cosa. */
+export function accountIdFromPlayerProfileKey(key: string): number | null {
+  const match = key.match(/\/players\/(\d+)$/);
+  if (!match || key !== playerProfileCacheKey(Number(match[1]))) return null;
+  return Number(match[1]);
 }
 
 // Caché unificada A1: memoria + persistencia local por cuenta, deduplicación
@@ -657,7 +698,10 @@ async function fetchWithRetry<T>(
         const revalidate = runNetwork<T>(url, options, config, key, counterClass, cached.entry, epochAtStart);
         inFlightGets.set(key, revalidate as Promise<unknown>);
         const cleanup = () => { if (inFlightGets.get(key) === revalidate) inFlightGets.delete(key); };
-        revalidate.then(cleanup, () => { directCacheStats.revalidationFailures++; cleanup(); });
+        revalidate.then(
+          (data) => { cleanup(); notifyCacheRevalidated(key, data); },
+          () => { directCacheStats.revalidationFailures++; cleanup(); }
+        );
       } else {
         directCacheStats.deduped++;
       }
@@ -754,7 +798,9 @@ async function runNetwork<T>(
     lastError = outcome.error;
     // Red/timeout: un solo reintento (no colgar la UI 30s); 429/5xx: hasta
     // maxRetries con backoff exponencial + jitter y Retry-After si viene.
-    const maxAttemptsForStatus = outcome.status === 0 ? 1 : clientRuntime.maxRetries;
+    const maxAttemptsForStatus = config?.noRetry
+      ? 0
+      : outcome.status === 0 ? 1 : clientRuntime.maxRetries;
     if (attempt < maxAttemptsForStatus) {
       const expBackoff =
         clientRuntime.baseBackoffMs * Math.pow(2, attempt) +
@@ -844,8 +890,61 @@ export async function getPlayer(accountId: number, forceRefresh = false): Promis
 export async function refreshOpenDotaPlayer(accountId: number): Promise<void> {
   await fetchWithRetry<unknown>(`${BASE_URL}/players/${accountId}/refresh`, {
     method: 'POST',
-  });
+  }, { noRetry: true });
   invalidatePlayerCache(accountId);
+}
+
+export interface RefreshPlayerProfileResult {
+  player: Player;
+  /** true si salió el POST /refresh a OpenDota en esta llamada. */
+  postedRefresh: boolean;
+  /** true si el POST se saltó por el límite de frecuencia de la cuenta. */
+  throttled: boolean;
+}
+
+// Un solo refresco manual en vuelo por cuenta: doble toque = un POST.
+const refreshProfileInFlight = new Map<number, Promise<RefreshPlayerProfileResult>>();
+
+/**
+ * Refresco manual del perfil, conectado de verdad con OpenDota:
+ * 1. POST /players/{id}/refresh para que OpenDota actualice la foto y los
+ *    datos desde Steam (sin esto, re-leer el perfil devuelve la foto vieja
+ *    que OpenDota tenga guardada). Con límite de frecuencia POR CUENTA
+ *    (ver avatarRefresh) para no quemar llamadas tocando refrescar.
+ * 2. Re-lectura forzada del perfil y devolución para actualizar pantalla.
+ * Si el POST falla (429/5xx/red) igual se re-lee el perfil: la pantalla se
+ * queda con lo último que OpenDota tenga, nunca vacía por un POST caído.
+ * Si el POST está limitado por frecuencia, la re-lectura forzada sigue
+ * trayendo lo más nuevo que OpenDota ya tenga.
+ */
+export function refreshPlayerProfile(accountId: number): Promise<RefreshPlayerProfileResult> {
+  const existing = refreshProfileInFlight.get(accountId);
+  if (existing) return existing;
+
+  const run = (async (): Promise<RefreshPlayerProfileResult> => {
+    const now = clientRuntime.nowFn();
+    const mayPost = shouldPostOpenDotaRefresh(readLastRefreshPostAt(accountId), now);
+    let postedRefresh = false;
+    if (mayPost) {
+      // Marcar al intentarlo: un POST fallido también cuenta para el límite.
+      markRefreshPostAt(accountId, now);
+      try {
+        await refreshOpenDotaPlayer(accountId);
+        postedRefresh = true;
+      } catch {
+        // Se sigue a la re-lectura; el fallo del POST no deja pantalla vacía.
+      }
+    }
+    const player = await getPlayer(accountId, true);
+    return { player, postedRefresh, throttled: !mayPost };
+  })();
+
+  refreshProfileInFlight.set(accountId, run);
+  const cleanup = () => {
+    if (refreshProfileInFlight.get(accountId) === run) refreshProfileInFlight.delete(accountId);
+  };
+  run.then(cleanup, cleanup);
+  return run;
 }
 
 function paramsResource(base: string, params?: MatchQueryParams): string {
@@ -1283,7 +1382,10 @@ async function getConstant<T>(part: ConstantPart, path: string, opts?: { force?:
       const revalidate = fetchFresh();
       inFlightGets.set(key, revalidate as Promise<unknown>);
       const cleanup = () => { if (inFlightGets.get(key) === revalidate) inFlightGets.delete(key); };
-      revalidate.then(cleanup, () => { directCacheStats.revalidationFailures++; cleanup(); });
+      revalidate.then(
+        (data) => { cleanup(); notifyCacheRevalidated(key, data); },
+        () => { directCacheStats.revalidationFailures++; cleanup(); }
+      );
     } else {
       directCacheStats.deduped++;
     }

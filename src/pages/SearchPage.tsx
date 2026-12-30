@@ -14,7 +14,20 @@ import {
   Flame,
   ShieldAlert,
 } from 'lucide-react';
-import { getPlayer, searchPlayers } from '../api/opendota';
+import {
+  accountIdFromPlayerProfileKey,
+  getPlayer,
+  getServedMeta,
+  onCacheRevalidated,
+  playerProfileCacheKey,
+  searchPlayers,
+} from '../api/opendota';
+import {
+  loadProAvatars,
+  saveProAvatars,
+  staleProAvatarIds,
+  type ProAvatarEntry,
+} from '../utils/avatarRefresh';
 import type { SearchResult } from '../api/types';
 import { parsePlayerId } from '../utils/steamId';
 import { playerInitials } from '../utils/playerInitials';
@@ -61,10 +74,8 @@ function timeAgo(ts: number): string {
   return `${days}d`;
 }
 
-const PRO_AVATAR_CACHE_KEY = 'dotascope_pro_avatars_v1';
-function loadProAvatars(): Record<number, string> {
-  try { return JSON.parse(localStorage.getItem(PRO_AVATAR_CACHE_KEY) || '{}'); } catch { return {}; }
-}
+// Avatares pro con caducidad (ver utils/avatarRefresh): la foto cacheada
+// vence a las 24 h y se refresca; vigente = 0 llamadas en navegación normal.
 
 export const SearchPage: React.FC = () => {
   const navigate = useNavigate();
@@ -75,31 +86,57 @@ export const SearchPage: React.FC = () => {
   const [results, setResults] = useState<SearchResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [proAvatars, setProAvatars] = useState<Record<number, string>>(() => loadProAvatars());
+  const [proAvatars, setProAvatars] = useState<Record<number, ProAvatarEntry>>(() => loadProAvatars());
   const [brokenAvatars, setBrokenAvatars] = useState<Record<number, boolean>>({});
 
   // Fotos reales de los pro desde OpenDota (sin datos inventados);
-  // si falla, la tarjeta muestra iniciales.
+  // si falla, la tarjeta muestra iniciales. Solo se piden las que faltan
+  // o vencieron (TTL 24 h); las vigentes no salen a red.
   useEffect(() => {
     let cancelled = false;
-    const missing = DEMO_PLAYERS.filter((p) => !loadProAvatars()[p.id]);
-    if (!missing.length) return;
-    void Promise.allSettled(missing.map(async (p) => {
-      const player = await getPlayer(p.id);
-      return { id: p.id, avatar: player.profile?.avatarfull || player.profile?.avatarmedium || '' };
+    const staleIds = staleProAvatarIds(DEMO_PLAYERS.map((p) => p.id), loadProAvatars(), Date.now());
+    if (!staleIds.length) return;
+    void Promise.allSettled(staleIds.map(async (id) => {
+      const player = await getPlayer(id);
+      const avatar = player.profile?.avatarfull || player.profile?.avatarmedium || '';
+      // Si se sirvió obsoleto (SWR), no rejuvenecer: el aviso de
+      // revalidación actualizará la foto cuando llegue el dato nuevo.
+      const servedStale = getServedMeta(playerProfileCacheKey(id))?.stale === true;
+      return { id, avatar, fetchedAt: servedStale ? 0 : Date.now() };
     })).then((results) => {
       if (cancelled) return;
-      const next: Record<number, string> = {};
-      for (const r of results) if (r.status === 'fulfilled' && r.value.avatar) next[r.value.id] = r.value.avatar;
+      const next: Record<number, ProAvatarEntry> = {};
+      for (const r of results) {
+        if (r.status === 'fulfilled' && r.value.avatar) {
+          next[r.value.id] = { url: r.value.avatar, fetchedAt: r.value.fetchedAt };
+        }
+      }
       if (Object.keys(next).length) {
         setProAvatars((prev) => {
           const merged = { ...prev, ...next };
-          try { localStorage.setItem(PRO_AVATAR_CACHE_KEY, JSON.stringify(merged)); } catch {}
+          saveProAvatars(merged);
           return merged;
         });
       }
     });
     return () => { cancelled = true; };
+  }, []);
+
+  // Revalidación SWR de un pro: la tarjeta se actualiza sola con la foto
+  // nueva y la caché queda con fecha real, sin llamadas extra.
+  useEffect(() => {
+    return onCacheRevalidated((key, data) => {
+      const id = accountIdFromPlayerProfileKey(key);
+      if (!id || !DEMO_PLAYERS.some((p) => p.id === id)) return;
+      const avatar = (data as any)?.profile?.avatarfull || (data as any)?.profile?.avatarmedium || '';
+      if (!avatar) return;
+      setProAvatars((prev) => {
+        const merged = { ...prev, [id]: { url: avatar, fetchedAt: Date.now() } };
+        saveProAvatars(merged);
+        return merged;
+      });
+      setBrokenAvatars((prev) => (prev[id] ? { ...prev, [id]: false } : prev));
+    });
   }, []);
 
   // ── Detect Steam OpenID return ──────────────────────────────────────────────
@@ -358,8 +395,8 @@ export const SearchPage: React.FC = () => {
               className="bg-[#0e121a]/80 hover:bg-[#141924] border border-white/[0.06] hover:border-amber-500/40 rounded-xl p-4 text-left transition group shadow-sm"
             >
               <div className="flex items-center gap-2.5">
-                {proAvatars[p.id] && !brokenAvatars[p.id] ? (
-                  <img src={proAvatars[p.id]} alt={p.name} loading="lazy" decoding="async"
+                {proAvatars[p.id]?.url && !brokenAvatars[p.id] ? (
+                  <img src={proAvatars[p.id].url} alt={p.name} loading="lazy" decoding="async"
                     onError={() => setBrokenAvatars((prev) => ({ ...prev, [p.id]: true }))}
                     className="w-10 h-10 rounded-lg object-cover border border-white/10 group-hover:border-amber-500/50 flex-shrink-0 transition" />
                 ) : (

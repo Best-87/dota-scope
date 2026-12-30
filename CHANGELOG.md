@@ -4,6 +4,10 @@ Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más r
 
 **Plataforma de cada nota (obligatorio):** `[Web]` = solo navegador/PWA (PC y móvil web), `[Android]` = solo APK Android (incluye push/servidor para la APK), `[Ambas]` = Web y Android. Toda nota nueva debe empezar con una de estas tres etiquetas; si un cambio mezcla plataformas, se divide en notas separadas.
 
+## 1.8.65 — 2026-12-30
+
+- [Ambas] Avatares viejos corregidos: el refresco manual del Perfil (botón Refrescar) ahora sí pide a OpenDota que actualice la foto desde Steam (POST /players/{id}/refresh, con límite de un POST cada 10 minutos por cuenta) y re-lee el perfil para mostrar la foto actual; antes solo saltaba la caché local y OpenDota devolvía la foto vieja. La revalidación SWR de fondo actualiza la pantalla cuando llega el dato nuevo, y las fotos cacheadas del historial de perfiles y de los jugadores pro en Buscar caducan a las 24 horas y se renuevan solas. Sin llamadas extra en navegación normal: lo vigente sigue saliendo de caché.
+
 ## 1.8.64 — 2026-12-30
 
 - [Ambas] Historial más limpio: fuera el botón Ver de las tarjetas de partida, queda solo Parsear; tocar la tarjeta (o la fila en PC) abre esa partida, y la marca Parseada sigue visible cuando ya está analizada.

@@ -5,9 +5,18 @@ import React, {
   useEffect,
   useCallback,
   useMemo,
+  useRef,
   type ReactNode,
 } from 'react';
-import { getPlayer } from '../api/opendota';
+import {
+  accountIdFromPlayerProfileKey,
+  getPlayer,
+  getServedMeta,
+  onCacheRevalidated,
+  playerProfileCacheKey,
+  refreshPlayerProfile,
+} from '../api/opendota';
+import { staleHistoryAccountIds } from '../utils/avatarRefresh';
 import type { Player } from '../api/types';
 
 // ─── Player History ────────────────────────────────────────────────────────────
@@ -16,6 +25,8 @@ export interface PlayerHistoryEntry {
   personaname: string;
   avatarfull: string;
   lastSeen: number; // Unix timestamp ms
+  /** Cuándo se refrescó la foto guardada; manda para el TTL del avatar. */
+  avatarUpdatedAt?: number;
 }
 
 const STORAGE_KEY = 'dotascope_account_id';
@@ -51,6 +62,34 @@ function addToHistory(
   const filtered = history.filter((h) => h.accountId !== entry.accountId);
   const updated = [entry, ...filtered].slice(0, MAX_HISTORY);
   return updated;
+}
+
+/** Actualiza foto/nombre de una entrada sin reordenar ni fingir una visita. */
+function updateHistoryAvatar(
+  history: PlayerHistoryEntry[],
+  accountId: number,
+  personaname: string,
+  avatarfull: string,
+  avatarUpdatedAt: number
+): PlayerHistoryEntry[] {
+  let changed = false;
+  const updated = history.map((h) => {
+    if (h.accountId !== accountId) return h;
+    if (h.personaname === personaname && h.avatarfull === avatarfull
+      && h.avatarUpdatedAt === avatarUpdatedAt) return h;
+    changed = true;
+    return { ...h, personaname, avatarfull, avatarUpdatedAt };
+  });
+  return changed ? updated : history;
+}
+
+function profileFields(data: Player, accountId: number): { personaname: string; avatarfull: string } {
+  return {
+    personaname:
+      (data as any)?.profile?.personaname || (data as any)?.personaname || `ID ${accountId}`,
+    avatarfull:
+      (data as any)?.profile?.avatarfull || (data as any)?.avatarfull || '',
+  };
 }
 
 // ─── Context Shape ─────────────────────────────────────────────────────────────
@@ -115,6 +154,11 @@ export const PlayerProvider: React.FC<PlayerProviderProps> = ({
   const [error, setError] = useState<Error | null>(null);
   const [playerHistory, setPlayerHistory] = useState<PlayerHistoryEntry[]>(() => loadHistory());
 
+  // Cuenta vigente para trabajo asíncrono: una respuesta de la cuenta
+  // anterior jamás pisa la pantalla de la cuenta nueva.
+  const accountIdRef = useRef<number | null>(accountId);
+  accountIdRef.current = accountId;
+
   const setAccountId = useCallback((id: number) => {
     setAccountIdState(id);
     try {
@@ -139,8 +183,49 @@ export const PlayerProvider: React.FC<PlayerProviderProps> = ({
     }
   }, []);
 
+  /**
+   * Aplica un perfil recién leído: pantalla (si es la cuenta vigente) e
+   * historial. Si el dato servido era obsoleto (SWR), la foto guardada no
+   * se rejuvenece: conserva su fecha real hasta que llegue la revalidación.
+   */
+  const applyPlayer = useCallback((
+    data: Player,
+    forAccountId: number,
+    touchHistory: boolean,
+    avatarFresh = true
+  ) => {
+    const { personaname, avatarfull } = profileFields(data, forAccountId);
+    const now = Date.now();
+    if (accountIdRef.current === forAccountId) {
+      setPlayer(data);
+    }
+    setPlayerHistory((prev) => {
+      const previous = prev.find((h) => h.accountId === forAccountId);
+      const avatarUpdatedAt = avatarFresh
+        ? now
+        : (previous?.avatarUpdatedAt ?? previous?.lastSeen ?? now);
+      const updated = touchHistory
+        ? addToHistory(prev, {
+            accountId: forAccountId,
+            personaname,
+            avatarfull,
+            lastSeen: now,
+            avatarUpdatedAt,
+          })
+        : updateHistoryAvatar(prev, forAccountId, personaname, avatarfull, avatarUpdatedAt);
+      if (updated !== prev) saveHistory(updated);
+      return updated;
+    });
+  }, []);
+
+  /**
+   * Refresco manual: POST a OpenDota (con límite por cuenta) para que
+   * actualice la foto desde Steam y re-lectura del perfil. Sin esto, el
+   * refresco solo saltaba la caché local y OpenDota devolvía la foto vieja.
+   */
   const refetchPlayer = useCallback(async () => {
-    if (!accountId) {
+    const forAccountId = accountIdRef.current;
+    if (!forAccountId) {
       setPlayer(null);
       setLoading(false);
       setError(null);
@@ -150,33 +235,24 @@ export const PlayerProvider: React.FC<PlayerProviderProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const data = await getPlayer(accountId, true);
-      setPlayer(data);
-      // Update history once we have the profile data
-      const personaname =
-        (data as any)?.profile?.personaname || (data as any)?.personaname || `ID ${accountId}`;
-      const avatarfull =
-        (data as any)?.profile?.avatarfull || (data as any)?.avatarfull || '';
-      const newEntry: PlayerHistoryEntry = {
-        accountId,
-        personaname,
-        avatarfull,
-        lastSeen: Date.now(),
-      };
-      setPlayerHistory((prev) => {
-        const updated = addToHistory(prev, newEntry);
-        saveHistory(updated);
-        return updated;
-      });
+      const { player: data } = await refreshPlayerProfile(forAccountId);
+      if (accountIdRef.current === forAccountId) {
+        applyPlayer(data, forAccountId, true);
+      }
     } catch (err: unknown) {
-      const formattedError =
-        err instanceof Error ? err : new Error(String(err) || 'Failed to fetch player profile');
-      setError(formattedError);
-      setPlayer(null);
+      if (accountIdRef.current === forAccountId) {
+        const formattedError =
+          err instanceof Error ? err : new Error(String(err) || 'Failed to fetch player profile');
+        setError(formattedError);
+        // No vaciar la pantalla: si ya había perfil, se queda el último bueno.
+        setPlayer((prev) => prev);
+      }
     } finally {
-      setLoading(false);
+      if (accountIdRef.current === forAccountId) {
+        setLoading(false);
+      }
     }
-  }, [accountId]);
+  }, [applyPlayer]);
 
   useEffect(() => {
     let active = true;
@@ -194,24 +270,9 @@ export const PlayerProvider: React.FC<PlayerProviderProps> = ({
     getPlayer(accountId)
       .then((data) => {
         if (active) {
-          setPlayer(data);
+          const servedStale = getServedMeta(playerProfileCacheKey(accountId))?.stale === true;
+          applyPlayer(data, accountId, true, !servedStale);
           setLoading(false);
-          // Save to history
-          const personaname =
-            (data as any)?.profile?.personaname || (data as any)?.personaname || `ID ${accountId}`;
-          const avatarfull =
-            (data as any)?.profile?.avatarfull || (data as any)?.avatarfull || '';
-          const newEntry: PlayerHistoryEntry = {
-            accountId,
-            personaname,
-            avatarfull,
-            lastSeen: Date.now(),
-          };
-          setPlayerHistory((prev) => {
-            const updated = addToHistory(prev, newEntry);
-            saveHistory(updated);
-            return updated;
-          });
         }
       })
       .catch((err: unknown) => {
@@ -227,7 +288,51 @@ export const PlayerProvider: React.FC<PlayerProviderProps> = ({
     return () => {
       active = false;
     };
-  }, [accountId]);
+  }, [accountId, applyPlayer]);
+
+  // Revalidación SWR: cuando el dato nuevo llega de fondo, la pantalla se
+  // actualiza sola (foto incluida) sin esperar a la próxima navegación.
+  // La re-lectura sale de la caché ya fresca: 0 llamadas extra.
+  useEffect(() => {
+    return onCacheRevalidated((key) => {
+      const revalidatedAccountId = accountIdFromPlayerProfileKey(key);
+      if (!revalidatedAccountId) return;
+      void getPlayer(revalidatedAccountId)
+        .then((data) => {
+          // Solo foto/nombre del historial si no es la cuenta en pantalla;
+          // applyPlayer ya protege la pantalla por cuenta vigente.
+          applyPlayer(data, revalidatedAccountId, accountIdRef.current === revalidatedAccountId);
+        })
+        .catch(() => { /* la revalidación ya trajo el dato; sin ruido */ });
+    });
+  }, [applyPlayer]);
+
+  // TTL del historial: la foto guardada caduca; solo las entradas vencidas
+  // (y nunca la cuenta en pantalla, que ya carga por su ruta) se refrescan,
+  // una vez por sesión y cuenta. Historial vigente = 0 llamadas extra.
+  const historyRefreshAttemptedRef = useRef<Set<number>>(new Set());
+  useEffect(() => {
+    const staleIds = staleHistoryAccountIds(playerHistory, Date.now(), accountId)
+      .filter((id) => !historyRefreshAttemptedRef.current.has(id));
+    if (!staleIds.length) return;
+    for (const id of staleIds) {
+      historyRefreshAttemptedRef.current.add(id);
+      void getPlayer(id)
+        .then((data) => {
+          // Si se sirvió obsoleto (SWR), no rejuvenecer la foto: el aviso
+          // de revalidación la actualizará cuando llegue el dato nuevo.
+          const meta = getServedMeta(playerProfileCacheKey(id));
+          if (meta?.stale) return;
+          const { personaname, avatarfull } = profileFields(data, id);
+          setPlayerHistory((prev) => {
+            const updated = updateHistoryAvatar(prev, id, personaname, avatarfull, Date.now());
+            if (updated !== prev) saveHistory(updated);
+            return updated;
+          });
+        })
+        .catch(() => { /* foto vieja hasta la próxima sesión */ });
+    }
+  }, [playerHistory, accountId]);
 
   const value = useMemo<PlayerContextValue>(
     () => ({
