@@ -80,7 +80,7 @@ export const Header: React.FC = () => {
   const otherHistory = playerHistory.filter((h) => h.accountId !== accountId);
 
   return (
-    <header ref={headerRef} className="sticky top-0 z-30 bg-[#0B0A08] border-b border-[#D6AD55]/22 px-3 lg:px-6 py-2 transition-all shadow-lg shadow-black/50">
+    <header ref={headerRef} className="sticky top-0 z-30 bg-[#0B0A08] border-b border-[#D6AD55]/22 px-2.5 lg:px-6 py-1.5 lg:py-2 transition-all shadow-lg shadow-black/50">
       <div className={`${isNative ? 'max-w-[1500px] mx-auto' : 'max-w-none'} flex flex-wrap items-center justify-between gap-x-2 gap-y-2 sm:gap-4`}>
         {/* Brand / Logo - High Polish Gaming Logo */}
         <Link
@@ -92,11 +92,11 @@ export const Header: React.FC = () => {
             <img
               src="./icons/icon.svg"
               alt="DotaScope"
-              className="relative w-8 h-8 rounded-lg border border-white/10 shadow-lg group-hover:scale-105 transition-transform"
+              className="relative w-7 h-7 lg:w-8 lg:h-8 rounded-lg border border-white/10 shadow-lg group-hover:scale-105 transition-transform"
             />
           </div>
           <div className="flex flex-col">
-            <span className="font-extrabold text-base tracking-wider text-white flex items-center gap-1 leading-none font-sans">
+            <span className="font-extrabold text-sm lg:text-base tracking-wider text-white flex items-center gap-1 leading-none font-sans">
               DOTA<span className="bg-gradient-to-r from-red-500 via-amber-500 to-amber-400 bg-clip-text text-transparent">SCOPE</span>
             </span>
             <span className="text-[9.5px] font-bold text-amber-500/80 tracking-[0.2em] uppercase font-mono mt-0.5 flex items-center gap-1">

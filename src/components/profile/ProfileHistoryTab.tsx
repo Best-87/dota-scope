@@ -84,7 +84,7 @@ export const ProfileHistoryTab: React.FC<ProfileHistoryTabProps> = ({
   const steamProfileUrl = player?.profile?.profileurl;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3 lg:space-y-6">
       {variant==='history' && (<div>
         <h1 className="df-page-title">Historial de Partidas</h1>
         <p className="df-page-sub">Todas tus partidas en un solo lugar</p>
@@ -110,7 +110,7 @@ export const ProfileHistoryTab: React.FC<ProfileHistoryTabProps> = ({
           )}
         </div>
 
-        <div className="df-card rounded-2xl p-4 shadow-xl">
+        <div className="df-card rounded-2xl p-3 lg:p-4 shadow-xl">
           {ratingsLoading ? (
             <p className="text-xs text-slate-500 font-mono">Cargando historial de rango...</p>
           ) : ratings.length === 0 ? (
@@ -146,7 +146,7 @@ export const ProfileHistoryTab: React.FC<ProfileHistoryTabProps> = ({
               return (
                 <div
                   key={r.hero_id}
-                  className="px-3 py-2.5 lg:px-4 lg:py-3 flex items-center gap-3 lg:gap-3.5 hover:bg-white/[0.02] transition"
+                  className="px-3 py-2 lg:px-4 lg:py-3 flex items-center gap-2.5 lg:gap-3.5 hover:bg-white/[0.02] transition"
                 >
                   <HeroIcon heroId={r.hero_id} size="md" />
                   <div className="min-w-0 flex-1">
@@ -187,7 +187,7 @@ export const ProfileHistoryTab: React.FC<ProfileHistoryTabProps> = ({
               return (
                 <div
                   key={h.hero_id}
-                  className="px-3 py-2.5 lg:px-4 lg:py-3 flex items-center justify-between gap-3 hover:bg-white/[0.02] transition"
+                  className="px-3 py-2 lg:px-4 lg:py-3 flex items-center justify-between gap-2.5 lg:gap-3 hover:bg-white/[0.02] transition"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <HeroIcon heroId={h.hero_id} size="md" />

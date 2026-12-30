@@ -156,7 +156,7 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
         onClick={() => handleRequestParse(matchId)}
         disabled={isBusy}
         title="Solicitar parseo de replay a OpenDota"
-        className={`inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl border transition-all ${
+        className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-lg border transition-all ${
           status === 'error'
             ? 'bg-rose-500/15 border-rose-500/40 text-rose-300 hover:bg-rose-500/25'
             : isBusy
@@ -201,8 +201,8 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
   };
 
   return (
-    <div className="df-card p-4 sm:p-6 shadow-xl transition-all duration-300">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 lg:gap-4 mb-3 lg:mb-4">
+    <div className="df-card p-3 sm:p-6 shadow-xl transition-all duration-300">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 lg:gap-4 mb-2.5 lg:mb-4">
         <div className="flex items-center gap-3">
           <div className="p-2 rounded-lg bg-[#D6AD55]/12 border border-[#D6AD55]/35">
             <Swords className="w-5 h-5 text-amber-400" />
@@ -261,7 +261,7 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
         <>
           {/* Mobile Card View (< md) — only this list mounts on phones */}
           {isCardLayout && (
-          <div className="space-y-2.5">
+          <div className="space-y-1.5">
             {visibleMatches.map((match) => {
               const won = didWin(match.player_slot, match.radiant_win);
               const radiant = isRadiant(match.player_slot);
@@ -273,15 +273,15 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
               return (
                 <div
                   key={match.match_id}
-                  className={`bg-[#100d0a]/95 border rounded-2xl p-4 space-y-3 transition ${
+                  className={`bg-[#100d0a]/95 border rounded-lg px-2.5 py-2 space-y-1.5 transition ${
                     won ? 'border-emerald-500/25 hover:border-emerald-500/45' : 'border-rose-500/25 hover:border-rose-500/45'
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <HeroIcon heroId={match.hero_id} size="md" />
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <HeroIcon heroId={match.hero_id} size="sm" />
                       <div className="min-w-0">
-                        <div className="font-bold text-sm text-slate-100 truncate flex items-center gap-1.5">
+                        <div className="font-bold text-[13px] leading-tight text-slate-100 truncate flex items-center gap-1.5">
                           <span className="truncate">{heroName}</span>
                           {jmvMatchIds[match.match_id] && (
                             <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-amber-300 font-black text-[9px] tracking-wider flex-shrink-0">
@@ -289,7 +289,7 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] text-slate-400 flex items-center gap-1.5 font-mono flex-wrap">
+                        <div className="text-[10px] leading-tight text-slate-400 flex items-center gap-1 font-mono flex-wrap">
                           <span className={radiant ? 'text-emerald-400 font-semibold' : 'text-rose-400 font-semibold'}>
                             {radiant ? 'Radiant' : 'Dire'}
                           </span>
@@ -319,39 +319,23 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2 py-2.5 px-3 rounded-xl bg-[#171310] border border-white/[0.04] text-xs font-mono text-center">
-                    <div>
-                      <span className="text-[10px] text-slate-500 block font-bold">KDA</span>
-                      <span className="font-bold text-slate-100">
-                        {match.kills}/{match.deaths}/{match.assists}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-slate-500 block font-bold">GPM / XPM</span>
-                      <span className="font-bold text-amber-400">
-                        {match.gold_per_min} <span className="text-cyan-400">/ {match.xp_per_min}</span>
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-slate-500 block font-bold">DURACIÓN</span>
-                      <span className="text-slate-300 font-bold">
-                        {formatDuration(match.duration)}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 pt-1">
-                    <span className="text-[11px] text-slate-400 truncate font-mono">
-                      {getGameModeName(match.game_mode)}
+                  <div className="flex items-center justify-between gap-2 rounded-md bg-[#171310] border border-white/[0.04] px-2 py-1">
+                    <span className="text-[11px] font-mono truncate">
+                      <span className="font-bold text-slate-100">{match.kills}/{match.deaths}/{match.assists}</span>
+                      <span className="text-slate-500"> KDA · </span>
+                      <span className="font-bold text-amber-400">{match.gold_per_min}</span>
+                      <span className="text-cyan-400">/{match.xp_per_min}</span>
+                      <span className="text-slate-500"> · {formatDuration(match.duration)} · </span>
+                      <span className="text-slate-400">{getGameModeName(match.game_mode)}</span>
                     </span>
-                    <div className="flex items-center gap-2 flex-shrink-0">
+                    <div className="flex items-center gap-1.5 flex-shrink-0">
                       {renderParseButton(match.match_id, isParsed)}
                       <Link
                         to={`/match/${match.match_id}`}
-                        className="inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-1.5 rounded-xl df-btn-gold transition shadow-md shadow-red-950/40"
+                        className="inline-flex items-center gap-0.5 text-[11px] font-bold px-2.5 py-1 rounded-lg df-btn-gold transition shadow-md shadow-red-950/40"
                       >
                         <span>Ver</span>
-                        <ChevronRight className="w-3.5 h-3.5" />
+                        <ChevronRight className="w-3 h-3" />
                       </Link>
                     </div>
                   </div>
