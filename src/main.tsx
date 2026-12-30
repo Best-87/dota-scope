@@ -10,9 +10,13 @@ initDensity();
 import { initOta } from './native/ota'
 import { Capacitor } from '@capacitor/core'
 import { initEarlyPushTap } from './native/push'
+import { consumeNativeNotificationTap } from './native/notificationTapNative'
 
-// Tap de notificación en frío: escuchar antes de renderizar para no perderlo.
+// Tap de notificación en frío: escuchar antes de renderizar para no perderlo,
+// y consumir la captura nativa del intent (red de seguridad si el evento JS
+// se perdió antes de que el listener existiera).
 initEarlyPushTap();
+void consumeNativeNotificationTap();
 
 // Retorno Steam iniciado en APK: la web vuelve a la raíz (SearchPage no está
 // montada ahí), así que redirigimos al deep link antes de renderizar.

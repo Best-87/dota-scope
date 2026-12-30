@@ -1,6 +1,7 @@
 import { useEffect, useRef, useCallback } from 'react';
 import { getPlayer, getRecentMatches } from '../api/opendota';
 import type { RecentMatch } from '../api/types';
+import { advanceWatermark, watermarkFor } from '../utils/notificationWatermark';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -92,6 +93,9 @@ export interface PollerDeps {
   loadState: (accountId: number | null) => PollerState;
   saveState: (accountId: number | null, s: PollerState) => void;
   syncSw: (accountId: number | null, s: PollerState) => void;
+  /** Marca de agua por cuenta: ninguna partida <= marca se propone como nueva. */
+  getWatermark?: (accountId: number) => number;
+  advanceWatermark?: (accountId: number, matchId: number) => void;
   now: () => number;
   isVisible: () => boolean;
   isOnline: () => boolean;
@@ -207,6 +211,7 @@ export class MatchPollerEngine {
         });
         state.lastChecked = now;
         this.deps.saveState(exec.accountId, state);
+        this.deps.advanceWatermark?.(exec.accountId, newest.match_id);
         this.deps.syncSw(exec.accountId, state);
         return;
       }
@@ -217,14 +222,27 @@ export class MatchPollerEngine {
       // 30/12 tras OTA/APK nuevo).
       const emitNew: RecentMatch[] = [];
       const emitParsed: RecentMatch[] = [];
-      if (state.lastMatchId !== null && newest.match_id > state.lastMatchId) {
+      // Marca de agua: sembrada desde bandejas/poller/ledger. Una partida
+      // en o por debajo de la marca nunca se propone como nueva, aunque el
+      // estado del poller vaya por detrás (perfil de amigo sin abrir) y el
+      // aviso original hubiera llegado por FCM sin fila local. Si aparecen
+      // varias de golpe solo alerta la más reciente (si es fresca); las
+      // intermedias se absorben en silencio en la marca.
+      const watermark = Math.max(
+        state.lastMatchId ?? 0,
+        this.deps.getWatermark?.(exec.accountId) ?? 0,
+      );
+      if (newest.match_id > watermark) {
         state.notifiedMatchIds = state.notifiedMatchIds || [];
-        matches.filter((m) => m.match_id > (state.lastMatchId ?? 0) && fresh(m))
-          .forEach((m) => {
-            if (state.notifiedMatchIds!.includes(m.match_id)) return;
+        const candidates = matches
+          .filter((m) => m.match_id > watermark)
+          .sort((a, b) => b.match_id - a.match_id);
+        candidates.forEach((m, index) => {
+          if (!state.notifiedMatchIds!.includes(m.match_id)) {
             state.notifiedMatchIds!.push(m.match_id);
-            emitNew.push(m);
-          });
+          }
+          if (index === 0 && fresh(m)) emitNew.push(m);
+        });
       }
       matches.slice(0, 10).forEach((m) => {
         const isParsed = typeof m.version === 'number' && m.version > 0;
@@ -236,6 +254,8 @@ export class MatchPollerEngine {
       state.lastMatchId = Math.max(state.lastMatchId ?? 0, newest.match_id);
       state.lastChecked = now;
       this.deps.saveState(exec.accountId, state);
+      // La marca avanza y se persiste ANTES de cualquier callback.
+      this.deps.advanceWatermark?.(exec.accountId, newest.match_id);
       this.deps.syncSw(exec.accountId, state);
       if (this.isCurrent(exec)) {
         emitNew.forEach((m) => exec.callbacks.onNewMatch(m));
@@ -300,6 +320,7 @@ export class MatchPollerEngine {
         state.baselineAt = this.deps.now();
         state.lastChecked = this.deps.now();
         this.deps.saveState(exec.accountId, state);
+        if (state.lastMatchId) this.deps.advanceWatermark?.(exec.accountId, state.lastMatchId);
         this.deps.syncSw(exec.accountId, state);
       } catch {
         // Ignore bootstrap network failure
@@ -358,6 +379,8 @@ function defaultDeps(): PollerDeps {
     loadState,
     saveState,
     syncSw: syncPollerStateToSw,
+    getWatermark: (accountId) => watermarkFor(accountId),
+    advanceWatermark: (accountId, matchId) => { advanceWatermark(accountId, matchId); },
     now: () => Date.now(),
     isVisible: () =>
       typeof document === 'undefined' || document.visibilityState === 'visible',

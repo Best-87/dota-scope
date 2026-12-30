@@ -22,6 +22,7 @@ import {
 } from '../utils/notifications';
 import { getStoredFcmToken, initNativePush, isNativeApp, registerNativePush } from '../native/push';
 import { storePendingNotificationRoute } from '../utils/notificationTap';
+import { advanceWatermark, cleanupAllInboxes, isBelowWatermark, seedWatermarks, watermarkFor } from '../utils/notificationWatermark';
 import { ensureNotificationChannel, initLocalNotificationTap, scheduleNativeNotification, scheduleNativeTestNotification } from '../native/localTest';
 import { registerAllProfiles } from '../native/deviceRegistry';
 import { restoreSoundPreference } from '../native/soundPreference';
@@ -84,8 +85,19 @@ function claimNotification(tag: string | undefined, accountId?: number | null, d
   const key = notificationDedupeKey(tag, accountId, data);
   if (!key) return true;
   seedLedgerFromAllInboxes();
+  // Marca de agua por cuenta (todas las rutas: poller, FCM en primer plano,
+  // SW): una partida nueva por debajo de la marca nunca se emite, aunque no
+  // quedara fila ni reclamo local del aviso original. En la igualdad decide
+  // el ledger; por encima, reclamarla hace avanzar la marca. Las parseadas
+  // quedan fuera (parseo manual de partida vieja avisa siempre).
+  const newMatch = /^new_match_(\d+):/.exec(key);
+  if (newMatch) {
+    const matchId = Number(newMatch[1]);
+    if (isBelowWatermark(watermarkFor(accountId), matchId)) return false;
+  }
   const now = Date.now(); const ledger = loadDedupeLedger();
   if (!shouldEmitNotification(ledger, key, now)) return false;
+  if (newMatch) advanceWatermark(accountId, Number(newMatch[1]));
   ledger[key] = now;
   for (const [k, ts] of Object.entries(ledger)) if (now - Number(ts) > 30 * 24 * 60 * 60 * 1000) delete ledger[k];
   try { localStorage.setItem(DEDUPE_LEDGER_KEY, JSON.stringify(ledger)); } catch {}
@@ -120,6 +132,11 @@ function seedLedgerFromAllInboxes(): void {
 }
 
 function loadStored(accountId: number | null): DotaNotification[] {
+  // Limpieza única entre bandejas + siembra de marcas al cargar: duplicados
+  // de la misma partida bajo dos cuentas colapsan a la fila más antigua con
+  // su fecha real (leída si ya no es fresca), nunca "ahora".
+  cleanupAllInboxes();
+  seedWatermarks();
   try {
     const raw = localStorage.getItem(getStorageKey(accountId));
     if (!raw) return [];

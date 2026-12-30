@@ -1,6 +1,8 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.61';
+export const APP_VERSION = '1.8.62';
 export const APP_CHANGELOG: string[] = [
+  '[Ambas] Marca de agua por cuenta: ninguna partida ya conocida vuelve a avisarse como nueva en ninguna ruta (app, push o web), aunque el aviso original hubiera llegado con la app cerrada; si aparecen varias partidas de golpe solo avisa la última, y los duplicados viejos entre perfiles se limpian conservando su fecha real.',
+  '[Android] Tocar una notificación abre esa partida de verdad, también con la app cerrada: la app captura el toque en nativo como red de seguridad y la fila de la campana navega directo con la cuenta del aviso. Requiere instalar la APK nueva para la captura nativa; el resto llega por OTA.',
   '[Ambas] Una partida ya notificada nunca vuelve a aparecer como nueva: al actualizar se siembra el registro desde la bandeja existente, el aviso se marca antes de emitirse y los duplicados viejos se limpian conservando su fecha real.',
   '[Android] Compartir la tarjeta de Última Partida en la app ahora abre el selector de Android con la foto (WhatsApp y demás), en vez de solo copiar el texto. Requiere instalar la APK nueva; con la APK vieja la app avisa y copia el texto con el enlace.',
   '[Android] Notificación de partida completa de verdad: si Steam tarda en dar el K/D/A y el resultado, el aviso espera hasta una hora reintentando y completa los datos con OpenDota antes de salir; ya no llega sin información, y una partida ya notificada nunca vuelve a aparecer como nueva. Al tocarla abre esa partida, también si estaba cerrada y es de un amigo.',

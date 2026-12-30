@@ -83,7 +83,14 @@ export async function initNativePush(handlers: {
   // Al volver a la app, refrescar token FCM (rotaciones/reinstalaciones):
   // con la app cerrada el push lo entrega FCM, sin servicio en primer plano.
   const resume = await App.addListener('appStateChange', ({ isActive }) => {
-    if (isActive) void PushNotifications.register().catch(() => {});
+    if (isActive) {
+      void PushNotifications.register().catch(() => {});
+      // Tap en caliente cuya entrega JS se perdió: la captura nativa del
+      // intent (onNewIntent) sigue en preferencias; consumirla ahora.
+      void import('./notificationTapNative')
+        .then((m) => m.consumeNativeNotificationTap())
+        .catch(() => {});
+    }
   }).catch(() => null);
   return () => {
     handles.forEach((h) => void h.remove());

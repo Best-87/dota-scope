@@ -197,7 +197,9 @@ async function checkMatchesInBackground() {
       }
 
       if (newest.match_id > lastKnownMatchId) {
-        const newMatches = matches.filter((m) => m.match_id > lastKnownMatchId);
+        // Marca de agua: solo la más reciente alerta; las intermedias se
+        // absorben en silencio al avanzar lastKnownMatchId.
+        const newMatches = [newest];
         for (const m of newMatches) {
           const hero = getHeroName(m.hero_id);
           const won = (m.player_slot < 128) === Boolean(m.radiant_win);
@@ -299,7 +301,7 @@ self.addEventListener('message', (event) => {
       knownParsedMatches = [];
       swNextAllowedCheckAt = 0;
     } else if (event.data.lastMatchId) {
-      lastKnownMatchId = event.data.lastMatchId;
+      lastKnownMatchId = Math.max(lastKnownMatchId || 0, event.data.lastMatchId);
     }
     void persistSwState();
     if (monitoredAccountId) {

@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { storePendingRouteDirect } from '../../utils/notificationTap';
+import { usePlayerContext } from '../../context/PlayerContext';
 import { Bell, BellRing, ChevronLeft, CheckCheck, Trash2, Settings2, X } from 'lucide-react';
 import {
   resolveNotificationRoute,
@@ -139,6 +139,7 @@ const NotificationItem: React.FC<{
 
 export const NotificationPanel: React.FC = () => {
   const navigate = useNavigate();
+  const { setAccountId } = usePlayerContext();
   const {
     permission, preferences, notifications, unreadCount, isNativeApp,
     updatePreference, requestPermission, markRead, markAllRead, removeNotification, clearAll,
@@ -177,9 +178,12 @@ export const NotificationPanel: React.FC = () => {
         navigate(route);
         try { window.dispatchEvent(new Event('dotascope-open-mas-changes')); } catch {}
       } else {
-        // Con la cuenta del aviso en foco (p. ej. partida de un amigo).
+        // Navegación directa aplicando la cuenta del aviso (p. ej. partida
+        // de un amigo). La ruta pendiente queda solo para el arranque en
+        // frío: la indirección por evento perdía el tap.
         const acct = Number((notif.data as any)?.accountId ?? notif.accountId);
-        if (!storePendingRouteDirect(route, Number.isFinite(acct) && acct > 0 ? acct : null, notif.tag)) navigate(route);
+        if (Number.isFinite(acct) && acct > 0) setAccountId(acct);
+        navigate(route);
       }
     }
   };
