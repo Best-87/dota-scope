@@ -33,6 +33,7 @@ import { parsePlayerId } from '../utils/steamId';
 import { playerInitials } from '../utils/playerInitials';
 import { usePlayerContext } from '../context/PlayerContext';
 import Loading from '../components/common/Loading';
+import DeleteProfileButton from '../components/profile/DeleteProfileButton';
 import { isNativeApp } from '../native/push';
 import { extractSteamAccountId, openNativeSteamLogin, STEAM_RETURN_ERROR } from '../native/steamLogin';
 
@@ -80,7 +81,7 @@ function timeAgo(ts: number): string {
 export const SearchPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { setAccountId, setOwnAccountId, playerHistory, clearHistory } = usePlayerContext();
+  const { setAccountId, setOwnAccountId, playerHistory, clearHistory, removeProfile } = usePlayerContext();
 
   const [query, setQuery] = useState(searchParams.get('q') || '');
   const [results, setResults] = useState<SearchResult[]>([]);
@@ -88,6 +89,7 @@ export const SearchPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [proAvatars, setProAvatars] = useState<Record<number, ProAvatarEntry>>(() => loadProAvatars());
   const [brokenAvatars, setBrokenAvatars] = useState<Record<number, boolean>>({});
+  const [removedName, setRemovedName] = useState<string | null>(null);
 
   // Fotos reales de los pro desde OpenDota (sin datos inventados);
   // si falla, la tarjeta muestra iniciales. Solo se piden las que faltan
@@ -253,12 +255,20 @@ export const SearchPage: React.FC = () => {
             </button>
           </div>
 
+          {removedName && (
+            <div className="mb-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-rose-300 bg-rose-500/10 border border-rose-500/25" role="status">
+              Perfil {removedName} eliminado de este dispositivo. No se borró nada en Steam ni en OpenDota.
+            </div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {playerHistory.map((entry) => (
-              <button
+              <div
                 key={entry.accountId}
+                className="bg-[#0e121a]/90 hover:bg-[#141924] border border-white/[0.06] hover:border-amber-500/40 rounded-xl p-3 pr-1.5 flex items-center gap-1 transition group shadow-sm"
+              >
+              <button
                 onClick={() => handleSelectPlayer(entry.accountId)}
-                className="bg-[#0e121a]/90 hover:bg-[#141924] border border-white/[0.06] hover:border-amber-500/40 rounded-xl p-3 flex items-center gap-3 text-left transition group shadow-sm"
+                className="flex-1 min-w-0 flex items-center gap-3 text-left"
               >
                 {entry.avatarfull ? (
                   <img
@@ -282,6 +292,17 @@ export const SearchPage: React.FC = () => {
                 </div>
                 <ExternalLink className="w-4 h-4 text-slate-600 group-hover:text-amber-400 transition flex-shrink-0" />
               </button>
+              <DeleteProfileButton
+                personaname={entry.personaname}
+                onConfirm={() => {
+                  const plan = removeProfile(entry.accountId);
+                  setRemovedName(entry.personaname);
+                  if (plan.wasActive && plan.nextAccountId) {
+                    navigate(`/profile/${plan.nextAccountId}`);
+                  }
+                }}
+              />
+              </div>
             ))}
           </div>
         </div>

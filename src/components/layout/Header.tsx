@@ -6,17 +6,19 @@ import { parsePlayerId } from '../../utils/steamId';
 import { usePwaUpdate } from '../../hooks/usePwaUpdate';
 import { NotificationPanel } from '../notifications/NotificationPanel';
 import InstallAppButton from '../common/InstallAppButton';
+import DeleteProfileButton from '../profile/DeleteProfileButton';
 import { Capacitor } from '@capacitor/core';
 import { getRankMedalIcons, getRankName } from '../../utils/formatting';
 
 export const Header: React.FC = () => {
   const navigate = useNavigate();
-  const { player, accountId, setAccountId, playerHistory } = usePlayerContext();
+  const { player, accountId, setAccountId, playerHistory, removeProfile } = usePlayerContext();
   const { isUpdateAvailable, updateApp, dismissUpdate, isUpdating } = usePwaUpdate();
   const [searchInput, setSearchInput] = useState('');
   // Search lives behind the person-search icon button (mobile and desktop)
   // and expands into a panel under the header, instead of a permanent row.
   const [searchOpen, setSearchOpen] = useState(false);
+  const [removedName, setRemovedName] = useState<string | null>(null);
   const headerRef = useRef<HTMLElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const location = useLocation();
@@ -141,12 +143,20 @@ export const Header: React.FC = () => {
                 <Clock className="w-3.5 h-3.5" />
                 Historial reciente
               </div>
+              {removedName && (
+                <div className="px-3.5 py-2 text-[11px] font-bold text-rose-300 bg-rose-500/10 border-b border-white/[0.08]" role="status">
+                  Perfil {removedName} eliminado de este dispositivo.
+                </div>
+              )}
               {otherHistory.map((entry) => (
-                <button
+                <div
                   key={entry.accountId}
+                  className="w-full flex items-center gap-1 pr-1.5 hover:bg-white/[0.06] transition min-h-[44px]"
+                >
+                <button
                   type="button"
                   onClick={() => handleSelectHistory(entry.accountId)}
-                  className="w-full flex items-center gap-3 px-3.5 py-2.5 hover:bg-white/[0.06] transition text-left min-h-[44px]"
+                  className="flex-1 min-w-0 flex items-center gap-3 px-3.5 py-2.5 transition text-left min-h-[44px]"
                 >
                   {entry.avatarfull ? (
                     <img
@@ -164,6 +174,14 @@ export const Header: React.FC = () => {
                     <div className="text-[10px] text-slate-500 font-mono">ID: {entry.accountId}</div>
                   </div>
                 </button>
+                <DeleteProfileButton
+                  personaname={entry.personaname}
+                  onConfirm={() => {
+                    removeProfile(entry.accountId);
+                    setRemovedName(entry.personaname);
+                  }}
+                />
+                </div>
               ))}
             </div>
           )}
