@@ -5,6 +5,16 @@
 html.density-compact { font-size: 14px; }
 html.density-compact button, html.density-compact a, html.density-compact input, html.density-compact select { min-height: 40px; }
 html.density-compact .df-card { border-radius: 14px; }
+/* Modo celular compacto: más contenido por pantalla sin amontonar.
+   Solo móvil (<lg); el visual desktop queda intacto. */
+@media (max-width: 1023px) {
+  html.density-compact .df-page-title { font-size: 1.35rem; }
+  html.density-compact .df-section-title { font-size: 0.95rem; }
+  html.density-compact .df-hero-banner { min-height: 0; padding: 16px; }
+  html.density-compact .df-kpi-grid-5 { gap: 8px; margin-top: 12px; }
+  html.density-compact .df-kpi-box { padding: 10px 8px; border-radius: 12px; }
+  html.density-compact .df-kpi-val { font-size: 1.2rem; }
+}
 @layer base {
   :root {
     --df-bg: #090a0d;

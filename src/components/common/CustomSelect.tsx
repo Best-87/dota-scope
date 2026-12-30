@@ -1,6 +1,8 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
 import { GHOST_CLICK_SHIELD_MS } from '../../utils/ghostClickGuard';
+import { computeSelectPanelPosition, type SelectPanelPosition } from '../../utils/selectPosition';
 
 export interface CustomSelectOption<T extends string | number> {
   value: T;
@@ -22,7 +24,7 @@ export function CustomSelect<T extends string | number>({ value, options, onChan
   const [open, setOpen] = useState(false);
   const [shield, setShield] = useState(false);
   const shieldTimer = useRef<number | null>(null);
-  const [pos, setPos] = useState<{ left: number; top?: number; bottom?: number; width: number }>({ left: 0, top: 0, width: 200 });
+  const [pos, setPos] = useState<SelectPanelPosition>({ left: 0, top: 0, width: 200 });
   const btnRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -30,19 +32,28 @@ export function CustomSelect<T extends string | number>({ value, options, onChan
 
   useEffect(() => () => { if (shieldTimer.current) window.clearTimeout(shieldTimer.current); }, []);
 
+  const anchor = () => {
+    if (!btnRef.current) return;
+    const r = btnRef.current.getBoundingClientRect();
+    setPos(computeSelectPanelPosition(
+      { left: r.left, top: r.top, bottom: r.bottom, width: r.width },
+      { width: window.innerWidth, height: window.innerHeight },
+      options.length,
+    ));
+  };
+
   const toggle = () => {
-    if (!open && btnRef.current) {
-      const r = btnRef.current.getBoundingClientRect();
-      const width = Math.max(r.width, 190);
-      const left = Math.min(Math.max(8, r.left), window.innerWidth - width - 8);
-      const below = window.innerHeight - r.bottom;
-      const estH = Math.min(options.length * 44 + 12, 320);
-      setPos(below >= estH + 12 || below >= r.top
-        ? { left, top: r.bottom + 6, width }
-        : { left, bottom: window.innerHeight - r.top + 6, width });
-    }
+    if (!open) anchor();
     setOpen((v) => !v);
   };
+
+  // Re-ancla tras el primer pintado del panel: si el layout se movió
+  // entre el tap y el render (arte del banner cargando, animación de
+  // página), el panel queda pegado a su botón y no flotando debajo.
+  useLayoutEffect(() => {
+    if (open) anchor();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -80,7 +91,7 @@ export function CustomSelect<T extends string | number>({ value, options, onChan
         <span className="truncate">{selected?.label}</span>
         <ChevronDown className={`w-4 h-4 shrink-0 text-[#D6AD55] transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
-      {open && (
+      {open && createPortal(
         <div
           ref={panelRef} id={id} role="listbox" aria-label={ariaLabel}
           className="fixed z-[90] max-h-[320px] overflow-y-auto rounded-xl border border-[#D6AD55]/40 bg-[#14100B] shadow-[0_18px_40px_-12px_rgba(0,0,0,0.9)] p-1.5"
@@ -114,15 +125,17 @@ export function CustomSelect<T extends string | number>({ value, options, onChan
               </button>
             );
           })}
-        </div>
+        </div>,
+        document.body,
       )}
-      {shield && (
+      {shield && createPortal(
         <div
           aria-hidden="true"
           className="fixed inset-0 z-[95]"
           onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
           onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}
-        />
+        />,
+        document.body,
       )}
     </>
   );

@@ -201,8 +201,8 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
   };
 
   return (
-    <div className="df-card p-4 sm:p-6 shadow-xl transition-all duration-300">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 lg:gap-4 mb-3 lg:mb-4">
+    <div className="df-card p-3 sm:p-6 shadow-xl transition-all duration-300">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 lg:gap-4 mb-2.5 lg:mb-4">
         <div className="flex items-center gap-3">
           <div className="p-2 rounded-lg bg-[#D6AD55]/12 border border-[#D6AD55]/35">
             <Swords className="w-5 h-5 text-amber-400" />
@@ -261,7 +261,7 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
         <>
           {/* Mobile Card View (< md) — only this list mounts on phones */}
           {isCardLayout && (
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             {visibleMatches.map((match) => {
               const won = didWin(match.player_slot, match.radiant_win);
               const radiant = isRadiant(match.player_slot);
@@ -273,13 +273,13 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
               return (
                 <div
                   key={match.match_id}
-                  className={`bg-[#100d0a]/95 border rounded-2xl p-4 space-y-3 transition ${
+                  className={`bg-[#100d0a]/95 border rounded-xl p-3 space-y-2 transition ${
                     won ? 'border-emerald-500/25 hover:border-emerald-500/45' : 'border-rose-500/25 hover:border-rose-500/45'
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <HeroIcon heroId={match.hero_id} size="md" />
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <HeroIcon heroId={match.hero_id} size="sm" />
                       <div className="min-w-0">
                         <div className="font-bold text-sm text-slate-100 truncate flex items-center gap-1.5">
                           <span className="truncate">{heroName}</span>
@@ -319,28 +319,28 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2 py-2.5 px-3 rounded-xl bg-[#171310] border border-white/[0.04] text-xs font-mono text-center">
+                  <div className="grid grid-cols-3 gap-1.5 py-1.5 px-2 rounded-lg bg-[#171310] border border-white/[0.04] text-xs font-mono text-center">
                     <div>
-                      <span className="text-[10px] text-slate-500 block font-bold">KDA</span>
+                      <span className="text-[9px] text-slate-500 block font-bold leading-tight">KDA</span>
                       <span className="font-bold text-slate-100">
                         {match.kills}/{match.deaths}/{match.assists}
                       </span>
                     </div>
                     <div>
-                      <span className="text-[10px] text-slate-500 block font-bold">GPM / XPM</span>
+                      <span className="text-[9px] text-slate-500 block font-bold leading-tight">GPM / XPM</span>
                       <span className="font-bold text-amber-400">
                         {match.gold_per_min} <span className="text-cyan-400">/ {match.xp_per_min}</span>
                       </span>
                     </div>
                     <div>
-                      <span className="text-[10px] text-slate-500 block font-bold">DURACIÓN</span>
+                      <span className="text-[9px] text-slate-500 block font-bold leading-tight">DURACIÓN</span>
                       <span className="text-slate-300 font-bold">
                         {formatDuration(match.duration)}
                       </span>
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 pt-1">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] text-slate-400 truncate font-mono">
                       {getGameModeName(match.game_mode)}
                     </span>

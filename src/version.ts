@@ -1,6 +1,8 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.56';
+export const APP_VERSION = '1.8.57';
 export const APP_CHANGELOG: string[] = [
+  '[Ambas] Modo celular más compacto: las tarjetas del Historial ocupan menos espacio y entran más partidas por pantalla, con el mismo criterio en Battle Report, Mis Héroes y Picks del Perfil. El diseño de PC no cambia.',
+  '[Ambas] Los desplegables abren pegados a su botón en cualquier pantalla: el panel de periodo de Battle Report ya no flota desanclado sobre las tarjetas.',
   '[Ambas] Corregidos los solapes al hacer scroll en móvil: el desplegable ya no flota sobre las tarjetas, la cabecera y la barra inferior son opacas y las tarjetas ya no se desplazan bajo el dedo.',
   '[Android] Login con Steam corregido: al volver de Steam la app inicia sesión siempre, también si estaba cerrada o en otra pantalla; si Steam vuelve sin ID válido, ahora avisa en vez de fallar en silencio.',
   '[Ambas] A1 acceso directo: menos peticiones a OpenDota sin cambiar la interfaz — héroes y partidas se comparten entre pantallas, las constantes viven en una sola copia, el detalle parseado no se vuelve a pedir, un solo vigilante por parseo y respaldo offline con la fecha real de los datos.',

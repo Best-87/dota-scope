@@ -4,6 +4,11 @@ Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más r
 
 **Plataforma de cada nota (obligatorio):** `[Web]` = solo navegador/PWA (PC y móvil web), `[Android]` = solo APK Android (incluye push/servidor para la APK), `[Ambas]` = Web y Android. Toda nota nueva debe empezar con una de estas tres etiquetas; si un cambio mezcla plataformas, se divide en notas separadas.
 
+## 1.8.57 — 2026-12-29
+
+- [Ambas] Modo celular más compacto: las tarjetas del Historial ocupan menos espacio y entran más partidas por pantalla, con el mismo criterio en Battle Report, Mis Héroes y Picks del Perfil. El diseño de PC no cambia.
+- [Ambas] Los desplegables abren pegados a su botón en cualquier pantalla: el panel de periodo de Battle Report ya no flota desanclado sobre las tarjetas.
+
 ## 1.8.56 — 2026-12-29
 
 - [Ambas] Elegir una opción en un desplegable ya no activa lo que había debajo: tocar «Pool Personal (30 días)» cambia la vista del pool en vez de abrir el Draft.

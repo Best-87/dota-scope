@@ -155,7 +155,7 @@ export const HeroesPage: React.FC = () => {
       </div>
 
       {viewMode === 'cards' ? (
-        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2.5 sm:gap-4">
           {filteredAndSortedHeroes.map((hero: HeroStats) => {
             const heroId = Number(hero.hero_id);
             const heroName = getHeroName(heroId);
@@ -169,7 +169,7 @@ export const HeroesPage: React.FC = () => {
                 key={heroId}
                 className="df-card overflow-hidden hover:border-[#D6AD55]/60 hover:-translate-y-0.5 transition-all group flex flex-col"
               >
-                <div className="relative h-24 sm:h-36 lg:h-36 overflow-hidden bg-[radial-gradient(circle_at_50%_20%,rgba(214,173,85,0.22),transparent_65%),linear-gradient(180deg,#241c12,#0d0b09)]">
+                <div className="relative h-20 sm:h-28 lg:h-36 overflow-hidden bg-[radial-gradient(circle_at_50%_20%,rgba(214,173,85,0.22),transparent_65%),linear-gradient(180deg,#241c12,#0d0b09)]">
                   {artUrl && (
                     <img
                       src={artUrl}
@@ -181,7 +181,7 @@ export const HeroesPage: React.FC = () => {
                   <div className="absolute inset-0 bg-gradient-to-t from-[#100d0a] via-transparent to-transparent" />
                 </div>
 
-                <div className="p-3 sm:p-4 pt-2 text-center space-y-1 flex-1 flex flex-col justify-between">
+                <div className="p-2.5 sm:p-4 pt-1.5 sm:pt-2 text-center space-y-0.5 sm:space-y-1 flex-1 flex flex-col justify-between">
                   <div>
                     <h3 className="font-display text-[13px] sm:text-[15px] font-bold text-[#F4F0E8] truncate">
                       {heroName}
@@ -197,7 +197,7 @@ export const HeroesPage: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="pt-2 lg:pt-3">
+                  <div className="pt-1.5 lg:pt-3">
                     <div className="h-1.5 rounded-full bg-[#090A0D] overflow-hidden">
                       <div
                         className={`h-full rounded-full ${
