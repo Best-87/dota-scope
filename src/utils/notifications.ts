@@ -93,24 +93,60 @@ export function shouldSendNotificationByPrefs(
 }
 
 /**
- * Fusiona una notificación en la bandeja deduplicando por `id` o por `tag` semántico
- * (por ejemplo `new_match_123` o `parsed_123`), preservando hasta `maxStored` elementos.
+ * Clave persistente de deduplicación: partida + cuenta. La misma partida de
+ * un amigo y la tuya son avisos distintos; la misma partida+cuenta, nunca
+ * dos veces (reabrir, cambiar de cuenta o actualizar OTA no la revive).
+ */
+export function notificationDedupeKey(
+  tag: string | undefined,
+  accountId?: number | null,
+  data?: Record<string, unknown>,
+): string | undefined {
+  const t = tag?.trim();
+  if (!t || t === 'test' || t.startsWith('test_')) return undefined;
+  const matchId = Number(data?.matchId) || Number(/(?:new_match|parsed)_(\d+)/.exec(t)?.[1]);
+  const acct = Number(data?.accountId) || accountId || 0;
+  if (Number.isFinite(matchId) && matchId > 0 && /^(new_match|parsed)_/.test(t))
+    return `${t.split('_').slice(0, t.startsWith('new_match') ? 2 : 1).join('_')}_${matchId}:${acct}`;
+  return acct ? `${t}:${acct}` : t;
+}
+
+function sameNotification(a: DotaNotification, b: DotaNotification): boolean {
+  if (a.id === b.id) return true;
+  const ka = notificationDedupeKey(a.tag, a.accountId, a.data);
+  const kb = notificationDedupeKey(b.tag, b.accountId, b.data);
+  return Boolean(ka && kb && ka === kb);
+}
+
+/**
+ * Fusiona en la bandeja deduplicando por partida+cuenta. Si ya existía, la
+ * fila se actualiza (título/cuerpo/datos) pero conserva su timestamp, su
+ * estado leído y su id: nunca vuelve a aparecer como "ahora" ni duplicada.
+ * (30/12: la partida de Silencer de ayer reaparecía como nueva.)
  */
 export function mergeNotificationWithDedup(
   existing: DotaNotification[],
   incoming: DotaNotification,
   maxStored = 50
 ): DotaNotification[] {
-  const incomingTag = incoming.tag?.trim();
-  const dedupByTag = Boolean(incomingTag && incomingTag !== 'test');
+  const prior = existing.find((item) => sameNotification(item, incoming));
+  const merged: DotaNotification = prior
+    ? { ...incoming, id: prior.id, timestamp: prior.timestamp, read: prior.read }
+    : incoming;
+  const filtered = existing.filter((item) => !sameNotification(item, incoming));
+  // La fila actualizada conserva su posición temporal: ordenar por timestamp.
+  return [merged, ...filtered]
+    .sort((a, b) => b.timestamp - a.timestamp)
+    .slice(0, maxStored);
+}
 
-  const filtered = existing.filter((item) => {
-    if (item.id === incoming.id) return false;
-    if (dedupByTag && item.tag === incomingTag) return false;
-    return true;
-  });
-
-  return [incoming, ...filtered].slice(0, maxStored);
+/** Limpia duplicados ya guardados (bug anterior), quedándose con la fila más antigua. */
+export function dedupeStoredNotifications(list: DotaNotification[]): DotaNotification[] {
+  const out: DotaNotification[] = [];
+  for (const item of [...list].sort((a, b) => a.timestamp - b.timestamp)) {
+    if (!out.some((kept) => sameNotification(kept, item))) out.push(item);
+  }
+  return out.sort((a, b) => b.timestamp - a.timestamp);
 }
 
 /**
@@ -185,7 +221,11 @@ export const NOTIFICATION_DEDUPE_WINDOW_MS = 24 * 60 * 60 * 1000;
 export function shouldEmitNotification(ledger: Record<string, number>, tag: string | undefined, now = Date.now()): boolean {
   if (!tag || tag === 'test' || tag.startsWith('test_')) return true;
   const last = ledger[tag];
-  return !last || now - last >= NOTIFICATION_DEDUPE_WINDOW_MS;
+  if (!last) return true;
+  // Partida ya notificada (clave partida+cuenta): nunca otra vez, aunque
+  // pasen días. El ledger se poda a 30 días en claimNotification.
+  if (/^(new_match|parsed)_/.test(tag)) return false;
+  return now - last >= NOTIFICATION_DEDUPE_WINDOW_MS;
 }
 /** Garantiza el nombre del perfil en el cuerpo, sin duplicarlo. */
 export function withProfileName(body: string, profileName?: string | null): string {

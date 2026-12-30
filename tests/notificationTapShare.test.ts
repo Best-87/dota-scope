@@ -122,3 +122,40 @@ test('drawMatchCard dibuja la tarjeta completa sin arte (degradación elegante)'
   assert.match(all, /best-87\.github\.io/);
   assert.doesNotMatch(all, /localhost/);
 });
+
+import {
+  dedupeStoredNotifications,
+  mergeNotificationWithDedup,
+  notificationDedupeKey,
+  shouldEmitNotification,
+  type DotaNotification,
+} from '../src/utils/notifications';
+
+test('30/12 Silencer de ayer: re-notificar no duplica ni re-marca "ahora"', () => {
+  const yesterday = Date.parse('2026-12-29T20:53:00Z');
+  const existing: DotaNotification[] = [{
+    id: 'orig', accountId: 1697509855, title: 'Nueva Partida: Silencer',
+    body: 'XTM · Silencer · K/D/A 14/12/28 · Victoria · 29/12, 17:53',
+    tag: 'new_match_9179000000', data: { matchId: 9179000000, accountId: 1697509855 },
+    timestamp: yesterday, read: true,
+  }];
+  const again: DotaNotification = {
+    ...existing[0], id: 'nuevo', timestamp: Date.parse('2026-12-30T12:40:00Z'), read: false,
+  };
+  const merged = mergeNotificationWithDedup(existing, again);
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].id, 'orig');
+  assert.equal(merged[0].timestamp, yesterday);
+  assert.equal(merged[0].read, true);
+  // Ledger: misma partida+cuenta nunca se re-emite, ni días después.
+  const key = notificationDedupeKey('new_match_9179000000', 1697509855, { matchId: 9179000000 });
+  assert.equal(key, 'new_match_9179000000:1697509855');
+  assert.equal(shouldEmitNotification({ [key!]: yesterday }, key, yesterday + 3 * 86400_000), false);
+  // La misma partida en otra cuenta sí es un aviso distinto.
+  const otherKey = notificationDedupeKey('new_match_9179000000', 123, { matchId: 9179000000 });
+  assert.equal(shouldEmitNotification({ [key!]: yesterday }, otherKey, yesterday + 1000), true);
+  // Duplicados ya guardados por el bug se limpian quedándose la fila antigua.
+  const cleaned = dedupeStoredNotifications([again, existing[0]]);
+  assert.equal(cleaned.length, 1);
+  assert.equal(cleaned[0].timestamp, yesterday);
+});

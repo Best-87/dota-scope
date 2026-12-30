@@ -12,7 +12,7 @@ import {
   loadNotificationPreferences,
   NOTIFICATION_BADGE,
   NOTIFICATION_ICON,
-  mergeNotificationWithDedup, canonicalNotificationTag, shouldEmitNotification, withProfileName,
+  mergeNotificationWithDedup, dedupeStoredNotifications, notificationDedupeKey, canonicalNotificationTag, shouldEmitNotification, withProfileName,
   resolveNotificationRoute,
   saveNotificationPreferences,
   shouldSendNotificationByPrefs,
@@ -80,12 +80,13 @@ const DEDUPE_LEDGER_KEY = 'dotascope_notification_dedupe_v1';
 function loadDedupeLedger(): Record<string, number> {
   try { const v = JSON.parse(localStorage.getItem(DEDUPE_LEDGER_KEY) || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; }
 }
-function claimNotification(tag: string | undefined): boolean {
-  if (!tag || tag === 'test' || tag.startsWith('test_')) return true;
+function claimNotification(tag: string | undefined, accountId?: number | null, data?: Record<string, unknown>): boolean {
+  const key = notificationDedupeKey(tag, accountId, data);
+  if (!key) return true;
   const now = Date.now(); const ledger = loadDedupeLedger();
-  if (!shouldEmitNotification(ledger, tag, now)) return false;
-  ledger[tag] = now;
-  for (const [k, ts] of Object.entries(ledger)) if (now - Number(ts) > 7 * 24 * 60 * 60 * 1000) delete ledger[k];
+  if (!shouldEmitNotification(ledger, key, now)) return false;
+  ledger[key] = now;
+  for (const [k, ts] of Object.entries(ledger)) if (now - Number(ts) > 30 * 24 * 60 * 60 * 1000) delete ledger[k];
   try { localStorage.setItem(DEDUPE_LEDGER_KEY, JSON.stringify(ledger)); } catch {}
   return true;
 }
@@ -109,7 +110,7 @@ function loadStored(accountId: number | null): DotaNotification[] {
     const raw = localStorage.getItem(getStorageKey(accountId));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as DotaNotification[]) : [];
+    return Array.isArray(parsed) ? dedupeStoredNotifications(parsed as DotaNotification[]) : [];
   } catch {
     return [];
   }
@@ -363,9 +364,10 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
       const tag = canonicalNotificationTag(options?.tag, options?.data);
       const profileName = options?.inboxOnly || options?.suppressToast ? null : profileNameFor(targetUser, options?.profileName, options?.data);
       body = withProfileName(body, profileName);
-      // force salta preferencias, nunca el dedupe: manual/poller/FCM comparten tag.
-      // inboxOnly (fila OTA) se deduplica por versión+perfil en su propio efecto.
-      if (!options?.inboxOnly && !claimNotification(tag)) return;
+      // force salta preferencias, nunca el dedupe: manual/poller/FCM comparten
+      // clave partida+cuenta, también inboxOnly (fila en campana). Una partida
+      // ya notificada no vuelve a emitirse ni a re-marcarse como nueva.
+      if (!claimNotification(tag, targetUser, options?.data)) return;
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       const notif: DotaNotification = {
         id,

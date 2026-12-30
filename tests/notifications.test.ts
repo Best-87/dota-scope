@@ -36,9 +36,12 @@ test('mergeNotificationWithDedup deduplica tags semánticos pero conserva prueba
   list = mergeNotificationWithDedup(list, n1Dup);
 
   assert.equal(list.length, 2);
-  assert.equal(list[0].id, 'c');
-  assert.equal(list[0].body, 'Actualizada');
-  assert.equal(list[1].id, 'b');
+  // La fila existente se actualiza pero conserva id/timestamp: no vuelve
+  // a aparecer como nueva ("ahora") al re-notificarse la misma partida.
+  const updated = list.find((n) => n.tag === 'new_match_9001');
+  assert.equal(updated?.id, 'a');
+  assert.equal(updated?.body, 'Actualizada');
+  assert.equal(updated?.timestamp, n1.timestamp);
 
   // Las notificaciones de prueba ('test') no se colapsan entre sí
   const t1 = makeNotif({ id: 't1', tag: 'test' });

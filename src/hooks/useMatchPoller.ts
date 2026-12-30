@@ -28,6 +28,7 @@ export interface PollerState {
   lastMatchId: number | null;
   lastChecked: number;
   knownParsed: number[]; // match IDs already seen as parsed
+  notifiedMatchIds?: number[]; // partidas ya avisadas como nuevas (persistente)
   lastRankTier?: number | null;
   lastRankCheckAt?: number;
   baselineAt?: number;
@@ -48,6 +49,7 @@ function saveState(accountId: number | null, s: PollerState) {
   try {
     const key = accountId ? `${POLL_PREFIX}${accountId}` : `${POLL_PREFIX}guest`;
     s.knownParsed = s.knownParsed.slice(-50);
+    if (s.notifiedMatchIds) s.notifiedMatchIds = s.notifiedMatchIds.slice(-100);
     localStorage.setItem(key, JSON.stringify(s));
   } catch {
     // Ignore
@@ -199,6 +201,7 @@ export class MatchPollerEngine {
         // Sin línea base sembrada: sembrar en silencio, nunca avisar históricas.
         state.baselineAt = now;
         state.lastMatchId = newest.match_id;
+        state.notifiedMatchIds = matches.slice(0, 10).map((m) => m.match_id);
         matches.slice(0, 10).forEach((m) => {
           if ((m.version ?? 0) > 0 && !state.knownParsed.includes(m.match_id)) state.knownParsed.push(m.match_id);
         });
@@ -208,8 +211,14 @@ export class MatchPollerEngine {
         return;
       }
       if (state.lastMatchId !== null && newest.match_id > state.lastMatchId) {
+        // Dedupe persistente por partida: una ya avisada nunca vuelve como
+        // nueva al reabrir, cambiar de cuenta o actualizar (30/12: Silencer
+        // de ayer re-notificada). Se marca antes del callback.
+        state.notifiedMatchIds = state.notifiedMatchIds || [];
         matches.filter((m) => m.match_id > (state.lastMatchId ?? 0) && fresh(m))
           .forEach((m) => {
+            if (state.notifiedMatchIds!.includes(m.match_id)) return;
+            state.notifiedMatchIds!.push(m.match_id);
             if (this.isCurrent(exec)) exec.callbacks.onNewMatch(m);
           });
       }
@@ -240,7 +249,9 @@ export class MatchPollerEngine {
       }
 
       if (!this.isCurrent(exec)) return;
-      state.lastMatchId = newest.match_id;
+      // Monótono: una respuesta vieja/cacheada no retrocede el marcador y
+      // re-detecta como nueva una partida de ayer.
+      state.lastMatchId = Math.max(state.lastMatchId ?? 0, newest.match_id);
       state.lastChecked = this.deps.now();
       this.deps.saveState(exec.accountId, state);
       this.deps.syncSw(exec.accountId, state);
