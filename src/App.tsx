@@ -13,6 +13,7 @@ import { syncManualParseWatches } from './utils/parseCoordinator';
 import { formatMatchNotificationBody, newMatchInboxOnly } from './utils/notifications';
 import { getStoredFcmToken, isNativeApp } from './native/push';
 import { initNativeSteamReturn } from './native/steamLogin';
+import { consumePendingNotificationRoute, PENDING_ROUTE_EVENT } from './utils/notificationTap';
 
 // Lazy-load heavier routes to make initial bundle tiny & startup instant
 const HeroesPage = lazy(() => import('./pages/HeroesPage'));
@@ -158,10 +159,34 @@ const SteamReturnProvider: React.FC = () => {
   );
 };
 
+
+// ─── Tap de notificación (frío y caliente) ─────────────────────────────────
+// Consume la ruta pendiente guardada por el listener temprano/FCM/local,
+// aplica el accountId del aviso (amigo XTM con otra cuenta activa) y navega
+// a esa partida concreta. Antes nadie consumía la ruta y el tap se perdía.
+const NotificationRouteProvider: React.FC = () => {
+  const navigate = useNavigate();
+  const { setAccountId } = usePlayerContext();
+  React.useEffect(() => {
+    const consume = () => {
+      const pending = consumePendingNotificationRoute();
+      if (!pending) return;
+      if (pending.accountId) setAccountId(pending.accountId);
+      navigate(pending.route);
+    };
+    consume();
+    window.addEventListener(PENDING_ROUTE_EVENT, consume);
+    return () => window.removeEventListener(PENDING_ROUTE_EVENT, consume);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return null;
+};
+
 export const App: React.FC = () => {
   return (
     <>
     <SteamReturnProvider />
+    <NotificationRouteProvider />
     <Routes>
       <Route path="/" element={
         <MatchNotificationProvider>

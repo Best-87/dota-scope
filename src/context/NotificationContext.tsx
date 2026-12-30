@@ -14,7 +14,6 @@ import {
   NOTIFICATION_ICON,
   mergeNotificationWithDedup, canonicalNotificationTag, shouldEmitNotification, withProfileName,
   resolveNotificationRoute,
-  routeFromNotificationData,
   saveNotificationPreferences,
   shouldSendNotificationByPrefs,
   type DotaNotification,
@@ -22,6 +21,7 @@ import {
   type NotificationPreferences,
 } from '../utils/notifications';
 import { getStoredFcmToken, initNativePush, isNativeApp, registerNativePush } from '../native/push';
+import { storePendingNotificationRoute } from '../utils/notificationTap';
 import { ensureNotificationChannel, initLocalNotificationTap, scheduleNativeNotification, scheduleNativeTestNotification } from '../native/localTest';
 import { registerAllProfiles } from '../native/deviceRegistry';
 import { restoreSoundPreference } from '../native/soundPreference';
@@ -556,17 +556,14 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
     if (!isNativeApp()) return;
     let cleanup: (() => void) | undefined;
     let cancelled = false;
-    const routeFromData = (data: Record<string, string>) => routeFromNotificationData(data);
-    const openRoute = (route: string | null) => {
-      if (!route) return;
-      try { sessionStorage.setItem('dotascope_pending_route', route); } catch {}
-      window.location.hash = `#${route}`;
-      // Cold start: el router puede montar después; re-aplicar una vez.
-      setTimeout(() => { if (window.location.hash !== `#${route}`) window.location.hash = `#${route}`; }, 600);
+    // El router consume la ruta pendiente (App/NotificationRouteProvider),
+    // aplicando el accountId del aviso antes de navegar. Sin hash a mano.
+    const openRoute = (data: Record<string, string>) => {
+      storePendingNotificationRoute(data);
     };
     void restoreSoundPreference().then(() => ensureNotificationChannel());
     let cleanupLocal: (() => void) | undefined;
-    void initLocalNotificationTap((data) => { if ((data.tag || '').startsWith('ota_update_')) { void checkForOtaUpdate(true); openRoute(routeFromData(data)); try { window.dispatchEvent(new Event('dotascope-open-mas-changes')); } catch {} return; } openRoute(routeFromData(data)); }).then((fn)=>{ if(cancelled) fn(); else cleanupLocal=fn; });
+    void initLocalNotificationTap((data) => { if ((data.tag || '').startsWith('ota_update_')) { void checkForOtaUpdate(true); openRoute(data); try { window.dispatchEvent(new Event('dotascope-open-mas-changes')); } catch {} return; } openRoute(data); }).then((fn)=>{ if(cancelled) fn(); else cleanupLocal=fn; });
     void initNativePush({
       onToken: (token) => {
         setNativeToken(token);
@@ -581,7 +578,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
           data: { ...data, matchId: data.matchId ? Number(data.matchId) : undefined },
         });
       },
-      onTap: ({ data }) => openRoute(routeFromData(data)),
+      onTap: ({ data }) => openRoute(data),
     }).then((fn) => {
       if (cancelled) fn();
       else cleanup = fn;

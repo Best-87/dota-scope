@@ -41,6 +41,7 @@ const AnalysisPage = React.lazy(() => import('./AnalysisPage'));
 import { useConstants } from '../hooks/useConstants';
 import { heroPositionLabel } from '../utils/positionDetector';
 import { aggregatePeriod } from '../utils/last7Days';
+import { shareMatchCard } from '../utils/shareMatchCard';
 import { fetchHeroesWithFallback, inPeriod, periodLabel, type PeriodDays } from '../utils/periodFallback';
 
 export const ProfilePage: React.FC = () => {
@@ -84,6 +85,7 @@ export const ProfilePage: React.FC = () => {
   const [failedRenderHeroId, setFailedRenderHeroId] = useState<number | null>(null);
   const [lastMatchDetail, setLastMatchDetail] = useState<MatchDetail | null>(null);
   const [shareCopied, setShareCopied] = useState(false);
+  const [shareBusy, setShareBusy] = useState(false);
 
   const latestMatchId = matches[0]?.match_id ?? null;
 
@@ -570,20 +572,34 @@ export const ProfilePage: React.FC = () => {
             }
 
             const handleShareMatch = async () => {
-              const matchUrl = `${window.location.origin}${window.location.pathname}#/match/${lastMatch.match_id}`;
-              const text = `DotaScope — ${heroName} (${lastMatchWon ? 'Victoria' : 'Derrota'} ${lastMatch.kills}/${lastMatch.deaths}/${lastMatch.assists}) en #${lastMatch.match_id}`;
+              // Compartir la tarjeta como imagen PNG (arte, resultado, KDA,
+              // análisis) con enlace público; nunca localhost.
+              if (shareBusy) return;
+              setShareBusy(true);
               try {
-                if (typeof navigator !== 'undefined' && navigator.share) {
-                  await navigator.share({ title: `Partida #${lastMatch.match_id}`, text, url: matchUrl });
-                  return;
-                }
-                if (typeof navigator !== 'undefined' && navigator.clipboard) {
-                  await navigator.clipboard.writeText(`${text} ${matchUrl}`);
+                const mode = await shareMatchCard({
+                  matchId: lastMatch.match_id,
+                  heroName,
+                  won: lastMatchWon,
+                  modeLabel,
+                  headline,
+                  summary: summaryText,
+                  kills: lastMatch.kills,
+                  deaths: lastMatch.deaths,
+                  assists: lastMatch.assists,
+                  durationLabel: formatDuration(lastMatch.duration),
+                  dateLabel: lastMatch.start_time > 0 ? formatRelativeDayTime(lastMatch.start_time) : 'hoy',
+                  heroArtUrl: showcaseUrl,
+                  profileName: (player as any)?.profile?.personaname || null,
+                });
+                if (mode === 'download') {
                   setShareCopied(true);
                   setTimeout(() => setShareCopied(false), 2000);
                 }
               } catch {
-                // Ignore cancelled native share dialog
+                // Diálogo de compartir cancelado: silencio.
+              } finally {
+                setShareBusy(false);
               }
             };
 
@@ -709,7 +725,8 @@ export const ProfilePage: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleShareMatch}
-                    title="Compartir partida"
+                    disabled={shareBusy}
+                    title="Compartir tarjeta como imagen"
                     aria-label="Compartir partida"
                     className="w-11 h-11 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-slate-200 flex items-center justify-center transition flex-shrink-0"
                   >

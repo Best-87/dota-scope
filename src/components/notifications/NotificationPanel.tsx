@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
+import { storePendingRouteDirect } from '../../utils/notificationTap';
 import { Bell, BellRing, ChevronLeft, CheckCheck, Trash2, Settings2, X } from 'lucide-react';
 import {
   resolveNotificationRoute,
@@ -175,7 +176,11 @@ export const NotificationPanel: React.FC = () => {
         void checkForOtaUpdate(true);
         navigate(route);
         try { window.dispatchEvent(new Event('dotascope-open-mas-changes')); } catch {}
-      } else navigate(route);
+      } else {
+        // Con la cuenta del aviso en foco (p. ej. partida de un amigo).
+        const acct = Number((notif.data as any)?.accountId ?? notif.accountId);
+        if (!storePendingRouteDirect(route, Number.isFinite(acct) && acct > 0 ? acct : null, notif.tag)) navigate(route);
+      }
     }
   };
 

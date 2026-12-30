@@ -9,6 +9,10 @@ import { initDensity } from './utils/density'
 initDensity();
 import { initOta } from './native/ota'
 import { Capacitor } from '@capacitor/core'
+import { initEarlyPushTap } from './native/push'
+
+// Tap de notificación en frío: escuchar antes de renderizar para no perderlo.
+initEarlyPushTap();
 
 // Retorno Steam iniciado en APK: la web vuelve a la raíz (SearchPage no está
 // montada ahí), así que redirigimos al deep link antes de renderizar.

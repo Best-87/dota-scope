@@ -4,6 +4,11 @@ Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más r
 
 **Plataforma de cada nota (obligatorio):** `[Web]` = solo navegador/PWA (PC y móvil web), `[Android]` = solo APK Android (incluye push/servidor para la APK), `[Ambas]` = Web y Android. Toda nota nueva debe empezar con una de estas tres etiquetas; si un cambio mezcla plataformas, se divide en notas separadas.
 
+## 1.8.59 — 2026-12-30
+
+- [Android] Notificación de partida completa de verdad: si Steam tarda en dar el K/D/A y el resultado, el aviso espera hasta una hora reintentando y completa los datos con OpenDota antes de salir; ya no llega sin información. Al tocarla abre esa partida, también si estaba cerrada y es de un amigo.
+- [Ambas] Compartir la tarjeta de Última Partida ahora comparte la tarjeta como imagen: arte del héroe, victoria/derrota, K/D/A, duración y análisis, con enlace público. Fuera el texto con enlace localhost.
+
 ## 1.8.58 — 2026-12-30
 
 - [Ambas] Historial móvil corregido: el tipo de partida (Ranked, Turbo…) se ve siempre en la cabecera de cada tarjeta y el botón Parsear ya no lo tapa; las tarjetas respiran un poco más sin perder lo compacto.

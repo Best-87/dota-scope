@@ -1,0 +1,281 @@
+/**
+ * Compartir la tarjeta de Última Partida como imagen (PNG), no como texto
+ * con enlace localhost. Canvas sin dependencias; el arte del héroe se carga
+ * vía proxy con CORS (el CDN de Valve solo permite dota2.com) y si falla,
+ * la tarjeta se dibuja igual sin arte. Enlace siempre público.
+ */
+export const PUBLIC_BASE_URL = 'https://best-87.github.io/dota-scope/';
+
+export function publicMatchUrl(matchId: number): string {
+  return `${PUBLIC_BASE_URL}#/match/${matchId}`;
+}
+
+export interface MatchCardData {
+  matchId: number;
+  heroName: string;
+  won: boolean;
+  modeLabel: string;
+  headline: string;
+  summary: string;
+  kills: number;
+  deaths: number;
+  assists: number;
+  durationLabel: string;
+  dateLabel: string;
+  heroArtUrl?: string | null;
+  profileName?: string | null;
+}
+
+export function shareMatchText(data: MatchCardData): string {
+  return `DotaScope — ${data.heroName} (${data.won ? 'Victoria' : 'Derrota'} ${data.kills}/${data.deaths}/${data.assists}) en #${data.matchId} ${publicMatchUrl(data.matchId)}`;
+}
+
+export type ShareMode = 'file' | 'text' | 'download';
+export function chooseShareMode(opts: {
+  canShareFiles: boolean;
+  hasShare: boolean;
+}): ShareMode {
+  if (opts.canShareFiles) return 'file';
+  if (opts.hasShare) return 'text';
+  return 'download';
+}
+
+/** Líneas de texto de la tarjeta (testeable sin canvas). */
+export function matchCardLines(data: MatchCardData): string[] {
+  return [
+    `ÚLTIMA PARTIDA · ${data.dateLabel}`,
+    `${data.won ? 'VICTORIA' : 'DERROTA'}  ${data.heroName}  ${data.modeLabel}`,
+    data.headline,
+    data.summary,
+    `BAJAS ${data.kills} · MUERTES ${data.deaths} · ASISTENCIAS ${data.assists} · DURACIÓN ${data.durationLabel}`,
+    `DotaScope · ${publicMatchUrl(data.matchId)}`,
+  ].filter(Boolean);
+}
+
+type Ctx = CanvasRenderingContext2D;
+
+function wrapText(ctx: Ctx, text: string, maxWidth: number, maxLines: number): string[] {
+  const words = String(text || '').split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let line = '';
+  for (const word of words) {
+    const trial = line ? `${line} ${word}` : word;
+    if (ctx.measureText(trial).width > maxWidth && line) {
+      lines.push(line);
+      line = word;
+      if (lines.length >= maxLines) break;
+    } else {
+      line = trial;
+    }
+  }
+  if (line && lines.length < maxLines) lines.push(line);
+  return lines;
+}
+
+function roundRect(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+/** Dibuja la tarjeta 1080×1080 (legible en WhatsApp) en el contexto dado. */
+export function drawMatchCard(
+  ctx: Ctx,
+  data: MatchCardData,
+  heroArt: CanvasImageSource | null = null,
+  size = 1080,
+): void {
+  const accent = data.won ? '#34d399' : '#fb7185';
+  const gold = '#D6AD55';
+  const grad = ctx.createLinearGradient(0, 0, size, size);
+  grad.addColorStop(0, data.won ? '#1a1a12' : '#221210');
+  grad.addColorStop(0.55, '#14110c');
+  grad.addColorStop(1, '#0d0b09');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+  ctx.strokeStyle = data.won ? 'rgba(214,173,85,0.55)' : 'rgba(244,63,94,0.45)';
+  ctx.lineWidth = 3;
+  roundRect(ctx, 24, 24, size - 48, size - 48, 36);
+  ctx.stroke();
+
+  const left = 72;
+  ctx.textBaseline = 'alphabetic';
+  // Cabecera
+  ctx.fillStyle = '#a8a29e';
+  ctx.font = '600 30px system-ui, sans-serif';
+  ctx.fillText(`ÚLTIMA PARTIDA · ${data.dateLabel.toUpperCase()}`, left, 110);
+  if (data.profileName) {
+    ctx.fillStyle = gold;
+    ctx.font = '700 30px system-ui, sans-serif';
+    const name = data.profileName;
+    ctx.fillText(name, size - left - ctx.measureText(name).width, 110);
+  }
+
+  // Arte del héroe a la derecha
+  if (heroArt) {
+    try {
+      ctx.save();
+      ctx.globalAlpha = 0.95;
+      ctx.drawImage(heroArt, size - 470, 170, 400, 520);
+      ctx.restore();
+    } catch {
+      // degradación elegante: sin arte
+    }
+  }
+
+  // Pill resultado + héroe + modo
+  const pillText = data.won ? 'VICTORIA' : 'DERROTA';
+  ctx.font = '800 30px system-ui, sans-serif';
+  const pillW = ctx.measureText(pillText).width + 44;
+  ctx.fillStyle = data.won ? 'rgba(16,185,129,0.20)' : 'rgba(244,63,94,0.20)';
+  roundRect(ctx, left, 160, pillW, 54, 27);
+  ctx.fill();
+  ctx.fillStyle = accent;
+  ctx.fillText(pillText, left + 22, 197);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 54px system-ui, sans-serif';
+  const heroLines = wrapText(ctx, data.heroName, 560, 2);
+  heroLines.forEach((line, i) => ctx.fillText(line, left, 285 + i * 60));
+  let y = 285 + heroLines.length * 60 + 6;
+  ctx.fillStyle = '#d6d3d1';
+  ctx.font = '600 32px system-ui, sans-serif';
+  ctx.fillText(data.modeLabel, left, y);
+  y += 78;
+
+  // Titular y resumen
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 76px system-ui, sans-serif';
+  const headLines = wrapText(ctx, data.headline, 600, 2);
+  headLines.forEach((line) => {
+    ctx.fillText(line, left, y);
+    y += 84;
+  });
+  y += 8;
+  ctx.fillStyle = 'rgba(226,232,240,0.92)';
+  ctx.font = '400 36px system-ui, sans-serif';
+  wrapText(ctx, data.summary, 600, 4).forEach((line) => {
+    ctx.fillText(line, left, y);
+    y += 48;
+  });
+
+  // Stats
+  const statsY = size - 250;
+  ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(left, statsY - 64);
+  ctx.lineTo(size - left, statsY - 64);
+  ctx.stroke();
+  const stats: Array<[string, string, string]> = [
+    ['BAJAS', String(data.kills), '#ffffff'],
+    ['MUERTES', String(data.deaths), '#fb7185'],
+    ['ASISTENCIAS', String(data.assists), '#ffffff'],
+    ['DURACIÓN', data.durationLabel, '#f5f5f4'],
+  ];
+  const colW = (size - left * 2) / 4;
+  stats.forEach(([label, value, color], i) => {
+    const x = left + i * colW;
+    ctx.fillStyle = '#78716c';
+    ctx.font = '700 26px system-ui, sans-serif';
+    ctx.fillText(label, x, statsY);
+    ctx.fillStyle = color;
+    ctx.font = '900 62px system-ui, sans-serif';
+    ctx.fillText(value, x, statsY + 72);
+  });
+
+  // Pie: marca + enlace público
+  ctx.fillStyle = gold;
+  ctx.font = '900 36px system-ui, sans-serif';
+  ctx.fillText('DotaScope', left, size - 72);
+  ctx.fillStyle = '#a8a29e';
+  ctx.font = '500 28px system-ui, sans-serif';
+  const url = publicMatchUrl(data.matchId);
+  ctx.fillText(url, left + ctx.measureText('DotaScope  ').width + 40, size - 72);
+}
+
+function loadImage(url: string, timeoutMs = 4500): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    const timer = setTimeout(() => resolve(null), timeoutMs);
+    img.onload = () => {
+      clearTimeout(timer);
+      resolve(img);
+    };
+    img.onerror = () => {
+      clearTimeout(timer);
+      resolve(null);
+    };
+    img.src = url;
+  });
+}
+
+async function loadHeroArt(url?: string | null): Promise<HTMLImageElement | null> {
+  if (!url) return null;
+  // El CDN de Valve solo permite CORS a dota2.com: proxy de imágenes con
+  // CORS abierto; si falla, intento directo y luego sin arte.
+  const proxied = `https://images.weserv.nl/?url=${encodeURIComponent(url.replace(/^https?:\/\//, ''))}&w=800&output=png`;
+  return (await loadImage(proxied)) || (await loadImage(url));
+}
+
+export async function generateMatchCardPng(data: MatchCardData): Promise<Blob> {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1080;
+  canvas.height = 1080;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('canvas no disponible');
+  const art = await loadHeroArt(data.heroArtUrl);
+  drawMatchCard(ctx, data, art, 1080);
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new Error('no se pudo generar la imagen'))),
+      'image/png',
+    );
+  });
+}
+
+/**
+ * Comparte la tarjeta como imagen. Android/WebView y web modernos:
+ * Web Share con archivo (WhatsApp recibe la foto). Si no, compartir texto
+ * con enlace público; en último caso descargar el PNG y copiar el texto.
+ */
+export async function shareMatchCard(data: MatchCardData): Promise<ShareMode> {
+  const text = shareMatchText(data);
+  const url = publicMatchUrl(data.matchId);
+  const blob = await generateMatchCardPng(data).catch(() => null);
+  const file = blob
+    ? new File([blob], `dotascope-partida-${data.matchId}.png`, { type: 'image/png' })
+    : null;
+  const nav = typeof navigator !== 'undefined' ? navigator : undefined;
+  const canShareFiles = Boolean(
+    file && nav?.canShare && nav.canShare({ files: [file] } as ShareData),
+  );
+  const mode = chooseShareMode({ canShareFiles, hasShare: Boolean(nav?.share) });
+  if (mode === 'file' && file && nav?.share) {
+    await nav.share({ files: [file], text, title: `Partida #${data.matchId}` } as ShareData);
+    return 'file';
+  }
+  if (mode === 'text' && nav?.share) {
+    await nav.share({ title: `Partida #${data.matchId}`, text, url });
+    return 'text';
+  }
+  if (blob) {
+    const objectUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = objectUrl;
+    a.download = `dotascope-partida-${data.matchId}.png`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 4000);
+  }
+  try {
+    await nav?.clipboard?.writeText(text);
+  } catch {}
+  return 'download';
+}
