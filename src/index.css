@@ -34,8 +34,7 @@ html.density-compact .df-card { border-radius: 14px; }
       radial-gradient(circle at 20% 0%, rgba(143, 107, 48, 0.2), transparent 45%),
       radial-gradient(circle at 85% 20%, rgba(214, 173, 85, 0.1), transparent 40%),
       #090a0d;
-    background-attachment: fixed;
-    color: #f4f0e8;
+      color: #f4f0e8;
   }
 }
 
@@ -714,7 +713,6 @@ body {
     radial-gradient(640px 460px at -10% 32%, rgba(255,255,255,0.06), transparent 65%),
     radial-gradient(520px 420px at 105% 78%, rgba(214,173,85,0.08), transparent 65%),
     #000000;
-  background-attachment: fixed;
   color: var(--df-text);
   font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
@@ -733,13 +731,14 @@ body {
 .df-section-title { font-size: 1.05rem; }
 .df-page-sub { color: var(--df-text-muted); }
 
-/* Cristal: tarjetas píldora translúcidas con blur y brillo superior */
+/* Cristal simulado en superficies repetidas (tarjetas/pills/inputs):
+   translucidez + borde luminoso + brillo, SIN backdrop-blur en vivo.
+   El blur real queda solo en header, barra flotante y dropdowns:
+   decenas de blurs por pantalla hacían lenta la navegación en WebView. */
 .df-card, .df-card-elevated, .df-hero-banner {
   border-radius: 28px;
   border: 1px solid rgba(255,255,255,0.14);
-  background: var(--df-glass);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  backdrop-filter: blur(18px) saturate(160%);
+  background: linear-gradient(160deg, rgba(255,255,255,0.11), rgba(255,255,255,0.05) 45%, rgba(20,20,24,0.72));
   box-shadow: var(--df-glass-shadow);
 }
 .df-card-elevated { border-color: rgba(255,255,255,0.2); }
@@ -748,7 +747,6 @@ body {
 .df-kpi-box {
   border-radius: 20px; border: 1px solid rgba(255,255,255,0.13);
   background: linear-gradient(160deg, rgba(255,255,255,0.09), rgba(255,255,255,0.03));
-  -webkit-backdrop-filter: blur(14px) saturate(150%); backdrop-filter: blur(14px) saturate(150%);
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.18);
 }
 .df-kpi-icon { color: var(--df-accent-light); }
@@ -761,7 +759,6 @@ body {
   border-radius: 999px; color: #d8d8e0; text-transform: none; letter-spacing: 0;
   font-weight: 700; padding: 8px 18px; border: 1px solid rgba(255,255,255,0.13);
   background: linear-gradient(160deg, rgba(255,255,255,0.10), rgba(255,255,255,0.04));
-  -webkit-backdrop-filter: blur(14px) saturate(150%); backdrop-filter: blur(14px) saturate(150%);
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.2);
 }
 .df-tab:hover { color: #fff; border-color: rgba(255,255,255,0.24); }
@@ -776,7 +773,6 @@ body {
   border-radius: 999px; color: #fff; padding-left: 16px; padding-right: 16px;
   border: 1px solid rgba(255,255,255,0.16);
   background: linear-gradient(160deg, rgba(255,255,255,0.09), rgba(255,255,255,0.04));
-  -webkit-backdrop-filter: blur(14px) saturate(150%); backdrop-filter: blur(14px) saturate(150%);
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.18);
 }
 .df-input::placeholder { color: #8b8b96; }
@@ -820,16 +816,16 @@ body {
 .bg-amber-500\/15, .bg-amber-500\/20 { background-color: rgba(214,173,85,0.16); }
 .border-amber-500\/40, .border-amber-500\/30 { border-color: rgba(214,173,85,0.45); }
 .bg-glass, .bg-glass-card {
-  background: var(--df-glass);
-  -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%);
+  background: linear-gradient(160deg, rgba(255,255,255,0.11), rgba(255,255,255,0.05) 45%, rgba(20,20,24,0.72));
+  -webkit-backdrop-filter: none; backdrop-filter: none;
 }
 .border-glass, .border-glass-gold { border-color: rgba(255,255,255,0.15); }
 .glow-amber, .glow-amber-sm { box-shadow: 0 12px 30px -14px rgba(214,173,85,0.5); }
 
-/* Header fijo de cristal con blur fuerte: legible sobre el scroll */
+/* Header fijo: cristal real con blur moderado, legible sobre el scroll */
 header.sticky {
   background: linear-gradient(180deg, rgba(255,255,255,0.09), rgba(10,10,12,0.62)) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%); backdrop-filter: blur(14px) saturate(150%);
   border-bottom-color: rgba(255,255,255,0.14) !important;
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 14px 34px -20px rgba(0,0,0,0.9);
 }
@@ -837,7 +833,7 @@ header.sticky {
 /* Dropdowns: cristal casi opaco, contraste y anclaje intactos (portal) */
 [role="listbox"] {
   background: linear-gradient(165deg, rgba(42,42,48,0.94), rgba(18,18,22,0.96)) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%); backdrop-filter: blur(14px) saturate(150%);
   border-color: rgba(255,255,255,0.2) !important; border-radius: 22px !important;
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 24px 48px -16px rgba(0,0,0,0.9) !important;
 }
@@ -858,10 +854,14 @@ header.sticky {
 
 /* Compacto móvil: misma densidad aprobada, blur algo menor por rendimiento */
 @media (max-width: 1023px) {
-  .df-card, .df-card-elevated { border-radius: 24px; -webkit-backdrop-filter: blur(14px) saturate(150%); backdrop-filter: blur(14px) saturate(150%); }
+  .df-card, .df-card-elevated { border-radius: 24px; }
   .df-hero-banner { border-radius: 24px; }
   .df-kpi-box { border-radius: 16px; }
   html.density-compact .df-card { border-radius: 24px; }
   html.density-compact .df-page-title { font-size: 1.45rem; }
   .df-tab { padding: 7px 14px; }
 }
+
+/* Rendimiento: blur utilitario repetido (selectores, badges) fuera;
+   el cristal real queda en header, barra flotante y dropdowns. */
+.backdrop-blur, .backdrop-blur-sm { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
