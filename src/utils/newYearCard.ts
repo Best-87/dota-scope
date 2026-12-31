@@ -1,5 +1,5 @@
 /**
- * Aviso de cierre de año 2026: se muestra en CADA apertura de la app
+ * Aviso de cierre de año 2026: se muestra en cada apertura fría de la app
  * dentro de la ventana de fin de año, hasta que una actualización lo
  * retire. Sin marca de una-sola-vez: cerrar solo cierra esa vez.
  * Lógica pura y testeable.
@@ -15,7 +15,7 @@ export function isNewYearWindow(now: Date): boolean {
   return t >= start && t <= end;
 }
 
-/** Cada apertura dentro de la ventana muestra la tarjeta. */
+/** Cada apertura fría dentro de la ventana muestra la tarjeta. */
 export function shouldShowNewYearCard(now: Date): boolean {
   return isNewYearWindow(now);
 }
