@@ -4,6 +4,10 @@ Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más r
 
 **Plataforma de cada nota (obligatorio):** `[Web]` = solo navegador/PWA (PC y móvil web), `[Android]` = solo APK Android (incluye push/servidor para la APK), `[Ambas]` = Web y Android. Toda nota nueva debe empezar con una de estas tres etiquetas; si un cambio mezcla plataformas, se divide en notas separadas.
 
+## 1.8.71 — 2026-12-30
+
+- [Ambas] Historial sin el contador 200 de la cabecera (carga las últimas 20 y «Cargar más» sigue igual) y Tus Némesis con encabezado limpio: fuera el filtro corredizo de mínimo de partidas, la información de némesis y víctimas queda igual.
+
 ## 1.8.70 — 2026-12-30
 
 - [Ambas] Arreglo de pantallas solapadas: el Centro de Módulos y el panel de Notificaciones vuelven a ser negros opacos (el remapeo a negro puro los había dejado transparentes y se veía la pantalla de debajo mezclada). La tarjeta de Última Partida pasa a casi negra como el resto y el cambio de apartado es instantáneo, sin restos de la pantalla anterior.

@@ -62,7 +62,7 @@ export const NemesisAndPrey: React.FC<NemesisAndPreyProps> = ({ accountId }) => 
   const navigate = useNavigate();
   const { heroes, getHeroName, getHeroIcon } = useConstants();
   const [range, setRange] = useState<TimeRange>(15);
-  const [minGames, setMinGames] = useState<number>(3);
+  const minGames = 3; // fijo: sin slider, encabezado limpio
   const [stats, setStats] = useState<HeroStats[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [activeTab, setActiveTab] = useState<'nemesis' | 'prey'>('nemesis');
@@ -135,21 +135,6 @@ export const NemesisAndPrey: React.FC<NemesisAndPreyProps> = ({ accountId }) => 
 
           {/* Controls */}
           <div className="flex items-center gap-2 flex-wrap">
-            {/* Min games slider */}
-            <div className="flex items-center gap-2 bg-[#0d0b09] px-3 py-1.5 rounded-xl border border-[#D6AD55]/18">
-              <span className="text-[11px] font-mono text-slate-400 whitespace-nowrap">
-                Mín: <strong className="text-amber-400">{minGames}</strong>
-              </span>
-              <input
-                type="range"
-                min={1}
-                max={20}
-                value={minGames}
-                onChange={(e) => setMinGames(Number(e.target.value))}
-                className="w-20 accent-amber-500 cursor-pointer"
-                aria-label="Mínimo de partidas"
-              />
-            </div>
 
             {/* Time range */}
             <div className="flex items-center gap-0.5 bg-[#0d0b09] p-1 rounded-xl border border-[#D6AD55]/18">
