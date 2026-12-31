@@ -930,6 +930,8 @@ export interface RefreshPlayerProfileResult {
   throttled: boolean;
   /** true si la foto cambió durante la espera de propagación. */
   avatarChanged: boolean;
+  /** true si el nombre (personaname) cambió durante la propagación. */
+  nameChanged: boolean;
 }
 
 // Un solo refresco manual en vuelo por cuenta: doble toque = un POST.
@@ -973,9 +975,12 @@ export function refreshPlayerProfile(accountId: number): Promise<RefreshPlayerPr
     // hasta que la foto cambie o se agote la ventana (~26 s); cada
     // lectura sale forzada pero sin invalidar dependientes otra vez.
     const avatarOf = (pl: Player) => pl.profile?.avatarfull ?? pl.avatarfull ?? '';
+    const nameOf = (pl: Player) => pl.profile?.personaname ?? pl.personaname ?? '';
     let player = await getPlayer(accountId, true);
     const initialAvatar = avatarOf(player);
+    const initialName = nameOf(player);
     let avatarChanged = false;
+    let nameChanged = false;
     if (postedRefresh) {
       for (const delayMs of [2_000, 4_000, 8_000, 12_000]) {
         await clientRuntime.sleepFn(delayMs);
@@ -991,10 +996,15 @@ export function refreshPlayerProfile(accountId: number): Promise<RefreshPlayerPr
         })).catch(() => null);
         if (!next) break;
         player = next;
-        if (avatarOf(player) !== initialAvatar) { avatarChanged = true; break; }
+        // Nombre y foto propagan juntos desde Steam: cualquiera de los
+        // dos cambios cierra la espera (antes solo la foto, y un cambio
+        // de nombre solo tardaba toda la ventana en verse).
+        if (avatarOf(player) !== initialAvatar) avatarChanged = true;
+        if (nameOf(player) !== initialName) nameChanged = true;
+        if (avatarChanged || nameChanged) break;
       }
     }
-    return { player, postedRefresh, throttled: !mayPost, avatarChanged };
+    return { player, postedRefresh, throttled: !mayPost, avatarChanged, nameChanged };
   })();
 
   refreshProfileInFlight.set(accountId, run);
