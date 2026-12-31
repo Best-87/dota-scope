@@ -532,7 +532,7 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
   // web además muestra la notificación del navegador, sin toast flotante
   // duplicado. El tap abre «Cambios recientes» (resolveNotificationRoute).
   useEffect(() => onOtaStatus((ota) => {
-    if (ota.state !== 'available') return;
+    if (ota.state !== 'available' || ota.dismissed) return;
     if (!preferencesRef.current.systemUpdates) return;
     const key = `dotascope_ota_inbox_${currentAccountId ?? 'guest'}`;
     let stored: string | null = null;

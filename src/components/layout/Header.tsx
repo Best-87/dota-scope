@@ -8,6 +8,7 @@ import { NotificationPanel } from '../notifications/NotificationPanel';
 import InstallAppButton from '../common/InstallAppButton';
 import DeleteProfileButton from '../profile/DeleteProfileButton';
 import { Capacitor } from '@capacitor/core';
+import { onOtaStatus, applyOtaUpdate, type OtaStatus } from '../../native/ota';
 import { getRankMedalIcons, getRankName } from '../../utils/formatting';
 
 export const Header: React.FC = () => {
@@ -19,6 +20,10 @@ export const Header: React.FC = () => {
   // and expands into a panel under the header, instead of a permanent row.
   const [searchOpen, setSearchOpen] = useState(false);
   const [removedName, setRemovedName] = useState<string | null>(null);
+  const [ota, setOta] = useState<OtaStatus | null>(null);
+  useEffect(() => onOtaStatus(setOta), []);
+  const otaAvailable = ota?.state === 'available' ? ota : null;
+  const otaDownloading = ota?.state === 'downloading';
   const headerRef = useRef<HTMLElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const location = useLocation();
@@ -189,6 +194,21 @@ export const Header: React.FC = () => {
 
         {/* Player Profile / Status & Actions */}
         <div className="flex items-center gap-2 lg:gap-3 flex-shrink-0 ml-auto">
+          {/* Actualizar siempre a la vista cuando hay versión nueva */}
+          {(otaAvailable || otaDownloading) && (
+            <button
+              type="button"
+              onClick={() => void applyOtaUpdate()}
+              disabled={otaDownloading}
+              title={otaAvailable ? `Actualizar a v${otaAvailable.latest.appVersion || otaAvailable.version}` : 'Actualizando…'}
+              aria-label="Actualizar DotaScope"
+              className="flex h-[42px] items-center gap-1.5 rounded-full border border-white/40 bg-gradient-to-b from-[#f0d48a] to-[#d6ad55] px-3 text-[11px] font-black text-[#1a1408] shadow-[inset_0_1px_0_rgba(255,255,255,0.55)] transition disabled:opacity-60"
+            >
+              <RefreshCcw className={`w-3.5 h-3.5 ${otaDownloading ? 'animate-spin' : ''}`} />
+              {otaDownloading ? 'Actualizando…' : `Actualizar${otaAvailable?.latest.appVersion ? ` v${otaAvailable.latest.appVersion}` : ''}`}
+            </button>
+          )}
+
           {/* Notification Bell */}
           <NotificationPanel />
 
