@@ -214,9 +214,6 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
           <div>
             <div className="flex items-center gap-2">
               <h2 className="df-section-title text-lg">Partidas Recientes</h2>
-              <span className="text-xs px-2.5 py-0.5 rounded-full bg-white/[0.06] text-amber-300 font-mono font-bold border border-white/10">
-                {matches.length}
-              </span>
             </div>
             <span className="text-[11px] text-slate-400 font-mono">Historial competitivo y métricas de impacto</span>
           </div>
