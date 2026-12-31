@@ -4,6 +4,10 @@ Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más r
 
 **Plataforma de cada nota (obligatorio):** `[Web]` = solo navegador/PWA (PC y móvil web), `[Android]` = solo APK Android (incluye push/servidor para la APK), `[Ambas]` = Web y Android. Toda nota nueva debe empezar con una de estas tres etiquetas; si un cambio mezcla plataformas, se divide en notas separadas.
 
+## 1.8.74 — 2026-12-30
+
+- [Ambas] El botón Actualizar ya no queda escondido: cuando hay versión nueva aparece como píldora dorada en la cabecera, con punto en Más y tarjeta en Notificaciones, aunque hayas tocado Más tarde. Atrás cierra Notificaciones y Más y vuelve al apartado anterior, y el panel de notificaciones sigue el estilo Glass negro nuevo: cristal negro, tarjetas píldora y dorado solo en lo activo.
+
 ## 1.8.73 — 2026-12-30
 
 - [Ambas] Barra inferior pareja y navegación sin traba: los 6 destinos con el mismo ancho exacto, la píldora dorada ya no cambia de tamaño, etiquetas en una línea (Battle en vez de Battle Report en la barra) y cambio de apartado instantáneo sin pantallas mezcladas ni scroll arrastrado del apartado anterior.
