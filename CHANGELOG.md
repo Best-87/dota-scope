@@ -7,6 +7,7 @@ Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más r
 ## 1.8.74 — 2026-12-30
 
 - [Ambas] El botón Actualizar ya no queda escondido: cuando hay versión nueva aparece como píldora dorada en la cabecera, con punto en Más y tarjeta en Notificaciones, aunque hayas tocado Más tarde. Atrás cierra Notificaciones y Más y vuelve al apartado anterior, y el panel de notificaciones sigue el estilo Glass negro nuevo: cristal negro, tarjetas píldora y dorado solo en lo activo.
+- [Ambas] El refresco del Perfil también actualiza tu nombre de Steam en header, Perfil, historial y panel de jugadores, con la misma espera de propagación que la foto; ya no se queda el nombre viejo cacheado.
 
 ## 1.8.73 — 2026-12-30
 
