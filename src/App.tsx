@@ -27,6 +27,8 @@ const DraftPage = lazy(() => import('./pages/DraftPage'));
 const MetaPage = lazy(() => import('./pages/MetaPage'));
 const HubPage = lazy(() => import('./pages/HubPage'));
 const SearchPage = lazy(() => import('./pages/SearchPage'));
+// Tarjeta de cierre 2026 al abrir: chunk diferido, una vez por dispositivo.
+const NewYearCardModal = lazy(() => import('./components/common/NewYearCardModal'));
 const DashboardRedirect: React.FC = () => {
   const { accountId } = useParams<{ accountId: string }>();
   if (accountId) {
@@ -231,6 +233,7 @@ export const App: React.FC = () => {
     <>
     <SteamReturnProvider />
     <NotificationRouteProvider />
+    <Suspense fallback={null}><NewYearCardModal /></Suspense>
     <Routes>
       <Route path="/" element={
         <MatchNotificationProvider>
