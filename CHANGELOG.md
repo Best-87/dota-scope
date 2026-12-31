@@ -4,6 +4,10 @@ Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más r
 
 **Plataforma de cada nota (obligatorio):** `[Web]` = solo navegador/PWA (PC y móvil web), `[Android]` = solo APK Android (incluye push/servidor para la APK), `[Ambas]` = Web y Android. Toda nota nueva debe empezar con una de estas tres etiquetas; si un cambio mezcla plataformas, se divide en notas separadas.
 
+## 1.8.70 — 2026-12-30
+
+- [Ambas] Arreglo de pantallas solapadas: el Centro de Módulos y el panel de Notificaciones vuelven a ser negros opacos (el remapeo a negro puro los había dejado transparentes y se veía la pantalla de debajo mezclada). La tarjeta de Última Partida pasa a casi negra como el resto y el cambio de apartado es instantáneo, sin restos de la pantalla anterior.
+
 ## 1.8.69 — 2026-12-30
 
 - [Ambas] Negro puro como la referencia: fuera el aspecto blanquecino del Glass en web y teléfono. Fondo #000 sin resplandor, tarjetas casi negras con translucidez mínima, header, barra flotante y dropdowns oscuros con el blur mantenido, borde luminoso sutil y dorado solo en lo activo.
