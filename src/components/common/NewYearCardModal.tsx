@@ -1,12 +1,12 @@
 import React from 'react';
 import { X } from 'lucide-react';
 import { CIERRE_2026_IMG } from '../../assets/cierre2026';
-import { NEW_YEAR_SEEN_KEY, shouldShowNewYearCard } from '../../utils/newYearCard';
+import { NEW_YEAR_SEEN_KEY, hasFreshPendingRoute, shouldShowNewYearCard } from '../../utils/newYearCard';
 import { registerOverlayClose } from '../../utils/overlayBack';
 import { PENDING_ROUTE_KEY } from '../../utils/notificationTap';
 
 /**
- * Tarjeta de cierre 2026 al abrir la app: una sola vez por dispositivo,
+ * Tarjeta de cierre 2026 al abrir la app: en cada apertura,
  * Glass negro acorde al tema. No bloquea el tap de una notificación: si
  * hay una ruta de partida pendiente, no se muestra en esta apertura (y
  * no se marca vista, sale en la próxima). Atrás cierra, como Más.
@@ -14,26 +14,29 @@ import { PENDING_ROUTE_KEY } from '../../utils/notificationTap';
 const NewYearCardModal: React.FC = () => {
   const [open, setOpen] = React.useState(false);
 
+  // Cada apertura: al montar (fría) y al volver a primer plano tras
+  // estar en segundo plano. Solo un tap de partida fresco la aplaza.
   React.useEffect(() => {
-    const t = setTimeout(() => {
+    const maybeShow = () => {
+      const now = new Date();
+      if (!shouldShowNewYearCard(now)) return;
       try {
-        if (localStorage.getItem(PENDING_ROUTE_KEY)) return;
-        if (shouldShowNewYearCard(new Date(), localStorage.getItem(NEW_YEAR_SEEN_KEY))) {
-          setOpen(true);
-        }
-      } catch {
-        // sin almacenamiento: no insistir
-      }
-    }, 700);
-    return () => clearTimeout(t);
+        localStorage.removeItem(NEW_YEAR_SEEN_KEY);
+        if (hasFreshPendingRoute(localStorage.getItem(PENDING_ROUTE_KEY), now)) return;
+      } catch {}
+      setOpen(true);
+    };
+    const t = setTimeout(maybeShow, 300);
+    let wasHidden = false;
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') wasHidden = true;
+      else if (wasHidden) { wasHidden = false; maybeShow(); }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => { clearTimeout(t); document.removeEventListener('visibilitychange', onVisibility); };
   }, []);
 
-  const close = React.useCallback(() => {
-    try {
-      localStorage.setItem(NEW_YEAR_SEEN_KEY, new Date().toISOString());
-    } catch {}
-    setOpen(false);
-  }, []);
+  const close = React.useCallback(() => setOpen(false), []);
 
   React.useEffect(() => {
     if (!open) return;

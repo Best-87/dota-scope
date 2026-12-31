@@ -1,8 +1,10 @@
 /**
- * Aviso de cierre de año 2026: se muestra una sola vez por dispositivo
- * al abrir la app, dentro de la ventana de fin de año. Lógica pura y
- * testeable; el modal solo pinta y guarda la marca al cerrar.
+ * Aviso de cierre de año 2026: se muestra en CADA apertura de la app
+ * dentro de la ventana de fin de año, hasta que una actualización lo
+ * retire. Sin marca de una-sola-vez: cerrar solo cierra esa vez.
+ * Lógica pura y testeable.
  */
+/** Clave legacy de una-sola-vez (v1.8.77): ya no oculta nada, se limpia. */
 export const NEW_YEAR_SEEN_KEY = 'dotascope_cierre_2026_visto_v1';
 
 /** Ventana local: 31 dic 2026 00:00 → 7 ene 2027 23:59:59. */
@@ -13,7 +15,23 @@ export function isNewYearWindow(now: Date): boolean {
   return t >= start && t <= end;
 }
 
-export function shouldShowNewYearCard(now: Date, seenValue: string | null): boolean {
-  if (seenValue) return false;
+/** Cada apertura dentro de la ventana muestra la tarjeta. */
+export function shouldShowNewYearCard(now: Date): boolean {
   return isNewYearWindow(now);
+}
+
+/**
+ * Solo un tap de notificación de partida FRESCO (<10 min, la misma
+ * caducidad que consume la ruta pendiente) aplaza la tarjeta a la
+ * próxima apertura; una ruta vieja guardada no la bloquea nunca.
+ */
+export function hasFreshPendingRoute(raw: string | null, now: Date): boolean {
+  if (!raw) return false;
+  try {
+    const parsed = JSON.parse(raw) as { at?: unknown };
+    const at = Number(parsed?.at);
+    return Number.isFinite(at) && now.getTime() - at < 10 * 60 * 1000;
+  } catch {
+    return false;
+  }
 }
