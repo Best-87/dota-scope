@@ -1,6 +1,7 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.69';
+export const APP_VERSION = '1.8.70';
 export const APP_CHANGELOG: string[] = [
+  '[Ambas] Arreglo de pantallas solapadas: el Centro de Módulos y el panel de Notificaciones vuelven a ser negros opacos (el remapeo a negro puro los había dejado transparentes y se veía la pantalla de debajo mezclada). La tarjeta de Última Partida pasa a casi negra como el resto y el cambio de apartado es instantáneo, sin restos de la pantalla anterior.',
   '[Ambas] Negro puro como la referencia: fuera el aspecto blanquecino del Glass en web y teléfono. Fondo #000 sin resplandor, tarjetas casi negras con translucidez mínima, header, barra flotante y dropdowns oscuros con el blur mantenido, borde luminoso sutil y dorado solo en lo activo.',
   '[Ambas] Pulido Glass y fluidez: el Historial abre con 20 partidas y carga de 20 en 20 con «Cargar más»; la Racha de Resultados vive ahora como franja compacta dentro de «Últimos días» y la racha diaria como chip en tu resumen, ganando ese espacio en Perfil. Navegación más ligera: precarga de Historial/Battle Report/Análisis al tocar, fuera los resplandores con blur gigante que repintaban al hacer scroll y filas fuera de pantalla sin pintar.',
   '[Ambas] Tema de prueba inspirado en app de fútbol: fondo negro puro, tarjetas píldora, pills con activa azul y barra inferior flotante. Solo para probar cómo queda.',

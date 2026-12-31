@@ -663,8 +663,8 @@ export const ProfilePage: React.FC = () => {
               <div
                 className={`order-2 relative overflow-hidden rounded-2xl p-4 lg:p-5 shadow-xl border ${
                   lastMatchWon
-                    ? 'bg-gradient-to-br from-[#1a1a12] via-[#14110c] to-[#0d0b09] border-[#D6AD55]/35'
-                    : 'bg-gradient-to-br from-[#221210] via-[#17100d] to-[#0d0b09] border-rose-500/30'
+                    ? 'bg-gradient-to-br from-[#0b0b09] via-[#060606] to-[#000000] border-[#D6AD55]/30'
+                    : 'bg-gradient-to-br from-[#0d0708] via-[#060505] to-[#000000] border-rose-500/25'
                 }`}
               >
                 {/* Header: ÚLTIMA PARTIDA · AYER HH:mm · NUEVA */}

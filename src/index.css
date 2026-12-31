@@ -987,3 +987,20 @@ header.sticky {
 [class*="bg-[#0D0A07]"], [class*="bg-[#1a0f14]"] { background-color: rgba(255,255,255,0.03); }
 .bg-gray-500\/10 { background-color: rgba(255,255,255,0.04); }
 .bg-white\/15 { background-color: rgba(255,255,255,0.06); }
+
+
+/* ==========================================================================
+   SOLAPE DE PANTALLAS + ÚLTIMA PARTIDA NEGRA (v1.8.70): el bloque negro
+   puro remapeó bg-[#0D0A07] a blanco al 3%, pero esa clase es el fondo de
+   las capas fijas de pantalla completa (Centro de Módulos y panel de
+   Notificaciones): quedaron transparentes y se veía la pantalla de debajo
+   mezclada con la capa. Toda capa fija/diálogo vuelve a ser opaca negra.
+   ========================================================================== */
+[class*="bg-[#0D0A07]"] { background-color: #000000 !important; }
+[role="dialog"][aria-modal="true"].fixed { background-color: #000000; }
+[class*="bg-[#1a0f14]"] { background-color: rgba(10,5,8,0.97) !important; }
+[class*="bg-[#14100C]"] { background-color: rgba(5,5,6,0.97) !important; }
+/* La entrada de página con opacidad sobre superficies translúcidas puede
+   dejar ver restos del frame anterior en WebView: sin animación, cambio
+   de apartado instantáneo y limpio. */
+.df-page-enter { animation: none !important; }
