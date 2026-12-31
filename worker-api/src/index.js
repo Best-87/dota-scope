@@ -122,6 +122,58 @@ export async function handleRequest(request, fetchFn = fetch) {
       { status: upstream.ok ? 200 : 502, headers: { ...cors, 'Cache-Control': 'no-store' } }
     );
   }
+  // Identidad pública de Steam (nombre/foto). Demostrado 2026-12-31: el
+  // POST /refresh vía este Worker puede recibir 429 de OpenDota por la
+  // cuota de la IP compartida de Cloudflare, y el nombre nuevo de Steam
+  // nunca llegaba a la app. Steam no tiene CORS para el navegador, pero
+  // del lado servidor su XML público sí se puede leer; sin caché
+  // compartida y solo nombre/foto públicos.
+  const steamMatch = url.pathname.match(/^\/steam-profile\/(\d{1,12})$/);
+  if (steamMatch) {
+    if (request.method !== 'GET') {
+      return Response.json({ ok: false, error: 'method_not_allowed' },
+        { status: 405, headers: { ...cors, 'Cache-Control': 'no-store' } });
+    }
+    const origin = request.headers.get('Origin') || '';
+    if (!ALLOWED_ORIGINS.has(origin)) {
+      return Response.json({ ok: false, error: 'origin_not_allowed' },
+        { status: 403, headers: { ...cors, 'Cache-Control': 'no-store' } });
+    }
+    const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+    if (rateLimited(`${ip}:steam-profile`, Date.now(), 30, 60_000)) {
+      return Response.json({ ok: false, error: 'rate_limited' },
+        { status: 429, headers: { ...cors, 'Cache-Control': 'no-store', 'Retry-After': '60' } });
+    }
+    const steam64 = (76561197960265728n + BigInt(steamMatch[1])).toString();
+    let upstream;
+    try {
+      upstream = await fetchFn(`https://steamcommunity.com/profiles/${steam64}/?xml=1`, {
+        headers: { Accept: 'text/xml' },
+        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+      });
+    } catch {
+      return Response.json({ ok: false, error: 'upstream_unreachable' },
+        { status: 502, headers: { ...cors, 'Cache-Control': 'no-store' } });
+    }
+    if (!upstream.ok) {
+      return Response.json({ ok: false, upstreamStatus: upstream.status },
+        { status: 502, headers: { ...cors, 'Cache-Control': 'no-store' } });
+    }
+    const xml = await upstream.text();
+    const pick = (tag) => {
+      const m = xml.match(new RegExp(`<${tag}><!\\[CDATA\\[([\\s\\S]*?)\\]\\]><\\/${tag}>`));
+      return m ? m[1].trim() : '';
+    };
+    const personaname = pick('steamID');
+    if (!personaname) {
+      return Response.json({ ok: false, error: 'profile_not_public' },
+        { status: 404, headers: { ...cors, 'Cache-Control': 'no-store' } });
+    }
+    return Response.json(
+      { ok: true, accountId: Number(steamMatch[1]), personaname, avatarfull: pick('avatarFull') },
+      { headers: { ...cors, 'Cache-Control': 'no-store' } }
+    );
+  }
   if (request.method !== 'GET') {
     return Response.json({ ok: false, error: 'method_not_allowed' },
       { status: 405, headers: { ...cors, 'Cache-Control': 'no-store' } });

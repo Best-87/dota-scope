@@ -310,3 +310,46 @@ test('propagación: el nombre nuevo se caza aunque la foto no cambie', async () 
     assert.ok(reads >= 3);
   } finally { globalThis.fetch = originalFetch; }
 });
+
+test('nombre nuevo: POST 429 vía proxy, identidad Steam lo trae en el mismo refresco', async () => {
+  // Caso real 647960812: Steam "Puesto a dedo", OpenDota "@B3st87",
+  // proxy 502 upstreamStatus 429. Sin respaldo, refrescar no cambiaba nada.
+  setup((url) => {
+    if (url.includes('/refresh-player/')) return json({ ok: false, upstreamStatus: 429 }, 502);
+    if (url.includes('/steam-profile/')) return json({ ok: true, personaname: 'Puesto a dedo', avatarfull: 'https://img/nueva.jpg' });
+    if (url.endsWith('/refresh')) return json({ error: 'Invalid Origin header' }, 403);
+    return json({ profile: { account_id: 647960812, personaname: '@B3st87', avatarfull: 'https://img/vieja.jpg' } });
+  });
+  try {
+    const result = await refreshPlayerProfile(647960812);
+    assert.equal(result.postedRefresh, false);
+    assert.equal(result.nameChanged, true);
+    assert.equal(result.player.profile.personaname, 'Puesto a dedo');
+    // La identidad guardada manda en lecturas siguientes aunque OpenDota
+    // siga devolviendo el nombre viejo (header/historial/panel leen de aquí).
+    const again = await getPlayer(647960812, true);
+    assert.equal(again.profile.personaname, 'Puesto a dedo');
+    assert.equal(again.personaname, 'Puesto a dedo');
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('worker steam-profile: lee XML público de Steam sin Origin ajeno', async () => {
+  const { handleRequest } = await import('../worker-api/src/index.js');
+  const calls: string[] = [];
+  const fetchFn = async (url: string) => {
+    calls.push(String(url));
+    return new Response('<profile><steamID><![CDATA[Puesto a dedo]]></steamID><avatarFull><![CDATA[https://img/full.jpg]]></avatarFull></profile>', { status: 200 });
+  };
+  const mk = (origin: string) => new Request('https://dotascope-api.example/steam-profile/647960812', {
+    headers: { Origin: origin, 'CF-Connecting-IP': '5.6.7.8' },
+  });
+  const ok = await handleRequest(mk('https://localhost'), fetchFn as any);
+  assert.equal(ok.status, 200);
+  const body = await ok.json() as any;
+  assert.equal(body.personaname, 'Puesto a dedo');
+  assert.equal(body.avatarfull, 'https://img/full.jpg');
+  assert.equal(calls[0], 'https://steamcommunity.com/profiles/76561198608226540/?xml=1');
+  const evil = await handleRequest(mk('https://evil.example'), fetchFn as any);
+  assert.equal(evil.status, 403);
+  assert.equal(calls.length, 1);
+});

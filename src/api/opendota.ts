@@ -40,6 +40,8 @@ import { getCachedMatchFromDb, saveCachedMatchToDb } from '../utils/matchCacheDb
 import {
   markRefreshPostAt,
   readLastRefreshPostAt,
+  readSteamIdentity,
+  saveSteamIdentity,
   shouldPostOpenDotaRefresh,
 } from '../utils/avatarRefresh';
 
@@ -879,12 +881,45 @@ export async function getPlayer(accountId: number, forceRefresh = false): Promis
     skipCache: forceRefresh,
     ...playerPersist(accountId, 'player'),
   });
-  return {
+  return applySteamIdentity({
     ...data,
     account_id: data.profile?.account_id ?? data.account_id ?? accountId,
     personaname: data.profile?.personaname ?? data.personaname ?? '',
     avatarfull: data.profile?.avatarfull ?? data.avatarfull ?? '',
+  }, accountId);
+}
+
+/** La identidad pública de Steam guardada manda sobre nombre/foto viejos de OpenDota. */
+function applySteamIdentity(player: Player, accountId: number): Player {
+  const identity = readSteamIdentity(accountId, clientRuntime.nowFn());
+  if (!identity) return player;
+  return {
+    ...player,
+    personaname: identity.personaname || player.personaname,
+    avatarfull: identity.avatarfull || player.avatarfull,
+    profile: player.profile
+      ? { ...player.profile, personaname: identity.personaname || player.profile.personaname, avatarfull: identity.avatarfull || player.profile.avatarfull }
+      : player.profile,
   };
+}
+
+/** Lee nombre/foto públicos de Steam vía el Worker propio (sin cuota OpenDota). */
+async function fetchSteamIdentity(accountId: number): Promise<boolean> {
+  try {
+    const res = await fetch(`${REFRESH_PROXY_BASE}/steam-profile/${accountId}`, {
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) return false;
+    const data = await res.json() as { personaname?: unknown; avatarfull?: unknown };
+    const personaname = typeof data.personaname === 'string' ? data.personaname.trim() : '';
+    if (!personaname) return false;
+    saveSteamIdentity(accountId, {
+      personaname,
+      avatarfull: typeof data.avatarfull === 'string' ? data.avatarfull : '',
+      fetchedAt: clientRuntime.nowFn(),
+    });
+    return true;
+  } catch { return false; }
 }
 
 /**
@@ -1003,6 +1038,16 @@ export function refreshPlayerProfile(accountId: number): Promise<RefreshPlayerPr
         if (nameOf(player) !== initialName) nameChanged = true;
         if (avatarChanged || nameChanged) break;
       }
+    }
+    // Respaldo Steam: si el POST falló (429 de la IP compartida) o OpenDota
+    // aún no propagó, la identidad pública de Steam trae nombre/foto nuevos
+    // en el mismo refresco, sin que el usuario tenga que insistir.
+    const beforeName = nameOf(player);
+    const beforeAvatar = avatarOf(player);
+    if (await fetchSteamIdentity(accountId)) {
+      player = applySteamIdentity(player, accountId);
+      if (nameOf(player) !== beforeName) nameChanged = true;
+      if (avatarOf(player) !== beforeAvatar) avatarChanged = true;
     }
     return { player, postedRefresh, throttled: !mayPost, avatarChanged, nameChanged };
   })();
