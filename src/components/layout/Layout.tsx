@@ -52,9 +52,12 @@ export const Layout: React.FC = () => {
 
 
   useEffect(() => {
-    const key = 'dotascope-scroll:' + location.pathname;
+    const key = 'dotascope-scroll:' + location.pathname + location.search;
     const saved = sessionStorage.getItem(key);
-    if (saved) requestAnimationFrame(() => window.scrollTo(0, Number(saved) || 0));
+    // Cambio de apartado instantáneo y limpio: sin posición guardada se
+    // entra arriba del todo en el mismo frame, sin arrastrar el scroll
+    // del apartado anterior (eso mezclaba pantallas al navegar).
+    window.scrollTo(0, saved ? Number(saved) || 0 : 0);
     // Guardar scroll como mucho cada 250 ms: escribir en sessionStorage
     // en cada frame de scroll compite con el pintado en WebView.
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -64,7 +67,7 @@ export const Layout: React.FC = () => {
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => { window.removeEventListener('scroll', onScroll); if (timer) clearTimeout(timer); };
-  }, [location.pathname]);
+  }, [location.pathname, location.search]);
 
   useEffect(() => {
     if (routeAccountId) {

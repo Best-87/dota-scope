@@ -1004,3 +1004,17 @@ header.sticky {
    dejar ver restos del frame anterior en WebView: sin animación, cambio
    de apartado instantáneo y limpio. */
 .df-page-enter { animation: none !important; }
+
+/* ==========================================================================
+   BARRA INFERIOR PAREJA + NAVEGACIÓN SIN TRABA (v1.8.73): los 6 destinos
+   ocupan el mismo ancho exacto (grid) y la píldora activa no cambia de
+   tamaño; etiquetas en una línea. Al navegar, fuera content-visibility
+   en listas (en WebView dejaba frames mezclados/blancos al cambiar de
+   apartado) y sombras/transiciones caras en móvil; el blur Glass de
+   header/barra/dropdowns se mantiene.
+   ========================================================================== */
+.df-match-card, .df-match-row { content-visibility: visible; contain-intrinsic-size: none; }
+@media (max-width: 639px) {
+  .df-card, .df-card-elevated { box-shadow: inset 0 1px 0 rgba(255,255,255,0.08); transition: none; }
+  nav.sm\:hidden { transform: translateZ(0); }
+}
