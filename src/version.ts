@@ -1,6 +1,7 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.77';
+export const APP_VERSION = '1.8.78';
 export const APP_CHANGELOG: string[] = [
+  '[Ambas] La tarjeta de cierre 2026 ahora se ve de verdad y aparece en cada apertura de la app durante los días de fin de año: la foto salía rota y al cerrarla quedaba marcada como vista para siempre. Se cierra con el botón, tocando fuera o con atrás, y no bloquea el aviso de partida nueva.',
   '[Ambas] ¡Feliz Año Nuevo! Al abrir la app aparece la tarjeta de cierre 2026 de DotaScope y Cuba Libre GG, una sola vez por dispositivo durante los días de fin de año. Se cierra con el botón, tocando fuera o con atrás, y no bloquea el aviso de partida nueva.',
   '[Ambas] Nombre de Steam nuevo sin insistir: si OpenDota aún no propagó tu cambio de nombre o foto (o su refresco está limitado), al tocar Refrescar la app lee tu identidad pública de Steam y la aplica en header, Perfil, historial y panel de jugadores en el mismo momento.',
   '[Ambas] Partida nueva de cualquiera de los perfiles de tu historial, no solo del que estás usando: todos quedan registrados para avisos con la app cerrada y vigilados con la app abierta, con el nombre del perfil en el aviso y sin duplicados. Si eliminas un perfil, deja de avisar.',
