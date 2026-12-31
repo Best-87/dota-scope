@@ -169,8 +169,17 @@ export async function forgetRegisteredProfile(steamId: number): Promise<boolean>
 /** Re-registra TODOS los perfiles guardados (propio + amigos) con el token
  *  actual. Así, si el token rota o pasan días, ningún amigo queda sin avisos
  *  ni su registro vence por antigüedad. Refresco forzado máx. 1 vez/día. */
-export async function registerAllProfiles(token: string, currentSteamId?: number | null, forceAll = false): Promise<void> {
-  if (currentSteamId) rememberProfile(currentSteamId);
+/** Une activo + historial + ya registrados, sin duplicados ni inválidos. */
+export function mergeRegisteredProfileIds(current: number | null | undefined, historyIds: number[], registered: number[]): number[] {
+  return [...new Set([current, ...historyIds, ...registered].filter((n): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0))].slice(0, 20);
+}
+
+export async function registerAllProfiles(token: string, currentSteamId?: number | null, forceAll = false, historyIds: number[] = []): Promise<void> {
+  // Todo perfil del historial queda registrado para push en este
+  // dispositivo, no solo el activo: partida nueva de cualquiera avisa
+  // también con la app cerrada. El eliminado sale del historial y
+  // forgetRegisteredProfile lo desregistra.
+  for (const id of mergeRegisteredProfileIds(currentSteamId, historyIds, [])) rememberProfile(id);
   const profiles = loadRegisteredProfiles();
   if (!token || !profiles.length) return;
   let force = false;
