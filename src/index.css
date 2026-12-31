@@ -895,3 +895,95 @@ header.sticky { box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 8px 20px -14
 .df-match-row { content-visibility: auto; contain-intrinsic-size: auto 64px; }
 .df-page-enter { animation-duration: 140ms; }
 @keyframes df-page-enter { from { opacity: 0; } to { opacity: 1; } }
+
+/* ==========================================================================
+   NEGRO PURO (pedido del usuario, como la captura de fútbol): la versión
+   Glass se veía muy blanca en web y en el teléfono. Fondo #000 sin
+   resplandor ambiental, tarjetas casi negras (translucidez mínima),
+   header/barra/dropdowns oscuros con el blur mantenido, borde luminoso
+   sutil, texto blanco y dorado solo en activo. Bloque final: gana la
+   cascada sobre todo lo anterior en móvil y PC.
+   ========================================================================== */
+:root {
+  --df-bg: #000000;
+  --df-surface: #050506;
+  --df-surface-2: #0a0a0c;
+  --df-border: rgba(255, 255, 255, 0.09);
+  --df-text: #ffffff;
+  --df-text-muted: #9c9ca6;
+  --df-glass: linear-gradient(160deg, rgba(255,255,255,0.045), rgba(255,255,255,0.015) 45%, rgba(0,0,0,0.35));
+  --df-glass-shadow: inset 0 1px 0 rgba(255,255,255,0.10), 0 10px 24px -14px rgba(0,0,0,0.9);
+}
+html, body { background: #000000; }
+body { background: #000000; color: var(--df-text); }
+::-webkit-scrollbar-track { background: #000; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.14); border-color: rgba(255,255,255,0.05); }
+
+/* Tarjetas y banner: casi negros, cristal apenas insinuado */
+.df-card, .df-card-elevated, .df-hero-banner, .bg-glass, .bg-glass-card {
+  border-color: rgba(255,255,255,0.09);
+  background: linear-gradient(160deg, rgba(255,255,255,0.045), rgba(255,255,255,0.015) 45%, rgba(0,0,0,0.55));
+  box-shadow: var(--df-glass-shadow);
+}
+.df-card-elevated { border-color: rgba(255,255,255,0.13); }
+@media (hover: hover) { .df-card:hover { border-color: rgba(255,255,255,0.18); } }
+.df-hero-banner::after { background: linear-gradient(180deg, rgba(255,255,255,0.04), transparent 35%, rgba(0,0,0,0.8)); }
+.df-banner-art { opacity: 0.45; }
+.df-kpi-box {
+  border-color: rgba(255,255,255,0.08);
+  background: linear-gradient(160deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
+}
+.df-skeleton { border-color: rgba(255,255,255,0.07); background: linear-gradient(100deg,rgba(255,255,255,0.02) 40%,rgba(255,255,255,0.05) 50%,rgba(255,255,255,0.02) 60%); background-size: 200% 100%; }
+.border-glass, .border-glass-gold { border-color: rgba(255,255,255,0.09); }
+
+/* Pills, inputs y selectores oscuros; activa dorada se mantiene */
+.df-tab {
+  color: #c9c9d2; border-color: rgba(255,255,255,0.09);
+  background: linear-gradient(160deg, rgba(255,255,255,0.05), rgba(255,255,255,0.015));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.09);
+}
+.df-tab:hover { color: #fff; border-color: rgba(255,255,255,0.16); }
+.df-input, .df-select {
+  border-color: rgba(255,255,255,0.11);
+  background: linear-gradient(160deg, rgba(255,255,255,0.04), rgba(255,255,255,0.012));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
+}
+.df-table td { color: #e8e8ee; border-bottom-color: rgba(255,255,255,0.05); }
+.df-table tbody tr:hover { background: rgba(255,255,255,0.03); }
+.recharts-cartesian-grid line { stroke: rgba(255,255,255,0.05); }
+
+/* Remapeo slate/arbitrarias: casi negro, nada de gris claro */
+.bg-slate-950, .bg-slate-950\/40, .bg-slate-950\/60, .bg-slate-950\/70, .bg-slate-950\/75, .bg-slate-950\/80 { background-color: rgba(0,0,0,0.82); }
+.bg-slate-900, .bg-slate-900\/60, .bg-slate-900\/70, .bg-slate-900\/80, .bg-slate-900\/90 { background-color: rgba(255,255,255,0.028); }
+.bg-slate-800, .bg-slate-800\/40, .bg-slate-800\/50, .bg-slate-800\/80 { background-color: rgba(255,255,255,0.045); }
+.border-slate-800, .border-slate-800\/50, .border-slate-800\/60, .border-slate-800\/80, .border-slate-800\/90,
+.border-slate-700, .border-slate-700\/60, .border-slate-700\/80,
+.divide-slate-800\/50 > :not([hidden]) ~ :not([hidden]) { border-color: rgba(255,255,255,0.08); }
+[class*="bg-[#0B0A08]"], [class*="bg-[#090A0D]"], [class*="bg-[#0a0908]"] { background-color: rgba(0,0,0,0.75); }
+[class*="bg-[#100d0a]"], [class*="bg-[#0d0b09]"], [class*="bg-[#141416]"] { background-color: rgba(255,255,255,0.025); }
+[class*="bg-[#171310]"], [class*="bg-[#1D1B19]"], [class*="bg-[#1d1b19]"] { background-color: rgba(255,255,255,0.04); }
+[class*="bg-[#201912]"] { background-color: rgba(255,255,255,0.055); }
+.bg-white\/5 { background-color: rgba(255,255,255,0.025); }
+.bg-white\/10 { background-color: rgba(255,255,255,0.045); }
+.bg-white\/20 { background-color: rgba(255,255,255,0.08); }
+.border-white\/10 { border-color: rgba(255,255,255,0.07); }
+.border-white\/20 { border-color: rgba(255,255,255,0.11); }
+
+/* Header fijo y dropdowns: oscuros de verdad, blur mantenido */
+header.sticky {
+  background: linear-gradient(180deg, rgba(255,255,255,0.035), rgba(0,0,0,0.82)) !important;
+  border-bottom-color: rgba(255,255,255,0.09) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 8px 20px -14px rgba(0,0,0,0.95);
+}
+[role="listbox"] {
+  background: linear-gradient(165deg, rgba(16,16,19,0.97), rgba(5,5,7,0.98)) !important;
+  border-color: rgba(255,255,255,0.12) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.10), 0 16px 32px -14px rgba(0,0,0,0.95) !important;
+}
+
+/* Negro puro: superficies cálidas de layout/nav/selectores también casi negras */
+[class*="bg-[#14100C]"], [class*="bg-[#14100B]"], [class*="bg-[#100D0A]"],
+[class*="bg-[#0D0A07]"], [class*="bg-[#1a0f14]"] { background-color: rgba(255,255,255,0.03); }
+.bg-gray-500\/10 { background-color: rgba(255,255,255,0.04); }
+.bg-white\/15 { background-color: rgba(255,255,255,0.06); }

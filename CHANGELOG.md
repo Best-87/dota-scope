@@ -4,6 +4,10 @@ Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más r
 
 **Plataforma de cada nota (obligatorio):** `[Web]` = solo navegador/PWA (PC y móvil web), `[Android]` = solo APK Android (incluye push/servidor para la APK), `[Ambas]` = Web y Android. Toda nota nueva debe empezar con una de estas tres etiquetas; si un cambio mezcla plataformas, se divide en notas separadas.
 
+## 1.8.69 — 2026-12-30
+
+- [Ambas] Negro puro como la referencia: fuera el aspecto blanquecino del Glass en web y teléfono. Fondo #000 sin resplandor, tarjetas casi negras con translucidez mínima, header, barra flotante y dropdowns oscuros con el blur mantenido, borde luminoso sutil y dorado solo en lo activo.
+
 ## 1.8.68 — 2026-12-30
 
 - [Ambas] Pulido Glass y fluidez: Historial con 20 partidas iniciales y «Cargar más» de 20 en 20 (móvil y PC, filtros/Parsear/tipo de partida intactos); Racha de Resultados integrada como franja compacta en «Últimos días» con sus controles Todos/Ranked/Turbo y la racha diaria como chip en el resumen del Perfil, sin tarjeta propia. Optimización de navegación y carga: precarga de chunks de Historial/Battle Report/Análisis/Buscar/Leyenda/Partida al tocar el enlace, fuera los tres resplandores fijos con blur de 140-150px que repintaban en cada scroll (un degradado radial sin filtro), guardado de scroll con throttle de 250 ms, filas del historial fuera de pantalla con content-visibility, escaneo JMV limitado a las 20 visibles y entrada de página solo con opacidad. Detalles: superficies del tema anterior (resumen marrón, cian de Parsear/Parseada, azul de selectores y CTA) pasan a cristal/dorado de la casa; blur real del Glass intacto.
