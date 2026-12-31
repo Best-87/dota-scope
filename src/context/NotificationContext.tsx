@@ -637,8 +637,14 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
   // Se repite solo si cambia el token (reinstalación) o el jugador activo.
   useEffect(() => {
     if (!isNativeApp() || !nativeToken || !currentAccountId) return;
-    void registerAllProfiles(nativeToken, currentAccountId);
-    const onSound = () => { void registerAllProfiles(nativeToken, currentAccountId, true); };
+    const historyIds = (): number[] => {
+      try {
+        const raw = JSON.parse(localStorage.getItem('dota_player_history') || '[]');
+        return Array.isArray(raw) ? raw.map((h: any) => Number(h?.accountId)).filter((n: number) => Number.isFinite(n) && n > 0) : [];
+      } catch { return []; }
+    };
+    void registerAllProfiles(nativeToken, currentAccountId, false, historyIds());
+    const onSound = () => { void registerAllProfiles(nativeToken, currentAccountId, true, historyIds()); };
     window.addEventListener('dotascope-sound-changed', onSound);
     window.addEventListener('dotascope-daily-rec-changed', onSound);
     return () => { window.removeEventListener('dotascope-sound-changed', onSound); window.removeEventListener('dotascope-daily-rec-changed', onSound); };
