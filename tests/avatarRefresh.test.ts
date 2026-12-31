@@ -293,3 +293,20 @@ test('proxy del Worker: POST sin Origin a OpenDota, origen y freno', async () =>
   assert.equal(evil.status, 403);
   assert.equal(upstreamCalls.length, 1);
 });
+
+test('propagación: el nombre nuevo se caza aunque la foto no cambie', async () => {
+  let reads = 0;
+  setup((url) => {
+    if (url.includes('/refresh-player/')) return json({ ok: true });
+    reads++;
+    const personaname = reads >= 3 ? 'NombreNuevo' : 'NombreViejo';
+    return json({ profile: { account_id: 123, personaname, avatarfull: 'https://img/misma.jpg' } });
+  });
+  try {
+    const result = await refreshPlayerProfile(123);
+    assert.equal(result.nameChanged, true);
+    assert.equal(result.avatarChanged, false);
+    assert.equal(result.player.profile.personaname, 'NombreNuevo');
+    assert.ok(reads >= 3);
+  } finally { globalThis.fetch = originalFetch; }
+});
