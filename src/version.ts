@@ -1,6 +1,7 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.74';
+export const APP_VERSION = '1.8.75';
 export const APP_CHANGELOG: string[] = [
+  '[Ambas] Partida nueva de cualquiera de los perfiles de tu historial, no solo del que estás usando: todos quedan registrados para avisos con la app cerrada y vigilados con la app abierta, con el nombre del perfil en el aviso y sin duplicados. Si eliminas un perfil, deja de avisar.',
   '[Ambas] El botón Actualizar ya no queda escondido: cuando hay versión nueva aparece como píldora dorada en la cabecera, con punto en Más y tarjeta en Notificaciones, aunque hayas tocado Más tarde. Atrás cierra Notificaciones y Más y vuelve al apartado anterior, y el panel de notificaciones sigue el estilo Glass negro nuevo: cristal negro, tarjetas píldora y dorado solo en lo activo.',
   '[Ambas] El refresco del Perfil también actualiza tu nombre de Steam en header, Perfil, historial y panel de jugadores, con la misma espera de propagación que la foto; ya no se queda el nombre viejo cacheado.',
   '[Ambas] Barra inferior pareja y navegación sin traba: los 6 destinos con el mismo ancho exacto, la píldora dorada ya no cambia de tamaño, etiquetas en una línea (Battle en vez de Battle Report en la barra) y cambio de apartado instantáneo sin pantallas mezcladas ni scroll arrastrado del apartado anterior.',
