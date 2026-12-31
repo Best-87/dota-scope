@@ -23,12 +23,20 @@ import {
   Award,
 } from 'lucide-react';
 import { usePlayerContext } from '../../context/PlayerContext';
+import { useOverlayBack } from '../../hooks/useOverlayBack';
+import { onOtaStatus, type OtaStatus } from '../../native/ota';
+import { ChevronLeft } from 'lucide-react';
 
 export const MobileNav: React.FC = () => {
   const { accountId: paramAccountId } = useParams<{ accountId?: string }>();
   const { accountId: contextAccountId } = usePlayerContext();
   const location = useLocation();
   const [isOpen, setIsOpen] = useState(false);
+  const [ota, setOta] = useState<OtaStatus | null>(null);
+  useEffect(() => onOtaStatus(setOta), []);
+  const otaPending = ota?.state === 'available' || ota?.state === 'downloading';
+  // Atrás de Android cierra Más y vuelve al apartado anterior.
+  useOverlayBack(isOpen, () => setIsOpen(false));
   const sheetRef = useRef<HTMLDivElement>(null);
 
   const activeId = paramAccountId || contextAccountId;
@@ -195,12 +203,13 @@ export const MobileNav: React.FC = () => {
     <>
       {isOpen && createPortal(
         <div ref={sheetRef} role="dialog" aria-modal="true" aria-label="Centro de Módulos" data-swipe-block-open className="fixed inset-0 z-[80] flex flex-col bg-[#0D0A07]">
-          <div className="flex items-center justify-between px-4 pt-4 pb-2.5 border-b border-[#D6AD55]/20">
-            <div>
+          <div className="flex items-center gap-2 px-4 pt-4 pb-2.5 border-b border-white/10 bg-black/70 backdrop-blur-md">
+            <button onClick={() => setIsOpen(false)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.06] border border-white/10 text-[#ECCA7D]" aria-label="Volver"><ChevronLeft className="w-5 h-5" /></button>
+            <div className="flex-1 min-w-0">
               <h3 className="text-base font-black text-[#ECCA7D] uppercase tracking-wide">Centro de Módulos</h3>
               <p className="text-xs text-slate-400 mt-0.5">Herramientas y recursos para mejorar tu juego</p>
             </div>
-            <button onClick={() => setIsOpen(false)} className="p-2 rounded-xl bg-white/[0.05] border border-white/10 text-slate-300" aria-label="Cerrar"><X className="w-5 h-5" /></button>
+            <button onClick={() => setIsOpen(false)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.06] border border-white/10 text-slate-300" aria-label="Cerrar"><X className="w-5 h-5" /></button>
           </div>
           <div className="flex-1 overflow-y-auto p-3 space-y-4 pb-20">
             {menuSections.map((section) => (
@@ -260,7 +269,10 @@ export const MobileNav: React.FC = () => {
             aria-expanded={isOpen}
             aria-label="Más"
           >
-            <MoreHorizontal className="w-[18px] h-[18px] shrink-0" />
+            <span className="relative shrink-0">
+              <MoreHorizontal className="w-[18px] h-[18px]" />
+              {otaPending && <span className="absolute -right-1.5 -top-1 h-2 w-2 rounded-full bg-red-500 ring-1 ring-black" aria-label="Actualización disponible" />}
+            </span>
             <span className="block w-full truncate text-center whitespace-nowrap">Más</span>
           </button>
         </div>
