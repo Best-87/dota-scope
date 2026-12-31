@@ -4,6 +4,10 @@ Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más r
 
 **Plataforma de cada nota (obligatorio):** `[Web]` = solo navegador/PWA (PC y móvil web), `[Android]` = solo APK Android (incluye push/servidor para la APK), `[Ambas]` = Web y Android. Toda nota nueva debe empezar con una de estas tres etiquetas; si un cambio mezcla plataformas, se divide en notas separadas.
 
+## 1.8.73 — 2026-12-30
+
+- [Ambas] Barra inferior pareja y navegación sin traba: los 6 destinos con el mismo ancho exacto, la píldora dorada ya no cambia de tamaño, etiquetas en una línea (Battle en vez de Battle Report en la barra) y cambio de apartado instantáneo sin pantallas mezcladas ni scroll arrastrado del apartado anterior.
+
 ## 1.8.72 — 2026-12-30
 
 - [Ambas] Cabecera de Tus Némesis rehecha acorde al resto de la app: negro puro Glass, título limpio con icono en círculo de cristal, Némesis/Víctimas y periodo en píldoras con la activa dorada. Fuera las cajas marrones, los bordes dorados y las pestañas rosa/verde; la información de némesis y víctimas queda igual.

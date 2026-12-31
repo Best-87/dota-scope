@@ -90,7 +90,7 @@ export const MobileNav: React.FC = () => {
     },
     {
       to: activeId ? `/profile/${activeId}?tab=battlereport` : '/search',
-      label: 'Battle Report',
+      label: 'Battle',
       icon: Award,
       disabled: !activeId,
       highlight: false,
@@ -226,8 +226,8 @@ export const MobileNav: React.FC = () => {
         </div>, document.body)}
 
       {/* Fixed Bottom Navigation Bar */}
-      <nav className="sm:hidden fixed bottom-3 left-3 right-3 z-40 bg-white/[0.08] backdrop-blur-md backdrop-saturate-150 border border-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_18px_40px_-16px_rgba(0,0,0,0.9)] rounded-full py-1.5 px-2 shadow-2xl shadow-black/70">
-        <div className="flex items-center justify-around max-w-md mx-auto">
+      <nav className="sm:hidden fixed bottom-3 left-3 right-3 z-40 bg-black/70 backdrop-blur-md border border-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_14px_30px_-14px_rgba(0,0,0,0.95)] rounded-full p-1">
+        <div className="grid grid-cols-6">
           {primaryItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -235,7 +235,7 @@ export const MobileNav: React.FC = () => {
                 key={item.label}
                 to={item.to}
                 aria-current={item.active ? 'page' : undefined}
-                className={`flex flex-1 flex-col items-center justify-center py-0.5 px-1 rounded-full transition text-[9px] leading-tight font-bold min-h-[40px] ${
+                className={`flex min-w-0 flex-col items-center justify-center gap-0.5 h-[44px] px-0.5 rounded-full text-[9px] leading-none font-bold ${
                   item.disabled
                     ? 'opacity-35 pointer-events-none text-slate-600'
                     : item.active
@@ -243,8 +243,8 @@ export const MobileNav: React.FC = () => {
                     : 'text-[#9a9aa3] hover:text-white border border-transparent'
                 }`}
               >
-                <Icon className={`w-[18px] h-[18px] mb-0.5 ${item.highlight && !item.active ? 'text-[#ecca7d]' : ''}`} />
-                <span className="text-center">{item.label}</span>
+                <Icon className={`w-[18px] h-[18px] shrink-0 ${item.highlight && !item.active ? 'text-[#ecca7d]' : ''}`} />
+                <span className="block w-full truncate text-center whitespace-nowrap">{item.label}</span>
               </NavLink>
             );
           })}
@@ -252,7 +252,7 @@ export const MobileNav: React.FC = () => {
           <button
             onClick={() => setIsOpen((prev) => !prev)}
             type="button"
-            className={`flex flex-1 flex-col items-center justify-center py-0.5 px-1 rounded-full transition text-[9.5px] font-bold cursor-pointer min-h-[40px] ${
+            className={`flex min-w-0 flex-col items-center justify-center gap-0.5 h-[44px] px-0.5 rounded-full text-[9px] leading-none font-bold cursor-pointer ${
               isOpen || isMoreActive
                 ? 'text-[#1a1408] bg-gradient-to-b from-[#f0d48a] to-[#d6ad55] border border-white/40'
                 : 'text-[#9a9aa3] hover:text-white border border-transparent'
@@ -260,8 +260,8 @@ export const MobileNav: React.FC = () => {
             aria-expanded={isOpen}
             aria-label="Más"
           >
-            <MoreHorizontal className="w-[18px] h-[18px] mb-0.5" />
-            <span>Más</span>
+            <MoreHorizontal className="w-[18px] h-[18px] shrink-0" />
+            <span className="block w-full truncate text-center whitespace-nowrap">Más</span>
           </button>
         </div>
       </nav>
