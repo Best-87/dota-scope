@@ -46,15 +46,19 @@ const RootRedirect: React.FC = () => {
 // ─── Match Notification Provider ────────────────────────────────────────────
 // Polls for new/parsed matches and fires in-app push notifications.
 
-const MatchNotificationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { accountId, player, playerHistory } = usePlayerContext();
-  const { sendNotification, setCurrentAccountId } = usePushNotifications();
-  const profileName = (player as any)?.profile?.personaname || playerHistory.find((h) => h.accountId === accountId)?.personaname || null;
-
-  // Sync active player with notifications system
+const ProfileMatchPoller: React.FC<{
+  accountId: number;
+  profileName: string | null;
+  isActive: boolean;
+  staggerMs: number;
+  sendNotification: ReturnType<typeof usePushNotifications>['sendNotification'];
+}> = ({ accountId, profileName, isActive, staggerMs, sendNotification }) => {
+  const [enabled, setEnabled] = React.useState(staggerMs === 0);
   React.useEffect(() => {
-    setCurrentAccountId(accountId);
-  }, [accountId, setCurrentAccountId]);
+    if (staggerMs === 0) return;
+    const t = setTimeout(() => setEnabled(true), staggerMs);
+    return () => clearTimeout(t);
+  }, [staggerMs]);
 
   const onNewMatch = useCallback((match: RecentMatch) => {
     const heroName = getHeroNameById(match.hero_id);
@@ -67,22 +71,45 @@ const MatchNotificationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   }, [sendNotification, accountId, profileName]);
 
   const onMatchParsed = useCallback((match: RecentMatch) => {
+    if (!isActive) return;
     const heroName = getHeroNameById(match.hero_id);
     sendNotification(
       `🔬 Análisis Listo: ${heroName}`,
       formatMatchNotificationBody({ profileName, heroName, ...match }, 'Análisis listo. Toca para verla.'),
       { tag: `parsed_${match.match_id}`, accountId, profileName, data: { matchId: match.match_id } }
     );
-  }, [sendNotification, accountId, profileName]);
+  }, [sendNotification, accountId, profileName, isActive]);
 
   const onRankChange = useCallback((previous: number, current: number) => {
+    if (!isActive) return;
     const up = current > previous;
     sendNotification(
       up ? `🏅 ¡Subiste de rango: ${getRankName(current)}!` : `🏅 Cambio de rango: ${getRankName(current)}`,
       `Tu medalla pasó de ${getRankName(previous)} a ${getRankName(current)}.`,
       { tag: `rank_change_${current}`, accountId, profileName, data: { accountId } }
     );
-  }, [sendNotification, accountId, profileName]);
+  }, [sendNotification, accountId, profileName, isActive]);
+
+  useMatchPoller({
+    accountId,
+    enabled,
+    intervalMs: isActive ? 150 * 1000 : 300 * 1000,
+    onNewMatch,
+    onMatchParsed,
+    onRankChange,
+  });
+  return null;
+};
+
+const MatchNotificationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { accountId, player, playerHistory } = usePlayerContext();
+  const { sendNotification, setCurrentAccountId } = usePushNotifications();
+  const profileName = (player as any)?.profile?.personaname || playerHistory.find((h) => h.accountId === accountId)?.personaname || null;
+
+  // Sync active player with notifications system
+  React.useEffect(() => {
+    setCurrentAccountId(accountId);
+  }, [accountId, setCurrentAccountId]);
 
   // Parseos manuales pendientes: un solo vigilante coordinado por partida,
   // aunque cambie de pantalla o cierre y reabra la app.
@@ -98,16 +125,33 @@ const MatchNotificationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     });
   }, [sendNotification, accountId, profileName]);
 
-  useMatchPoller({
-    accountId,
-    enabled: Boolean(accountId),
-    intervalMs: 150 * 1000, // Fase 1: menos OpenDota; push servidor cubre app cerrada
-    onNewMatch,
-    onMatchParsed,
-    onRankChange,
-  });
+  // Partida nueva de CUALQUIER perfil del historial, no solo el activo:
+  // un poller por perfil (historial máx. 5), activo cada 150 s y el
+  // resto cada 300 s para no multiplicar llamadas a OpenDota. Marca de
+  // agua y dedupe son por cuenta: sin duplicados. Con la app cerrada
+  // avisa el Worker, porque todos quedan registrados en Firestore.
+  const watched = React.useMemo(() => {
+    const ids = new Map<number, string | null>();
+    for (const h of playerHistory) ids.set(h.accountId, h.personaname || null);
+    if (accountId && !ids.has(accountId)) ids.set(accountId, profileName);
+    return [...ids.entries()].slice(0, 5);
+  }, [playerHistory, accountId, profileName]);
 
-  return <>{children}</>;
+  return (
+    <>
+      {watched.map(([id, name], i) => (
+        <ProfileMatchPoller
+          key={id}
+          accountId={id}
+          profileName={id === accountId ? profileName : name}
+          isActive={id === accountId}
+          staggerMs={i * 15_000}
+          sendNotification={sendNotification}
+        />
+      ))}
+      {children}
+    </>
+  );
 };
 
 // ─── Steam Login Return (global) ─────────────────────────────────────────────
