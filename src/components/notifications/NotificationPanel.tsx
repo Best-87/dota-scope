@@ -13,6 +13,9 @@ import { APP_VERSION } from '../../version';
 import { applyDensity, getDensity, type Density } from '../../utils/density';
 import { loadSoundPreference, pickPhoneSound, restoreSoundPreference, setSoundMode, type SoundPreference } from '../../native/soundPreference';
 import HERO_NAME_MAP from '../../utils/heroMap.json';
+import { useOverlayBack } from '../../hooks/useOverlayBack';
+import { applyOtaUpdate } from '../../native/ota';
+import { Download } from 'lucide-react';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -81,8 +84,8 @@ const PrefRow: React.FC<{ label: string; checked: boolean; onChange: (v: boolean
 );
 
 const Section: React.FC<{ title: string; desc?: string; children: React.ReactNode }> = ({ title, desc, children }) => (
-  <section className="border-b border-white/[0.07] px-5 py-4">
-    <h3 className="text-[15px] font-bold text-[#ECCA7D] tracking-wide">{title}</h3>
+  <section className="mx-3 mt-3 rounded-3xl border border-white/10 bg-white/[0.04] px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+    <h3 className="text-[14px] font-bold text-white tracking-wide">{title}</h3>
     {desc && <p className="mt-1 text-sm leading-relaxed text-white/50">{desc}</p>}
     <div className="mt-1 divide-y divide-white/[0.05]">{children}</div>
   </section>
@@ -100,12 +103,11 @@ const NotificationItem: React.FC<{
   return (
     <div
       onClick={onClick}
-      className={`group relative flex cursor-pointer items-start gap-4 px-5 py-4 transition hover:bg-white/[0.03] ${
-        notif.read ? '' : 'bg-[#D6AD55]/[0.07]'
+      className={`group relative flex cursor-pointer items-start gap-3 overflow-hidden rounded-3xl border px-3.5 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition active:scale-[0.99] ${
+        notif.read ? 'border-white/10 bg-white/[0.04]' : 'border-[#D6AD55]/35 bg-[#D6AD55]/[0.08]'
       }`}
     >
-      {!notif.read && <span className="absolute left-0 top-0 h-full w-[3px] bg-[#D6AD55]" />}
-      <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[#D6AD55]/25 bg-[#171208] text-2xl">
+      <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-black text-xl">
         {img && imgOk ? (
           <img src={img} alt="" className="h-full w-full object-cover" loading="lazy" decoding="async" onError={() => setImgOk(false)} />
         ) : (
@@ -113,10 +115,10 @@ const NotificationItem: React.FC<{
         )}
       </span>
       <div className="min-w-0 flex-1">
-        <p className={`text-[15px] leading-snug ${notif.read ? 'font-semibold text-white/75' : 'font-bold text-white'}`}>
+        <p className={`text-[13.5px] leading-snug ${notif.read ? 'font-semibold text-white/75' : 'font-bold text-white'}`}>
           {notif.title}
         </p>
-        <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-white/55">{notif.body}</p>
+        <p className="mt-0.5 line-clamp-2 text-[12.5px] leading-relaxed text-white/55">{notif.body}</p>
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1">
         <span className="text-[13px] text-white/45">{shortTimeAgo(notif.timestamp)}</span>
@@ -189,6 +191,8 @@ export const NotificationPanel: React.FC = () => {
   };
 
   const close = () => { setOpen(false); setView('list'); };
+  // Atrás de Android: de ajustes vuelve a la lista; de la lista cierra el panel.
+  useOverlayBack(open, () => { if (view === 'settings') setView('list'); else close(); });
 
   return (
     <div className="relative">
@@ -196,7 +200,7 @@ export const NotificationPanel: React.FC = () => {
         ref={buttonRef}
         type="button"
         onClick={() => (open ? close() : setOpen(true))}
-        className="relative flex h-[42px] w-[42px] items-center justify-center rounded-xl border border-[#D6AD55]/35 bg-[#171310] transition hover:border-[#D6AD55]/65 hover:bg-[#201912]"
+        className="relative flex h-[42px] w-[42px] items-center justify-center rounded-full border border-white/15 bg-black/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition hover:border-[#D6AD55]/65"
         title="Notificaciones"
         aria-label="Notificaciones"
         aria-expanded={open}
@@ -214,18 +218,18 @@ export const NotificationPanel: React.FC = () => {
       </button>
 
       {open && createPortal(
-        <div ref={panelRef} role="dialog" aria-modal="true" aria-label="Notificaciones" className="fixed inset-0 z-[80] flex flex-col bg-[#0D0A07] sm:inset-auto sm:right-4 lg:right-6 sm:top-[64px] sm:h-[min(82dvh,720px)] sm:w-[430px] lg:w-[460px] sm:overflow-hidden sm:rounded-2xl sm:border sm:border-[#D6AD55]/25 sm:shadow-2xl sm:shadow-black/70">
+        <div ref={panelRef} role="dialog" aria-modal="true" aria-label="Notificaciones" className="fixed inset-0 z-[80] flex flex-col bg-black sm:inset-auto sm:right-4 lg:right-6 sm:top-[64px] sm:h-[min(82dvh,720px)] sm:w-[430px] lg:w-[460px] sm:overflow-hidden sm:rounded-[28px] sm:border sm:border-white/15 sm:bg-black/85 sm:backdrop-blur-md sm:shadow-2xl sm:shadow-black/70">
           {/* Cabecera estilo iFood: atrás + título centrado */}
-          <div className="relative flex items-center justify-center border-b border-white/[0.07] px-4 py-4">
+          <div className="relative flex items-center justify-center border-b border-white/10 bg-black/70 px-4 py-3 backdrop-blur-md">
             <button
               type="button"
               onClick={() => (view === 'settings' ? setView('list') : close())}
               aria-label="Volver"
-              className="absolute left-3 rounded-lg p-1.5 text-[#D6AD55] transition hover:bg-white/[0.05]"
+              className="absolute left-3 flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-[#ECCA7D] transition"
             >
-              <ChevronLeft className="h-6 w-6" />
+              <ChevronLeft className="h-5 w-5" />
             </button>
-            <h2 className="text-[15px] font-extrabold uppercase tracking-wide text-white">
+            <h2 className="text-[16px] font-bold tracking-tight text-white">
               {view === 'settings' ? 'Gestionar notificaciones' : 'Notificaciones'}
             </h2>
             <div className="absolute right-3 flex items-center gap-1">
@@ -330,6 +334,17 @@ export const NotificationPanel: React.FC = () => {
               </>
             ) : (
               <>
+                {(ota.state === 'available' || ota.state === 'downloading') && (
+                  <div className="mx-3 mt-3 rounded-3xl border border-[#D6AD55]/40 bg-[#D6AD55]/[0.08] px-4 py-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.10)]">
+                    <p className="text-[13.5px] font-bold text-white">✨ Actualización disponible{ota.state === 'available' && ota.latest.appVersion ? ` · v${ota.latest.appVersion}` : ''}</p>
+                    <p className="mt-0.5 text-[12.5px] leading-relaxed text-white/55">Estás en la v{APP_VERSION}. Actualiza cuando quieras; no se aplica sola.</p>
+                    <button type="button" onClick={() => void applyOtaUpdate()} disabled={ota.state === 'downloading'}
+                      className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-full border border-white/40 bg-gradient-to-b from-[#f0d48a] to-[#d6ad55] py-2.5 text-[13px] font-black text-[#1a1408] disabled:opacity-60">
+                      <Download className="h-4 w-4" /> {ota.state === 'downloading' ? 'Actualizando…' : 'Actualizar ahora'}
+                    </button>
+                  </div>
+                )}
+
                 {(permission === 'default' || permission === 'denied') && (
                   <div className="flex items-center justify-between gap-3 border-b border-white/[0.07] px-5 py-3.5">
                     <span className="text-sm text-white/65">
@@ -350,7 +365,7 @@ export const NotificationPanel: React.FC = () => {
                     <p className="mt-4 text-[15px] font-semibold text-white/70">Sin notificaciones</p>
                   </div>
                 ) : (
-                  <div className="divide-y divide-white/[0.05]">
+                  <div className="space-y-2 px-3 py-3">
                     {notifications.map((n) => (
                       <NotificationItem key={n.id} notif={n}
                         onClick={() => handleNotifClick(n)}
