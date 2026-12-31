@@ -1,6 +1,7 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.71';
+export const APP_VERSION = '1.8.72';
 export const APP_CHANGELOG: string[] = [
+  '[Ambas] Cabecera de Tus Némesis rehecha acorde al resto de la app: negro puro Glass, título limpio con icono en círculo de cristal, Némesis/Víctimas y periodo en píldoras con la activa dorada. Fuera las cajas marrones, los bordes dorados y las pestañas rosa/verde; la información de némesis y víctimas queda igual.',
   '[Ambas] Historial sin el contador 200 de la cabecera (carga las últimas 20 y «Cargar más» sigue igual) y Tus Némesis con encabezado limpio: fuera el filtro corredizo de mínimo de partidas, la información de némesis y víctimas queda igual.',
   '[Ambas] Arreglo de pantallas solapadas: el Centro de Módulos y el panel de Notificaciones vuelven a ser negros opacos (el remapeo a negro puro los había dejado transparentes y se veía la pantalla de debajo mezclada). La tarjeta de Última Partida pasa a casi negra como el resto y el cambio de apartado es instantáneo, sin restos de la pantalla anterior.',
   '[Ambas] Negro puro como la referencia: fuera el aspecto blanquecino del Glass en web y teléfono. Fondo #000 sin resplandor, tarjetas casi negras con translucidez mínima, header, barra flotante y dropdowns oscuros con el blur mantenido, borde luminoso sutil y dorado solo en lo activo.',
