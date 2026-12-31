@@ -4,6 +4,10 @@ Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más r
 
 **Plataforma de cada nota (obligatorio):** `[Web]` = solo navegador/PWA (PC y móvil web), `[Android]` = solo APK Android (incluye push/servidor para la APK), `[Ambas]` = Web y Android. Toda nota nueva debe empezar con una de estas tres etiquetas; si un cambio mezcla plataformas, se divide en notas separadas.
 
+## 1.8.76 — 2026-12-31
+
+- [Ambas] Nombre de Steam nuevo sin insistir: si OpenDota aún no propagó tu cambio de nombre o foto (o su refresco está limitado), al tocar Refrescar la app lee tu identidad pública de Steam y la aplica en header, Perfil, historial y panel de jugadores en el mismo momento.
+
 ## 1.8.75 — 2026-12-30
 
 - [Ambas] Partida nueva de cualquiera de los perfiles de tu historial, no solo del que estás usando: todos quedan registrados para avisos con la app cerrada y vigilados con la app abierta, con el nombre del perfil en el aviso y sin duplicados. Si eliminas un perfil, deja de avisar.

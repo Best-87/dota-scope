@@ -90,6 +90,63 @@ export function markRefreshPostAt(accountId: number, nowMs: number): void {
 
 export function resetAvatarRefreshStateForTests(): void {
   lastRefreshPostMemory.clear();
+  identityMemory.clear();
+}
+
+// ─── Identidad Steam (nombre/foto) como respaldo ───────────────────────────
+// Demostrado 2026-12-31 (cuenta 647960812): Steam ya tenía el nombre nuevo
+// ("Puesto a dedo") y OpenDota el viejo ("@B3st87"); el POST /refresh vía
+// proxy devolvía 502 upstreamStatus 429 (cuota de la IP compartida de
+// Cloudflare agotada), así que refrescar no cambiaba nada y el nombre viejo
+// quedaba cacheado como fresco. El Worker lee la identidad pública de Steam
+// del lado servidor y la app la guarda por cuenta: manda sobre el dato viejo
+// de OpenDota hasta que OpenDota propague o venza el respaldo.
+export const STEAM_IDENTITY_STORAGE_KEY = 'dotascope_steam_identity_v1';
+export const STEAM_IDENTITY_TTL_MS = 7 * 24 * 60 * 60_000;
+
+export interface SteamIdentity {
+  personaname: string;
+  avatarfull: string;
+  fetchedAt: number;
+}
+
+const identityMemory = new Map<number, SteamIdentity>();
+
+function readIdentityRecord(): Record<string, SteamIdentity> {
+  try {
+    const raw = storage()?.getItem(STEAM_IDENTITY_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const out: Record<string, SteamIdentity> = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      const e = v as SteamIdentity;
+      if (e && typeof e.personaname === 'string' && typeof e.fetchedAt === 'number') {
+        out[k] = { personaname: e.personaname, avatarfull: typeof e.avatarfull === 'string' ? e.avatarfull : '', fetchedAt: e.fetchedAt };
+      }
+    }
+    return out;
+  } catch { return {}; }
+}
+
+export function saveSteamIdentity(accountId: number, identity: SteamIdentity): void {
+  identityMemory.set(accountId, identity);
+  try {
+    const record = readIdentityRecord();
+    record[String(accountId)] = identity;
+    for (const [k, v] of Object.entries(record)) {
+      if (identity.fetchedAt - v.fetchedAt >= STEAM_IDENTITY_TTL_MS && k !== String(accountId)) delete record[k];
+    }
+    storage()?.setItem(STEAM_IDENTITY_STORAGE_KEY, JSON.stringify(record));
+  } catch { /* memoria de sesión */ }
+}
+
+export function readSteamIdentity(accountId: number, nowMs: number): SteamIdentity | null {
+  const candidates = [identityMemory.get(accountId), readIdentityRecord()[String(accountId)]]
+    .filter((v): v is SteamIdentity => !!v && typeof v.fetchedAt === 'number');
+  if (!candidates.length) return null;
+  const latest = candidates.reduce((a, b) => (b.fetchedAt > a.fetchedAt ? b : a));
+  return nowMs - latest.fetchedAt < STEAM_IDENTITY_TTL_MS ? latest : null;
 }
 
 // ─── Avatares pro de Buscar, con caducidad ──────────────────────────────────
