@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Skull, Trophy, Calendar, ChevronRight } from 'lucide-react';
+import { Skull, Trophy, ChevronRight } from 'lucide-react';
 import { getHeroes } from '../../api/opendota';
 import type { HeroStats } from '../../api/types';
 import HeroIcon from '../common/HeroIcon';
@@ -119,70 +119,80 @@ export const NemesisAndPrey: React.FC<NemesisAndPreyProps> = ({ accountId }) => 
 
   return (
     <div className="df-card rounded-2xl shadow-xl overflow-hidden">
-      {/* Header */}
-      <div className="px-5 pt-5 pb-4 border-b border-[#D6AD55]/14">
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div>
-            <h2 className="text-base font-black text-white tracking-tight">
+      {/* Cabecera nueva (negro puro Glass): título limpio, pills de la
+          casa con activa dorada y periodo en píldoras. Sin cajas marrones,
+          sin bordes dorados, sin filtro corredizo. */}
+      <div className="px-4 pt-4 pb-3 border-b border-white/[0.06]">
+        <div className="flex items-center gap-3">
+          <span
+            aria-hidden="true"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/[0.09] bg-white/[0.04] text-[#D6AD55] shadow-[inset_0_1px_0_rgba(255,255,255,0.10)]"
+          >
+            {isNemesis ? <Skull className="h-[18px] w-[18px]" /> : <Trophy className="h-[18px] w-[18px]" />}
+          </span>
+          <div className="min-w-0">
+            <h2 className="truncate text-lg font-extrabold leading-tight tracking-tight text-white">
               {isNemesis ? 'Tus némesis' : 'Tus víctimas'}
             </h2>
-            <p className="text-[11px] text-slate-400 mt-0.5">
-              Últimos {range === 'all' ? 'todos los tiempos' : `${range} días`}
-              {' · héroes contra los que '}
-              {isNemesis ? 'más pierdes' : 'más ganas'}
+            <p className="mt-0.5 text-[11px] leading-tight text-white/45">
+              {isNemesis ? 'Héroes contra los que más pierdes' : 'Héroes contra los que más ganas'}
+              {' · '}
+              {range === 'all' ? 'todo tu historial' : `últimos ${range} días`}
             </p>
-          </div>
-
-          {/* Controls */}
-          <div className="flex items-center gap-2 flex-wrap">
-
-            {/* Time range */}
-            <div className="flex items-center gap-0.5 bg-[#0d0b09] p-1 rounded-xl border border-[#D6AD55]/18">
-              <Calendar className="w-3.5 h-3.5 text-slate-400 mx-1.5" />
-              {TIME_RANGES.map((r) => (
-                <button
-                  key={String(r.value)}
-                  type="button"
-                  onClick={() => setRange(r.value)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
-                    range === r.value
-                      ? 'bg-amber-500 text-slate-950 font-black shadow-sm'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  {r.label}
-                </button>
-              ))}
-            </div>
           </div>
         </div>
 
-        {/* Tab switcher */}
-        <div className="flex gap-1 mt-4 bg-[#0d0b09] p-1 rounded-xl border border-[#D6AD55]/18 w-fit">
-          <button
-            type="button"
-            onClick={() => setActiveTab('nemesis')}
-            className={`flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${
-              activeTab === 'nemesis'
-                ? 'bg-rose-600 text-white shadow-sm'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <Skull className="w-3.5 h-3.5" />
-            Némesis
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('prey')}
-            className={`flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${
-              activeTab === 'prey'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <Trophy className="w-3.5 h-3.5" />
-            Víctimas
-          </button>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {/* Némesis / Víctimas */}
+          <div className="flex items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.03] p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]" role="tablist" aria-label="Némesis o víctimas">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'nemesis'}
+              onClick={() => setActiveTab('nemesis')}
+              className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                activeTab === 'nemesis'
+                  ? 'bg-gradient-to-b from-[#f0d48a] to-[#d6ad55] text-[#1a1408] shadow-[inset_0_1px_0_rgba(255,255,255,0.55)]'
+                  : 'text-white/55 hover:text-white'
+              }`}
+            >
+              <Skull className="h-3.5 w-3.5" />
+              Némesis
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'prey'}
+              onClick={() => setActiveTab('prey')}
+              className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                activeTab === 'prey'
+                  ? 'bg-gradient-to-b from-[#f0d48a] to-[#d6ad55] text-[#1a1408] shadow-[inset_0_1px_0_rgba(255,255,255,0.55)]'
+                  : 'text-white/55 hover:text-white'
+              }`}
+            >
+              <Trophy className="h-3.5 w-3.5" />
+              Víctimas
+            </button>
+          </div>
+
+          {/* Periodo */}
+          <div className="flex items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.03] p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]" aria-label="Periodo">
+            {TIME_RANGES.map((r) => (
+              <button
+                key={String(r.value)}
+                type="button"
+                aria-pressed={range === r.value}
+                onClick={() => setRange(r.value)}
+                className={`rounded-full px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                  range === r.value
+                    ? 'bg-gradient-to-b from-[#f0d48a] to-[#d6ad55] font-black text-[#1a1408] shadow-[inset_0_1px_0_rgba(255,255,255,0.55)]'
+                    : 'text-white/55 hover:text-white'
+                }`}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -210,7 +220,7 @@ export const NemesisAndPrey: React.FC<NemesisAndPreyProps> = ({ accountId }) => 
                 {/* Hero row */}
                 <div className="flex items-center gap-4">
                   {/* Large hero portrait */}
-                  <div className="relative w-16 h-16 rounded-xl overflow-hidden flex-shrink-0 bg-slate-800 border border-[#D6AD55]/18 shadow-lg">
+                  <div className="relative w-16 h-16 rounded-xl overflow-hidden flex-shrink-0 bg-slate-800 border border-white/[0.09] shadow-lg">
                     {imgUrl ? (
                       <img
                         src={imgUrl}
@@ -256,8 +266,8 @@ export const NemesisAndPrey: React.FC<NemesisAndPreyProps> = ({ accountId }) => 
                           : null;
 
                         return (
-                          <div key={cid} className="flex items-center gap-2 bg-[#14100c] border border-[#D6AD55]/15 rounded-xl px-2.5 py-2">
-                            <div className="w-9 h-9 rounded-lg overflow-hidden flex-shrink-0 bg-slate-800 border border-[#D6AD55]/22">
+                          <div key={cid} className="flex items-center gap-2 bg-white/[0.03] border border-white/[0.08] rounded-2xl px-2.5 py-2">
+                            <div className="w-9 h-9 rounded-lg overflow-hidden flex-shrink-0 bg-slate-800 border border-white/[0.10]">
                               {cImgUrl || cIconUrl ? (
                                 <img
                                   src={cImgUrl || cIconUrl}
@@ -298,11 +308,11 @@ export const NemesisAndPrey: React.FC<NemesisAndPreyProps> = ({ accountId }) => 
       )}
 
       {/* Footer CTA */}
-      <div className="px-5 py-3 border-t border-[#D6AD55]/14 bg-[#14100c]/60">
+      <div className="px-4 py-3 border-t border-white/[0.06]">
         <button
           type="button"
           onClick={() => navigate('/guides')}
-          className="w-full flex items-center justify-between text-sm font-bold text-amber-400 hover:text-amber-300 transition py-0.5"
+          className="w-full flex items-center justify-between text-sm font-bold text-[#D6AD55] hover:text-[#ecca7d] transition py-0.5"
         >
           <span>
             {isNemesis ? 'Cómo lidiar con estos héroes' : 'Héroes que sigues dominando'}
