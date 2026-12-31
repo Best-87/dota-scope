@@ -32,7 +32,7 @@ export type OtaStatus =
   | { state: 'idle'; currentVersion: string }
   | { state: 'checking'; currentVersion: string }
   | { state: 'up-to-date'; currentVersion: string }
-  | { state: 'available'; currentVersion: string; version: string; latest: OtaLatest }
+  | { state: 'available'; currentVersion: string; version: string; latest: OtaLatest; dismissed?: boolean }
   | { state: 'downloading'; currentVersion: string; version: string; latest?: OtaLatest }
   | { state: 'ready'; currentVersion: string; version: string }
   | { state: 'error'; currentVersion: string; message: string };
@@ -152,7 +152,11 @@ export async function checkForOtaUpdate(manual = false): Promise<OtaStatus> {
       }
       try {
         const dismissed = JSON.parse(localStorage.getItem(DISMISSED_KEY) || 'null');
-        if (!manual && dismissed?.version === latest.version && Date.now() - dismissed.at < DISMISS_MS) return status;
+        if (!manual && dismissed?.version === latest.version && Date.now() - dismissed.at < DISMISS_MS) {
+          // «Más tarde» silencia el aviso, pero el botón Actualizar queda visible.
+          setStatus({ state: 'available', currentVersion: APP_VERSION, version: latest.version, latest, dismissed: true });
+          return status;
+        }
       } catch { /* ignore */ }
       setStatus({ state: 'available', currentVersion: APP_VERSION, version: latest.version, latest });
     } catch { /* sin red: silencio en web */ }
@@ -186,7 +190,7 @@ export async function checkForOtaUpdate(manual = false): Promise<OtaStatus> {
     try {
       const dismissed = JSON.parse(localStorage.getItem(DISMISSED_KEY) || 'null');
       if (!manual && dismissed?.version === latest.version && Date.now() - dismissed.at < DISMISS_MS) {
-        setStatus({ state: 'idle', currentVersion: current });
+        setStatus({ state: 'available', currentVersion: current, version: latest.version, latest, dismissed: true });
         return status;
       }
     } catch { /* ignore */ }
@@ -245,5 +249,6 @@ export async function applyOtaUpdate(): Promise<void> {
 export function dismissOtaUpdate(): void {
   if (status.state !== 'available') return;
   try { localStorage.setItem(DISMISSED_KEY, JSON.stringify({ version: status.version, at: Date.now() })); } catch { /* ignore */ }
-  setStatus({ state: 'idle', currentVersion: status.currentVersion });
+  // Posponer no esconde el botón: queda visible en la cabecera y en Más.
+  setStatus({ ...status, dismissed: true });
 }
