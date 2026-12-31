@@ -6,7 +6,7 @@ import { registerOverlayClose } from '../../utils/overlayBack';
 import { PENDING_ROUTE_KEY } from '../../utils/notificationTap';
 
 /**
- * Tarjeta de cierre 2026 al abrir la app: en cada apertura,
+ * Tarjeta de cierre 2026 solo en apertura fría de la app,
  * Glass negro acorde al tema. No bloquea el tap de una notificación: si
  * hay una ruta de partida pendiente, no se muestra en esta apertura (y
  * no se marca vista, sale en la próxima). Atrás cierra, como Más.
@@ -14,8 +14,9 @@ import { PENDING_ROUTE_KEY } from '../../utils/notificationTap';
 const NewYearCardModal: React.FC = () => {
   const [open, setOpen] = React.useState(false);
 
-  // Cada apertura: al montar (fría) y al volver a primer plano tras
-  // estar en segundo plano. Solo un tap de partida fresco la aplaza.
+  // Solo montaje inicial (apertura fría): volver de segundo plano o
+  // desbloquear el teléfono NO la vuelve a mostrar. Solo un tap de
+  // partida fresco la aplaza a la próxima apertura fría.
   React.useEffect(() => {
     const maybeShow = () => {
       const now = new Date();
@@ -27,13 +28,7 @@ const NewYearCardModal: React.FC = () => {
       setOpen(true);
     };
     const t = setTimeout(maybeShow, 300);
-    let wasHidden = false;
-    const onVisibility = () => {
-      if (document.visibilityState === 'hidden') wasHidden = true;
-      else if (wasHidden) { wasHidden = false; maybeShow(); }
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => { clearTimeout(t); document.removeEventListener('visibilitychange', onVisibility); };
+    return () => clearTimeout(t);
   }, []);
 
   const close = React.useCallback(() => setOpen(false), []);

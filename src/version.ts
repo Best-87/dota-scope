@@ -1,5 +1,5 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.78';
+export const APP_VERSION = '1.8.79';
 export const APP_CHANGELOG: string[] = [
   '[Ambas] La tarjeta de cierre 2026 ahora se ve de verdad y aparece en cada apertura de la app durante los días de fin de año: la foto salía rota y al cerrarla quedaba marcada como vista para siempre. Se cierra con el botón, tocando fuera o con atrás, y no bloquea el aviso de partida nueva.',
   '[Ambas] ¡Feliz Año Nuevo! Al abrir la app aparece la tarjeta de cierre 2026 de DotaScope y Cuba Libre GG, una sola vez por dispositivo durante los días de fin de año. Se cierra con el botón, tocando fuera o con atrás, y no bloquea el aviso de partida nueva.',
