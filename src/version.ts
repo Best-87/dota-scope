@@ -1,6 +1,7 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.79';
+export const APP_VERSION = '1.8.80';
 export const APP_CHANGELOG: string[] = [
+  '[Android] Tocar la notificación de partida nueva ahora abre la app y esa partida: el aviso llevaba una acción de toque heredada de Cordova que ninguna pantalla de la app declaraba, así que el toque no resolvía a nada. Los avisos nuevos abren incluso con la APK anterior; instala la APK nueva para que también abran los avisos ya entregados en tu barra.',
   '[Ambas] La tarjeta de cierre 2026 ahora se ve de verdad y aparece en cada apertura de la app durante los días de fin de año: la foto salía rota y al cerrarla quedaba marcada como vista para siempre. Se cierra con el botón, tocando fuera o con atrás, y no bloquea el aviso de partida nueva.',
   '[Ambas] ¡Feliz Año Nuevo! Al abrir la app aparece la tarjeta de cierre 2026 de DotaScope y Cuba Libre GG, una sola vez por dispositivo durante los días de fin de año. Se cierra con el botón, tocando fuera o con atrás, y no bloquea el aviso de partida nueva.',
   '[Ambas] Nombre de Steam nuevo sin insistir: si OpenDota aún no propagó tu cambio de nombre o foto (o su refresco está limitado), al tocar Refrescar la app lee tu identidad pública de Steam y la aplica en header, Perfil, historial y panel de jugadores en el mismo momento.',
