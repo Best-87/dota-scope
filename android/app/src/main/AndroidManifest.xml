@@ -22,6 +22,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Compatibilidad: avisos FCM ya entregados con click_action
+                 FCM_PLUGIN_ACTIVITY (acción Cordova) deben abrir la app;
+                 los avisos nuevos ya no llevan click_action. -->
+            <intent-filter>
+                <action android:name="FCM_PLUGIN_ACTIVITY" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+
             <!-- Deep link de vuelta del login de Steam: dotascope://auth -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

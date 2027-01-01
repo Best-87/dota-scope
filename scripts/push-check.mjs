@@ -105,7 +105,7 @@ async function sendPush(accessToken, devices, title, body, data, firestoreToken 
             token: device.token,
             notification: { title, body },
             data,
-            android: { priority: 'high', ttl: '86400s', collapse_key: data.tag || 'dotascope', notification: { icon: 'ic_stat_icon', color: '#D6AD55', channel_id: device.channelId || 'dotascope_alerts_v4', tag: data.tag || 'dotascope', ...(device.channelId && device.channelId !== 'dotascope_alerts_v4' ? {} : { sound: 'dotascope_marimba' }), default_vibrate_timings: true, visibility: 'PUBLIC', click_action: 'FCM_PLUGIN_ACTIVITY' } },
+            android: { priority: 'high', ttl: '86400s', collapse_key: data.tag || 'dotascope', notification: { icon: 'ic_stat_icon', color: '#D6AD55', channel_id: device.channelId || 'dotascope_alerts_v4', tag: data.tag || 'dotascope', ...(device.channelId && device.channelId !== 'dotascope_alerts_v4' ? {} : { sound: 'dotascope_marimba' }), default_vibrate_timings: true, visibility: 'PUBLIC' } },
           },
         }),
       }

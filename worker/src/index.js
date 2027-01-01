@@ -113,6 +113,19 @@ export function dedupeDevicesByToken(devices) {
   for (const d of sorted) if (!byToken.has(d.token)) byToken.set(d.token, d);
   return [...byToken.values()];
 }
+/**
+ * Notificación Android del payload FCM. SIN click_action a propósito:
+ * 'FCM_PLUGIN_ACTIVITY' es la acción del plugin Cordova; en Capacitor
+ * ninguna activity la declaraba y el tap no resolvía a nada (ni abría la
+ * app, reportado 2027-01-01). Sin click_action, FCM abre la activity
+ * launcher y copia data a los extras, donde NotificationTapPlugin y el
+ * listener JS ya capturan matchId/accountId/route.
+ */
+export function buildFcmAndroidNotification(device, data) {
+  return { icon: 'ic_stat_icon', color: '#D6AD55', channel_id: device.channelId || 'dotascope_alerts_v4',
+    tag: data.tag || 'dotascope', ...(device.channelId && device.channelId !== 'dotascope_alerts_v4' ? {} : { sound: 'dotascope_marimba' }),
+    default_vibrate_timings: true, visibility: 'PUBLIC' };
+}
 async function sendPush(sa, token, devices, title, body, data, fsToken = null, allDevices = devices) {
   const uniqueDevices = dedupeDevicesByToken(devices);
   for (const device of uniqueDevices) {
@@ -124,9 +137,7 @@ async function sendPush(sa, token, devices, title, body, data, fsToken = null, a
         notification: { title, body },
         data,
         android: { priority: 'high', ttl: '86400s', collapse_key: data.tag || 'dotascope',
-          notification: { icon: 'ic_stat_icon', color: '#D6AD55', channel_id: device.channelId || 'dotascope_alerts_v4',
-            tag: data.tag || 'dotascope', ...(device.channelId && device.channelId !== 'dotascope_alerts_v4' ? {} : { sound: 'dotascope_marimba' }), default_vibrate_timings: true,
-            visibility: 'PUBLIC', click_action: 'FCM_PLUGIN_ACTIVITY' } },
+          notification: buildFcmAndroidNotification(device, data) },
       } }),
     });
     if (res.ok) {
