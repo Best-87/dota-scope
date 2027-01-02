@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useConstants } from '../../hooks/useConstants';
 import { getItemImageUrl } from '../../utils/constants';
+import { useNavigate } from 'react-router-dom';
+import { itemCardPath } from '../../utils/heroCard';
 
 interface ItemIconProps {
   itemId?: number | null;
@@ -16,6 +18,7 @@ export const ItemIcon: React.FC<ItemIconProps> = ({
   className = '',
 }) => {
   const { items, getItemName } = useConstants();
+  const navigate = useNavigate();
   const [hasError, setHasError] = useState(false);
 
   // If no item ID or key provided or empty slot (0)
@@ -31,15 +34,12 @@ export const ItemIcon: React.FC<ItemIconProps> = ({
   // Lookup item in items dictionary
   let itemData: any = null;
   let keyString = itemKey || (itemId ? String(itemId) : '');
-
+  let resolvedKey = itemKey || '';
   if (itemKey && items[itemKey]) {
     itemData = items[itemKey];
   } else if (itemId) {
-    for (const it of Object.values(items)) {
-      if ((it as any).id === itemId) {
-        itemData = it;
-        break;
-      }
+    for (const [k, it] of Object.entries(items)) {
+      if ((it as any).id === itemId) { itemData = it; resolvedKey = k; break; }
     }
   }
 
@@ -54,8 +54,10 @@ export const ItemIcon: React.FC<ItemIconProps> = ({
   }[size];
 
   return (
-    <div
-      className={`${sizeClasses} relative rounded overflow-hidden bg-slate-900 border border-slate-700/80 flex items-center justify-center shadow-sm ${className}`}
+    <div role="link" tabIndex={0} aria-label={`Ver tarjeta de ${displayName}`}
+      onClick={(e)=>{if(resolvedKey){e.stopPropagation();navigate(itemCardPath(resolvedKey));}}}
+      onKeyDown={(e)=>{if(e.key==='Enter'&&resolvedKey){e.stopPropagation();navigate(itemCardPath(resolvedKey));}}}
+      className={`${sizeClasses} relative rounded overflow-hidden bg-slate-900 border border-slate-700/80 flex items-center justify-center shadow-sm cursor-pointer ${className}`}
       title={displayName}
     >
       {iconUrl && !hasError ? (
