@@ -1,0 +1,43 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diagnóstico Táctico v2 · Preview</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#000;color:#F4F0E8;font-family:system-ui,sans-serif;padding:14px;max-width:760px;margin:auto}
+.card{background:rgba(255,255,255,.045);border:1px solid rgba(214,173,85,.35);border-radius:22px;padding:16px;margin:12px 0;backdrop-filter:blur(8px)}
+.chip{display:inline-block;padding:5px 10px;border-radius:999px;border:1px solid rgba(214,173,85,.5);color:#ECCA7D;font-size:12px;font-weight:700;margin:2px}
+.gold{background:#D6AD55;color:#000;border-color:#D6AD55}.muted{color:#A6A09A;font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;text-align:center}.idx{background:#0d0b09;border:1px solid rgba(214,173,85,.25);border-radius:14px;padding:8px}
+.bar{height:6px;background:rgba(255,255,255,.12);border-radius:99px;margin-top:5px}.fill{height:100%;background:#D6AD55;border-radius:99px}
+.row{display:flex;justify-content:space-between;font-size:13px;margin-top:10px}.vs{display:flex;gap:4px;margin-top:3px}.a{height:8px;background:#D6AD55;border-radius:99px}.b{height:8px;background:rgba(248,113,113,.75);border-radius:99px}
+button{padding:8px 14px;border-radius:999px;border:1px solid rgba(214,173,85,.5);background:transparent;color:#ECCA7D;font-weight:800}button.on{background:#D6AD55;color:#000}
+h1{font-size:24px;margin:6px 0}h2{font-size:16px;margin:0 0 8px}
+</style></head><body>
+<span class="chip gold">Nuevo · Preview, no producción</span>
+<h1>Diagnóstico Táctico v2</h1>
+<p class="muted">Ejemplo con los datos de tu captura: ganaron líneas y visión, perdieron por objetivos.</p>
+<div class="card">
+<span class="chip">OpenDota · parseada</span><span class="chip">STRATZ · posición real</span><span class="chip">Hecho ≠ hipótesis</span>
+<h2 style="margin-top:12px">Ventaja de oro por minuto</h2>
+<svg viewBox="0 0 700 220" width="100%" role="img" aria-label="Gráfico de ventaja de oro">
+<line x1="40" y1="110" x2="680" y2="110" stroke="#D6AD55" stroke-dasharray="5 5"/>
+<polyline fill="rgba(214,173,85,.20)" stroke="#D6AD55" stroke-width="3" points="40,110 120,88 200,72 280,64 360,70 440,78 520,92 560,150 620,178 680,196 680,110 40,110"/>
+<line x1="560" y1="20" x2="560" y2="200" stroke="#f87171"/><text x="520" y="16" fill="#f87171" font-size="13" font-weight="700">quiebre min 31 · −9.553</text>
+<text x="40" y="214" fill="#A6A09A" font-size="12">min 0</text><text x="640" y="214" fill="#A6A09A" font-size="12">final</text></svg>
+<p class="muted"><b style="color:#F4F0E8">Hecho:</b> caída de 9.553 oro entre min 28–31. <b style="color:#F4F0E8">Hipótesis:</b> pelea, Roshan o torres; la serie de oro no confirma la causa.</p>
+</div>
+<div class="card"><h2>Índices del equipo</h2><div class="grid" id="idx"></div>
+<div id="rows"></div><p class="muted">Dorado: tu equipo · Rojo: rival · Fuente OpenDota parseada.</p></div>
+<div class="card"><h2>Plan de Acción del Coach</h2>
+<button class="on" onclick="coach(this,'BOT AI: convertir ventaja en torres. Dato: 3.029 vs 23.910 daño a estructuras. Acción: tras ganar pelea, torre antes que farmear.')">BOT AI</button>
+<button onclick="coach(this,'Pollinations: prompt compacto anti-422, arrays cortos y reintento si corta el JSON.')">Pollinations</button>
+<button onclick="coach(this,'Gemini: con tu clave personal.')">Gemini</button>
+<p id="coach" style="font-size:14px;line-height:1.5"></p></div>
+<div class="card"><h2>Pollinations 422, explicado</h2>
+<p style="font-size:14px;line-height:1.55">La API gratuita corta la respuesta JSON a <b>1.500 tokens</b> y devuelve <b>422</b> si queda truncada. Nuestro prompt pedía arrays largos. Corrección en preview: prompt compacto, salida breve, reintento más corto ante 422 y mensajes claros para 402 (límite diario) y 413 (prompt largo).</p></div>
+<script>
+const idx=[['Líneas',86],['Visión',91],['Economía',40],['Peleas',55],['Objetivos',20]];
+document.getElementById('idx').innerHTML=idx.map(([l,v])=>`<div class="idx"><div class="muted">${l}</div><b style="font-size:18px">${v}</b><div class="bar"><div class="fill" style="width:${v}%"></div></div></div>`).join('');
+const rows=[['Daño a torres',3029,23910],['Observer wards',11,12],['Denies en línea',41,24]];
+document.getElementById('rows').innerHTML=rows.map(([l,a,b])=>{const m=Math.max(a,b);return `<div class="row"><b>${l}</b><span class="muted">${a.toLocaleString()} vs ${b.toLocaleString()} rival</span></div><div class="vs"><div class="a" style="width:${a/m*50}%"></div><div class="b" style="width:${b/m*50}%"></div></div>`}).join('');
+function coach(btn,text){document.querySelectorAll('button').forEach(b=>b.classList.remove('on'));btn.classList.add('on');document.getElementById('coach').textContent=text;}
+coach(document.querySelector('button'),'BOT AI: convertir ventaja en torres. Dato: 3.029 vs 23.910 daño a estructuras. Acción: tras ganar pelea, torre antes que farmear.');
+</script></body></html>
