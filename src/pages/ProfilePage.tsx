@@ -41,6 +41,7 @@ const ProfileHistoryTab = React.lazy(() => import('../components/profile/Profile
 const AnalysisPage = React.lazy(() => import('./AnalysisPage'));
 import { useConstants } from '../hooks/useConstants';
 import { heroPositionLabel } from '../utils/positionDetector';
+import { StratzPositionCard } from '../components/profile/StratzPositionCard';
 import { aggregatePeriod } from '../utils/last7Days';
 import { prewarmMatchCard, shareMatchCard, type MatchCardData } from '../utils/shareMatchCard';
 import { isNativeApp } from '../native/push';
@@ -454,6 +455,8 @@ export const ProfilePage: React.FC = () => {
               </div>
             );
           })()}
+
+          <StratzPositionCard accountId={accountId} getHeroName={getHeroName} />
 
           {/* Tus héroes más jugados */}
           {(
