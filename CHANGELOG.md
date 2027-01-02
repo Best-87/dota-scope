@@ -4,6 +4,10 @@ Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más r
 
 **Plataforma de cada nota (obligatorio):** `[Web]` = solo navegador/PWA (PC y móvil web), `[Android]` = solo APK Android (incluye push/servidor para la APK), `[Ambas]` = Web y Android. Toda nota nueva debe empezar con una de estas tres etiquetas; si un cambio mezcla plataformas, se divide en notas separadas.
 
+## 1.8.89 — 2027-01-02
+
+- [Web] Héroes más jugados en PC corregidos: en Perfil la tarjeta ocupaba todo el ancho con solo 96px de alto y el retrato salía como franja recortada; ahora en desktop se muestra el render completo del héroe (object-contain, alto 224px, fondo radial dorado Glass, fallback al retrato si el render falla) y la tarjeta es clickeable a la tarjeta del héroe. En Mis Héroes el retrato pasa a aspecto 16:9 en desktop con encuadre centrado en la cara, degradado solo inferior y tarjeta clickeable. Móvil sin cambios.
+
 ## 1.8.88 — 2027-01-02
 
 - [Ambas] Gráfico de últimos días corregido: barras con ancho y alto máximos proporcionales en PC y móvil, días sin partidas como línea fina discreta.

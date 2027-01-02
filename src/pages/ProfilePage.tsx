@@ -34,6 +34,7 @@ import {
   resolveHeroFullBodyUrl,
 } from '../utils/formatting';
 import HeroIcon from '../components/common/HeroIcon';
+import { heroCardPath } from '../utils/heroCard';
 import { MobileTabSelect } from '../components/common/CustomSelect';
 import Loading from '../components/common/Loading';
 const NemesisAndPrey = React.lazy(() => import('../components/dashboard/NemesisAndPrey'));
@@ -481,17 +482,21 @@ export const ProfilePage: React.FC = () => {
                     .map((h) => {
                       const wr = h.games > 0 ? ((h.win / h.games) * 100).toFixed(1) : '0.0';
                       const art = resolveHeroPortraitUrl(heroes, h.hero_id);
+                      const fullBody = resolveHeroFullBodyUrl(heroes, h.hero_id);
                       return (
-                        <div key={h.hero_id} className="text-center min-w-0">
-                          <div className="relative h-16 lg:h-24 rounded-lg overflow-hidden border border-[#D6AD55]/30 bg-[#0d0b09]">
+                        <div key={h.hero_id} role="link" tabIndex={0} aria-label={`Ver tarjeta de ${getHeroName(h.hero_id)}`} onClick={() => navigate(heroCardPath(h.hero_id))} onKeyDown={(e) => { if (e.key === 'Enter') navigate(heroCardPath(h.hero_id)); }} className="text-center min-w-0 cursor-pointer group">
+                          <div className="relative h-16 lg:h-56 rounded-lg overflow-hidden border border-[#D6AD55]/30 bg-[radial-gradient(circle_at_50%_85%,rgba(214,173,85,0.28),transparent_65%),linear-gradient(180deg,#1a140d,#0d0b09)]">
                             {art ? (
-                              <img src={art} alt={getHeroName(h.hero_id)} className="w-full h-full object-cover object-top" loading="lazy" decoding="async" />
+                              <img src={art} alt={getHeroName(h.hero_id)} className="w-full h-full object-cover object-[center_15%] lg:hidden" loading="lazy" decoding="async" />
+                            ) : null}
+                            {fullBody || art ? (
+                              <img src={fullBody || art} alt={getHeroName(h.hero_id)} onError={(e) => { if (art && e.currentTarget.src !== art) { e.currentTarget.src = art; e.currentTarget.className = 'hidden lg:block w-full h-full object-cover object-[center_15%]'; } }} className="hidden lg:block w-full h-full object-contain object-bottom drop-shadow-[0_10px_18px_rgba(0,0,0,0.85)] group-hover:scale-[1.03] transition-transform duration-300" loading="lazy" decoding="async" />
                             ) : (
                               <div className="w-full h-full flex items-center justify-center">
                                 <HeroIcon heroId={h.hero_id} size="lg" />
                               </div>
                             )}
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+                            <div className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-black/50 to-transparent pointer-events-none" />
                           </div>
                           <div className="text-[11px] font-bold text-[#F4F0E8] truncate mt-1.5">{getHeroName(h.hero_id)}</div>
                           <div className={`text-sm font-black font-mono ${Number(wr) >= 50 ? 'text-emerald-400' : 'text-rose-400'}`}>{wr}%</div>

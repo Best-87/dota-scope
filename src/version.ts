@@ -1,6 +1,7 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.88';
+export const APP_VERSION = '1.8.89';
 export const APP_CHANGELOG: string[] = [
+  '[Web] En PC tus héroes más jugados ahora se ven de verdad: la tarjeta de Perfil muestra el héroe completo en grande en vez de una franja recortada, y en Mis Héroes el retrato respeta su proporción 16:9 sin recortes raros. Tocar cualquier tarjeta abre la tarjeta del héroe. En móvil todo sigue igual.',
   '[Ambas] Interfaz más limpia: fuera las explicaciones técnicas y de fuentes; quedan solo tus datos, posiciones y resultados.',
   '[Ambas] Todo clickeable como en el prototipo, con el diseño de DotaScope: tocar cualquier héroe abre su tarjeta (historia oficial en español, explicación, habilidades, talentos, matchups clickeables, builds por fase con muestra declarada e ítems clickeables, tu historial y tu posición/bracket STRATZ) y tocar cualquier ítem abre su detalle con componentes y «se usa en» clickeables y volver paso a paso. Enciclopedia buscable como siempre.',
   '[Ambas] Némesis, víctimas y sinergias calculados con STRATZ: con tu token, la tarjeta usa tus partidas STRATZ en vivo (posición real 1–5 de cada héroe y tuya, bracket STRATZ, tu héroe en el cruce, muestra y V–D declarados) y suma la pestaña Sinergias con aliados. Sin token o sin muestra, OpenDota como siempre y N/D honesto.',
