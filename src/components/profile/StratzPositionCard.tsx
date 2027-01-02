@@ -51,7 +51,7 @@ export const StratzPositionCard: React.FC<{
         setLive(data);
         setError('');
       } catch (e) {
-        setError(e instanceof StratzLiveError ? e.message : 'STRATZ no respondió; muestro el último dato guardado');
+        setError('No se pudo actualizar.');
       } finally {
         setLoading(false);
       }
@@ -81,19 +81,18 @@ export const StratzPositionCard: React.FC<{
     if (hasToken) {
       return (
         <section className="order-4 df-card rounded-2xl p-3 lg:p-5 shadow-xl space-y-1.5">
-          <h2 className="df-section-title">Posición real · STRATZ</h2>
+          <h2 className="df-section-title">Posición real</h2>
           <p className="text-xs text-[#A6A09A]">
-            {loading ? 'Consultando STRATZ en vivo desde tu dispositivo…' : error || 'STRATZ aún no trae partidas con posición para esta cuenta.'}
+            {loading ? 'Cargando…' : 'Sin partidas recientes.'}
           </p>
         </section>
       );
     }
     return (
       <section className="order-4 df-card rounded-2xl p-3 lg:p-5 shadow-xl space-y-1.5">
-        <h2 className="df-section-title">Posición real · STRATZ</h2>
+        <h2 className="df-section-title">Posición real</h2>
         <p className="text-xs text-[#A6A09A]">
-          Actívalo en Más → «STRATZ en vivo · tu token» con tu token gratuito de stratz.com/api
-          y tu rol 1–5 y línea se actualizan solos, sin inferir.
+          Actívalo en Más → «STRATZ · tu token».
         </p>
       </section>
     );
@@ -110,10 +109,10 @@ export const StratzPositionCard: React.FC<{
   return (
     <section className="order-4 df-card rounded-2xl p-3 lg:p-5 shadow-xl space-y-2.5 lg:space-y-3">
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <h2 className="df-section-title">Posición real · STRATZ</h2>
+        <h2 className="df-section-title">Posición real</h2>
         <span className="flex items-center gap-1.5">
           <span className={`text-[10px] font-bold uppercase tracking-wider rounded-md px-1.5 py-0.5 border ${isLive ? 'text-emerald-300 border-emerald-400/40' : 'text-[#D6AD55] border-[#D6AD55]/30'}`}>
-            {isLive ? `En vivo · ${date}` : `Snapshot ${date}`}
+            {date}
           </span>
           {hasToken && (
             <button
@@ -128,11 +127,11 @@ export const StratzPositionCard: React.FC<{
         </span>
       </div>
       <p className="text-xs text-[#A6A09A]">
-        Últimas {matches.length} partidas con posición real 1–5 y línea, sin inferir.
+        Últimas {matches.length} partidas.
         {best ? ` Tu mejor rol: Pos ${best.position} ${POS_NAMES[best.position]} (${best.winrate}% en ${best.games}).` : ''}
-        {isLive && live?.guild ? ` Guild ${live.guild.name || ''}${live.guild.tag ? ` [${live.guild.tag}]` : ''}${live.guild.memberCount ? ` · ${live.guild.memberCount} miembros` : ''}${live.guild.rank ? ` · rango ${live.guild.rank}` : ''}.` : isLive && live?.guildId ? ` Guild STRATZ #${live.guildId}.` : ''}
+        {isLive && live?.guild ? ` Guild ${live.guild.name || ''}${live.guild.tag ? ` [${live.guild.tag}]` : ''}${live.guild.memberCount ? ` · ${live.guild.memberCount} miembros` : ''}${live.guild.rank ? ` · rango ${live.guild.rank}` : ''}.` : ''}
       </p>
-      {error && <p className="text-[11px] text-amber-300">{error}. Sigo mostrando el último dato guardado.</p>}
+      {error && <p className="text-[11px] text-amber-300">{error}</p>}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
         {positions.map((p) => (
           <div key={p.position} className="rounded-xl border border-white/[0.06] bg-[#0d0b09]/85 p-2.5">
@@ -157,11 +156,6 @@ export const StratzPositionCard: React.FC<{
           </span>
         ))}
       </div>
-      <p className="text-[11px] text-[#A6A09A]">
-        {isLive
-          ? 'Datos STRATZ en vivo con tu token personal, guardado solo en este dispositivo; caché de 6 h.'
-          : 'Datos STRATZ (snapshot fechado). Pega tu token en Más para verlo en vivo; sin token, la app usa la inferencia de OpenDota como siempre.'}
-      </p>
     </section>
   );
 };

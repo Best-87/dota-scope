@@ -104,7 +104,7 @@ export const LOBBY_TYPES: Record<number, string> = {
  * Common Dota 2 lane roles.
  */
 export const LANE_ROLES: Record<number, string> = {
-  0: 'Sin datos (No parseada)',
+  0: 'Sin datos',
   1: 'Safe Lane (Pos 1 / Pos 5)',
   2: 'Mid Lane (Pos 2)',
   3: 'Off Lane (Pos 3 / Pos 4)',

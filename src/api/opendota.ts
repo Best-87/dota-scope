@@ -535,17 +535,17 @@ function matchCacheKey(matchId: number): string {
 
 function buildFriendlyHttpMessage(status: number, statusText: string, apiErrorDetail?: string): string {
   if (status === 429) {
-    return 'Límite de peticiones de OpenDota alcanzado (429). Reintenta en unos segundos.';
+    return 'Demasiadas peticiones. Reintenta en unos segundos.';
   }
   if (status === 404) {
-    return 'No se encontró el recurso solicitado en OpenDota (404).';
+    return 'No encontrado.';
   }
   if (status >= 500) {
-    return `El servidor de OpenDota respondió con un error temporal (${status}). Reintenta en breve.`;
+    return `Error temporal (${status}). Reintenta en breve.`;
   }
   return apiErrorDetail
-    ? `OpenDota API (${status}): ${apiErrorDetail}`
-    : `Error en petición a OpenDota (${status} ${statusText}).`;
+    ? `Error (${status}): ${apiErrorDetail}`
+    : `Error (${status} ${statusText}).`;
 }
 
 type AttemptOutcome<T> =
@@ -575,8 +575,8 @@ async function executeSingleAttempt<T>(
     } catch (networkError) {
       const isAbort = networkError instanceof Error && networkError.name === 'AbortError';
       const friendly = isAbort
-        ? 'Tiempo de espera agotado al consultar OpenDota. Inténtalo de nuevo en unos segundos.'
-        : 'No se pudo conectar con OpenDota API. Verifica tu conexión a internet o reintenta más tarde.';
+        ? 'Tiempo de espera agotado. Inténtalo de nuevo.'
+        : 'Sin conexión. Verifica tu internet o reintenta más tarde.';
       return {
         ok: false as const, retryable: true as const, status: 0, retryAfterMs: null,
         error: new OpenDotaApiError(friendly, 0, isAbort ? 'TimeoutError' : 'NetworkError', url),
@@ -741,7 +741,7 @@ async function fetchWithRetry<T>(
         return cached.entry.data as T;
       }
       throw new OpenDotaApiError(
-        'Límite de peticiones de OpenDota alcanzado (429). Espera unos segundos antes de reintentar.',
+        'Demasiadas peticiones. Espera unos segundos.',
         429, 'Too Many Requests', url
       );
     }
@@ -835,7 +835,7 @@ async function runNetwork<T>(
     setServedMeta(key, { fetchedAt: fallbackEntry.fetchedAt, stale: true, source: 'offline-fallback' });
     return fallbackEntry.data as T;
   }
-  throw lastError ?? new OpenDotaApiError('Error en petición a OpenDota.', 0, 'NetworkError', url);
+  throw lastError ?? new OpenDotaApiError('Error de conexión.', 0, 'NetworkError', url);
 }
 
 // ─── TTL A1 por recurso ──────────────────────────────────────────────────────

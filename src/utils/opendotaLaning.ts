@@ -149,7 +149,7 @@ export function calculateLaningSummary(
   match: MatchDetail,
   roleOverrides?: TeamRoleOverrides,
   externalRoleOverrides?: TeamRoleOverrides,
-  externalSourceLabel = 'STRATZ'
+  externalSourceLabel = ''
 ): LaningSummary {
   const summaryMinute = Math.min(10, Math.floor(match.duration / 60));
   const players = match.players || [];

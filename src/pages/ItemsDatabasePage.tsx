@@ -1191,7 +1191,7 @@ export const ItemsDatabasePage: React.FC = () => {
         const fetchedAt = getServedMeta('constants:items')?.fetchedAt;
         setLastUpdated(fetchedAt ? new Date(fetchedAt) : new Date());
       } else {
-        throw new Error('Respuesta inválida de la API de OpenDota');
+        throw new Error('Respuesta inválida');
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Error desconocido al cargar objetos';
@@ -1465,7 +1465,7 @@ export const ItemsDatabasePage: React.FC = () => {
             onClick={() => loadItems(true)}
             disabled={loading}
             className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-gray-300 hover:text-white border border-slate-700 text-xs font-semibold transition active:scale-95 disabled:opacity-50"
-            title="Refrescar datos desde OpenDota API"
+            title="Refrescar"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-red-400' : ''}`} />
             <span>{loading ? 'Cargando...' : 'Actualizar'}</span>
@@ -1588,7 +1588,7 @@ export const ItemsDatabasePage: React.FC = () => {
           <div className="flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 flex-shrink-0" />
             <span>
-              Aviso: No se pudo conectar en tiempo real con OpenDota ({error}). Se está usando el
+              Sin conexión. Mostrando el
               catálogo local integrado sin interrupción.
             </span>
           </div>
@@ -2010,7 +2010,7 @@ export const ItemsDatabasePage: React.FC = () => {
 
             {/* Modal Footer */}
             <div className="px-5 py-3 bg-slate-950 border-t border-slate-800 flex items-center justify-between text-xs text-gray-500">
-              <span>ID del Objeto: {activeItem.id || 'N/D'}</span>
+              <span>ID del Objeto: {activeItem.id || '—'}</span>
               <button
                 onClick={handleCloseDetail}
                 className="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-gray-200 font-semibold transition"

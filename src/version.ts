@@ -1,6 +1,7 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.86';
+export const APP_VERSION = '1.8.87';
 export const APP_CHANGELOG: string[] = [
+  '[Ambas] Interfaz más limpia: fuera las explicaciones técnicas y de fuentes; quedan solo tus datos, posiciones y resultados.',
   '[Ambas] Todo clickeable como en el prototipo, con el diseño de DotaScope: tocar cualquier héroe abre su tarjeta (historia oficial en español, explicación, habilidades, talentos, matchups clickeables, builds por fase con muestra declarada e ítems clickeables, tu historial y tu posición/bracket STRATZ) y tocar cualquier ítem abre su detalle con componentes y «se usa en» clickeables y volver paso a paso. Enciclopedia buscable como siempre.',
   '[Ambas] Némesis, víctimas y sinergias calculados con STRATZ: con tu token, la tarjeta usa tus partidas STRATZ en vivo (posición real 1–5 de cada héroe y tuya, bracket STRATZ, tu héroe en el cruce, muestra y V–D declarados) y suma la pestaña Sinergias con aliados. Sin token o sin muestra, OpenDota como siempre y N/D honesto.',
   '[Ambas] STRATZ dentro del análisis de partida, sin cambiar el diseño: al abrir una partida, la posición real 1–5 y línea de STRATZ (en vivo con tu token, los 10 jugadores; snapshot, tu jugador) alimentan Marcador, Fase de Líneas, Auditoría Individual, Factores Tácticos e Ítems, cruzadas por match_id y con la cobertura declarada arriba. Tu ajuste manual sigue mandando y sin STRATZ todo queda con la inferencia OpenDota como siempre. Pollinations ya no da error 422: prompt compacto y reintento más corto.',

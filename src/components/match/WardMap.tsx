@@ -117,9 +117,9 @@ export const WardMap: React.FC<WardMapProps> = ({ match }) => {
     return (
       <div className="bg-slate-900/80 border border-slate-800/90 rounded-2xl p-6 text-center text-gray-500">
         <Eye className="w-8 h-8 mx-auto text-gray-600 mb-2" />
-        <p className="font-medium text-sm text-gray-400">No hay telemetría de visión para esta partida.</p>
+        <p className="font-medium text-sm text-gray-400">Sin mapa de visión en esta partida.</p>
         <p className="text-xs text-gray-500 mt-1">
-          La repetición debe estar parseada para mostrar el mapa de wards.
+          Analiza la repetición para verlo.
         </p>
       </div>
     );

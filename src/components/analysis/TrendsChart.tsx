@@ -231,7 +231,7 @@ export const TrendsChart: React.FC<TrendsChartProps> = ({ matches }) => {
             <br />
             <span className="text-slate-600">
               (El campo <span className="font-mono">average_rank</span> sólo aparece en partidas ranqueadas con
-              telemetría publicada)
+              datos publicados)
             </span>
           </div>
         ) : (
@@ -326,7 +326,7 @@ export const TrendsChart: React.FC<TrendsChartProps> = ({ matches }) => {
                 Derrota
               </span>
               <span className="ml-auto text-slate-600">
-                Puntos = rango promedio del lobby (OpenDota)
+                Puntos = rango promedio del lobby
               </span>
             </div>
           </>
@@ -384,25 +384,25 @@ export const TrendsChart: React.FC<TrendsChartProps> = ({ matches }) => {
                       : 'text-rose-400'
               }`}
             >
-              {periodSummary.winrate !== null ? `${periodSummary.winrate}%` : 'N/D'}
+              {periodSummary.winrate !== null ? `${periodSummary.winrate}%` : '—'}
             </div>
           </div>
           <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-3">
             <div className="text-gray-500 text-[11px]">GPM medio</div>
             <div className="text-lg font-black font-mono text-amber-300 mt-0.5">
-              {periodSummary.avgGpm !== null ? periodSummary.avgGpm : 'N/D'}
+              {periodSummary.avgGpm !== null ? periodSummary.avgGpm : '—'}
             </div>
           </div>
           <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-3">
             <div className="text-gray-500 text-[11px]">XPM medio</div>
             <div className="text-lg font-black font-mono text-sky-300 mt-0.5">
-              {periodSummary.avgXpm !== null ? periodSummary.avgXpm : 'N/D'}
+              {periodSummary.avgXpm !== null ? periodSummary.avgXpm : '—'}
             </div>
           </div>
           <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-3">
             <div className="text-gray-500 text-[11px]">KDA / Muertes</div>
             <div className="text-lg font-black font-mono text-white mt-0.5">
-              {periodSummary.avgKda !== null ? periodSummary.avgKda : 'N/D'}
+              {periodSummary.avgKda !== null ? periodSummary.avgKda : '—'}
             </div>
             <div className="text-[10px] font-mono text-gray-500">
               {periodSummary.avgDeaths !== null ? `${periodSummary.avgDeaths} muertes/p` : ''}
@@ -448,8 +448,8 @@ export const TrendsChart: React.FC<TrendsChartProps> = ({ matches }) => {
                           <div className="font-bold text-white">
                             {d.weekLabel} ({d.wins}V/{d.games}p · {d.winrate}%)
                           </div>
-                          <div className="text-amber-300">GPM medio: {d.avgGpm ?? 'N/D'}</div>
-                          <div className="text-sky-300">XPM medio: {d.avgXpm ?? 'N/D'}</div>
+                          <div className="text-amber-300">GPM medio: {d.avgGpm ?? '—'}</div>
+                          <div className="text-sky-300">XPM medio: {d.avgXpm ?? '—'}</div>
                           <div className="text-gray-300">KDA medio: {d.avgKda}</div>
                         </div>
                       );

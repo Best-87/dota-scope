@@ -159,7 +159,7 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
           void handleRequestParse(matchId);
         }}
         disabled={isBusy}
-        title="Solicitar parseo de replay a OpenDota"
+        title="Analizar repetición"
         className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-lg border transition-all ${
           status === 'error'
             ? 'bg-rose-500/15 border-rose-500/40 text-rose-300 hover:bg-rose-500/25'

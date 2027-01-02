@@ -223,7 +223,7 @@ export const ResourceRecommender: React.FC<ResourceRecommenderProps> = ({
               <p className="text-xs text-gray-400 mt-0.5">
                 {result?.provider
                   ? `Recursos seleccionados por ${result.provider} según lo ocurrido en esta partida`
-                  : 'Analizando telemetría para encontrar los videos y lecturas más efectivos...'}
+                  : 'Buscando videos y lecturas…'}
               </p>
             </div>
           </div>

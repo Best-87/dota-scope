@@ -202,7 +202,7 @@ export const PositionHeatmap: React.FC<PositionHeatmapProps> = ({
           Sin datos de posición disponibles para esta partida
         </p>
         <p className="text-xs text-slate-500 max-w-md mx-auto">
-          La telemetría de posicionamiento (<span className="font-mono">lane_pos</span>) solo está disponible en partidas completamente parseadas.
+          Sin mapa de posición en esta partida.
         </p>
       </div>
     );
@@ -260,7 +260,7 @@ export const PositionHeatmap: React.FC<PositionHeatmapProps> = ({
           <p className="text-xs text-slate-400 mt-0.5">
             Densidad de presencia durante la fase de líneas ·{' '}
             <span className="font-mono text-slate-300">
-              {totalTicks.toLocaleString('es-ES')} muestras registradas
+              {totalTicks.toLocaleString('es-ES')} registros
             </span>
           </p>
         </div>
@@ -341,7 +341,7 @@ export const PositionHeatmap: React.FC<PositionHeatmapProps> = ({
           <div className="bg-sky-500/5 border border-sky-500/20 rounded-xl p-3.5 flex items-start gap-2.5">
             <Info className="w-4 h-4 text-sky-400 flex-shrink-0 mt-0.5" />
             <p className="text-[11px] text-sky-300/80 leading-relaxed">
-              OpenDota registra <span className="font-mono">lane_pos</span> a partir de la repetición parseada durante la etapa temprana (aprox. primeros 10 minutos), útil para detectar rotaciones tardías o posicionamiento pasivo en línea.
+              Posición durante los primeros 10 minutos.
             </p>
           </div>
         </div>

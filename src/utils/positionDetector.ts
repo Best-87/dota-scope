@@ -271,7 +271,7 @@ export function detectTeamPositions(
       if (pos < 1 || pos > 5 || typeof playerSlot !== 'number') continue;
       const found = removePlayer(playerSlot);
       if (found) {
-        setAssigned(pos, found, 'high', 'Asignado manualmente por el usuario', true, false);
+        setAssigned(pos, found, 'high', 'Manual', true, false);
       }
     }
   }
@@ -283,7 +283,7 @@ export function detectTeamPositions(
       if (pos < 1 || pos > 5 || typeof playerSlot !== 'number' || assigned.has(pos)) continue;
       const found = removePlayer(playerSlot);
       if (found) {
-        setAssigned(pos, found, 'high', `Posición real ${externalEvidence.sourceLabel}, cruzada por match_id`, false, false);
+        setAssigned(pos, found, 'high', 'Posición real', false, false);
       }
     }
   }
@@ -334,7 +334,7 @@ export function detectTeamPositions(
           midCandidates.length > 1 && laneCoreScore(midCandidates[0]) > laneCoreScore(midCandidates[1]) * 1.25;
         const conf: PositionConfidence =
           (soloMid || clearLead) && (lh >= 15 || (picked.gold_per_min ?? 0) >= 350) ? 'high' : 'medium';
-        setAssigned(2, picked, conf, 'Carril central (Mid) confirmado por telemetría de línea', false, false);
+        setAssigned(2, picked, conf, 'Mid', false, false);
       }
     }
 
@@ -416,7 +416,7 @@ export function detectTeamPositions(
       const roamer = unassigned.find((p) => p.is_roaming || p.lane_role === 4);
       if (roamer) {
         const picked = removePlayer(roamer.player_slot)!;
-        setAssigned(4, picked, 'high', 'Roamer / soporte móvil detectado en telemetría', false, false);
+        setAssigned(4, picked, 'high', 'Roamer', false, false);
       } else {
         const remainingOff = unassigned
           .filter((p) => matchesPhysicalLane(p, offLaneNumber, 3))
@@ -580,7 +580,7 @@ export function detectSoloMatchPosition(match: RecentMatch): SoloMatchPositionIn
     return {
       position: 4,
       confidence: lane !== null || laneRole === 4 ? 'high' : 'medium',
-      reason: isRoaming ? 'Roamer confirmado por telemetría (is_roaming)' : 'Asignado a jungla/roaming (lane_role 4)',
+      reason: isRoaming ? 'Roamer' : 'Jungla / roaming',
       isEstimated: false,
     };
   }
@@ -598,7 +598,7 @@ export function detectSoloMatchPosition(match: RecentMatch): SoloMatchPositionIn
     return {
       position: 2,
       confidence: hasFarm ? 'high' : 'medium',
-      reason: 'Carril central (Mid) registrado en telemetría de OpenDota',
+      reason: 'Mid',
       isEstimated: !hasFarm,
     };
   }
@@ -681,7 +681,7 @@ export function detectSoloMatchPosition(match: RecentMatch): SoloMatchPositionIn
     return {
       position: null,
       confidence: 'unknown',
-      reason: 'Sin telemetría de línea ni métricas de farm suficientes',
+      reason: 'Sin datos suficientes',
       isEstimated: true,
     };
   }

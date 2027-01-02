@@ -43,7 +43,7 @@ test('jerarquía: manual manda sobre STRATZ, STRATZ sobre inferencia', () => {
   const external = { overrides: { 4: 0 } as any, sourceLabel: 'STRATZ en vivo' };
   const withStratz = detectTeamPositions(team, undefined, external);
   assert.equal(withStratz.get(4)?.player.player_slot, 0);
-  assert.match(withStratz.get(4)?.reason || '', /STRATZ en vivo/);
+  assert.match(withStratz.get(4)?.reason || '', /Posición real/);
   assert.equal(withStratz.get(4)?.isManualOverride, false);
   const manual = detectTeamPositions(team, { 3: 0 } as any, external);
   assert.equal(manual.get(3)?.player.player_slot, 0);

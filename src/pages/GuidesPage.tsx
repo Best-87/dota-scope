@@ -1296,7 +1296,7 @@ const TabParches: React.FC = () => {
             <div className="text-base font-bold text-white mb-1">Meta & Tier List en Tiempo Real</div>
             <p className="text-xs text-gray-400 leading-relaxed">
               Consulta la Tier List actualizada (S/A/B/C/D), los héroes más pickeados, los de mejor y peor winrate
-              en cada bracket — desde Heraldo hasta Inmortal — basada en millones de partidas del parche actual.
+              en cada rango — desde Heraldo hasta Inmortal — basada en millones de partidas del parche actual.
             </p>
           </div>
           <button
@@ -1378,7 +1378,7 @@ const TabRecursos: React.FC = () => {
     },
     {
       label: 'Meta & Tier List',
-      desc: 'Tier list S/A/B/C/D basada en datos reales del parche actual. Filtrable por bracket de MMR.',
+      desc: 'Tier list S/A/B/C/D del parche actual. Filtrable por rango.',
       icon: BarChart3,
       color: 'border-pink-500/40 bg-pink-950/10 text-pink-400',
       route: '/meta',
@@ -1400,7 +1400,7 @@ const TabRecursos: React.FC = () => {
         <SectionTitle
           icon={Sparkles}
           title="Herramientas de DotaScope"
-          subtitle="Funciones integradas con datos reales de OpenDota"
+          subtitle="Guías y recursos"
           color="text-red-400"
         />
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">

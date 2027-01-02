@@ -78,7 +78,7 @@ export const ItemTimeline: React.FC<ItemTimelineProps> = ({
   focusAccountId,
   roleOverrides,
   stratzRoleOverrides,
-  stratzSourceLabel = 'STRATZ',
+  stratzSourceLabel = '',
 }) => {
   const { getHeroName, getItemName, items } = useConstants();
 
@@ -209,7 +209,7 @@ export const ItemTimeline: React.FC<ItemTimelineProps> = ({
         {/* Purchases timeline */}
         {comparison.timelinePurchases.length === 0 ? (
           <div className="text-center py-10 text-gray-500 text-sm">
-            No hay registros temporales de compras (<span className="font-mono">purchase_log</span>) para este jugador porque la partida no ha sido parseada.
+            Sin registro de compras para este jugador.
           </div>
         ) : (
           <div className="relative pl-6 space-y-4 before:content-[''] before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-800">
@@ -261,7 +261,7 @@ export const ItemTimeline: React.FC<ItemTimelineProps> = ({
                 </h3>
               </div>
               <p className="text-xs text-gray-400 mt-0.5">
-                Compara tus compras reales en cada ventana temporal contra los ítems más frecuentes en OpenDota (popularidad agregada, no indica efectividad garantizada).
+                Tus compras frente a las más frecuentes.
               </p>
             </div>
 
@@ -301,14 +301,14 @@ export const ItemTimeline: React.FC<ItemTimelineProps> = ({
           <div className="flex items-start gap-2 p-3 rounded-xl bg-sky-500/5 border border-sky-500/20 text-[11px] text-sky-300/80">
             <Info className="w-3.5 h-3.5 flex-shrink-0 mt-0.5 text-sky-400" />
             <span>
-              <strong>Limitación de OpenDota:</strong> el endpoint público <span className="font-mono">/itemPopularity</span> agrega frecuencias globales del héroe sin separar por posición exacta (core vs soporte), parche ni número de partidas de muestra. Úsalo como referencia orientativa de popularidad, no como build obligatoria.
+              Referencia de popularidad, no build obligatoria.
             </span>
           </div>
 
           {popLoading ? (
             <div className="flex items-center justify-center py-8 gap-2 text-xs text-gray-400">
               <Loader2 className="w-4 h-4 animate-spin text-sky-400" />
-              <span>Consultando popularidad de ítems en OpenDota...</span>
+              <span>Cargando…</span>
             </div>
           ) : popError || comparison.stages.length === 0 ? (
             <div className="text-xs text-gray-500 text-center py-6">

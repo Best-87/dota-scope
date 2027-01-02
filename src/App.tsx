@@ -268,7 +268,7 @@ export const App: React.FC = () => {
 
         {/* Match Detail Page */}
         <Route path="match/:matchId" element={
-          <Suspense fallback={<Loading message="Cargando telemetría de la partida..." size="lg" />}>
+          <Suspense fallback={<Loading message="Cargando partida…" size="lg" />}>
             <MatchPage />
           </Suspense>
         } />

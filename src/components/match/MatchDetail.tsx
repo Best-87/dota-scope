@@ -56,7 +56,7 @@ export const MatchDetailComponent: React.FC<MatchDetailProps> = ({
   parseJobStatus = null,
   roleOverrides,
   stratzRoleOverrides,
-  stratzSourceLabel = 'STRATZ',
+  stratzSourceLabel = '',
   onChangePlayerRole,
 }) => {
   const { getHeroName } = useConstants();
@@ -107,7 +107,7 @@ export const MatchDetailComponent: React.FC<MatchDetailProps> = ({
       };
     }
     const prefix = entry.info.confidence === 'low' || entry.info.isEstimated ? '~' : '';
-    const title = `${entry.info.reason} (confianza: ${entry.info.confidence})`;
+    const title = entry.info.reason;
     switch (entry.pos) {
       case 1:
         return { label: `${prefix}Pos 1 · Carry`, color: 'bg-amber-500/15 text-amber-300 border-amber-500/30', title };

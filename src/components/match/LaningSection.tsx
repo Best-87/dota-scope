@@ -44,7 +44,7 @@ export const LaningSection: React.FC<LaningSectionProps> = ({
   parseRequested = false,
   roleOverrides,
   stratzRoleOverrides,
-  stratzSourceLabel = 'STRATZ',
+  stratzSourceLabel = '',
 }) => {
   const { getHeroName } = useConstants();
 
@@ -127,7 +127,7 @@ export const LaningSection: React.FC<LaningSectionProps> = ({
                 <Compass className="w-5 h-5" />
               </span>
               <h2 className="text-xl font-bold text-white tracking-tight">
-                Fase de Líneas (Telemetría Oficial OpenDota)
+                Fase de Líneas
               </h2>
             </div>
             <p className="text-xs sm:text-sm text-gray-400">
@@ -430,11 +430,11 @@ export const LaningSection: React.FC<LaningSectionProps> = ({
             <AlertCircle className="w-5 h-5 text-amber-400 flex-shrink-0 mt-0.5" />
             <div className="text-xs sm:text-sm">
               <strong className="text-amber-300 block mb-0.5">
-                Datos estimados por telemetría base de partida
+                Datos estimados
               </strong>
               <span>
                 Para ver el desglose exacto segundo a segundo de oro y XP al minuto 10, es necesario
-                que la repetición haya sido procesada en OpenDota.
+                que la repetición haya sido procesada.
               </span>
             </div>
           </div>
@@ -500,7 +500,7 @@ function renderTeamTable(
           <thead>
             <tr className="border-b border-slate-800/80 text-[11px] font-mono uppercase text-gray-400">
               <th className="py-2.5 px-3">Jugador / Héroe</th>
-              <th className="py-2.5 px-2">Rol (OpenDota)</th>
+              <th className="py-2.5 px-2">Rol</th>
               <th className="py-2.5 px-2">Carril Asignado</th>
               <th className="py-2.5 px-2">Enfrentamiento (VS)</th>
               <th className="py-2.5 px-2 text-center">K / D / A</th>

@@ -1264,7 +1264,7 @@ const ItemPopularity: React.FC<ItemPopularityProps> = ({ heroId, itemsDict, item
     const sample = phaseSample(itemsObj);
     return (
       <div className="space-y-2">
-        <h4 className={`text-xs font-bold tracking-wide uppercase ${color}`}>{title} <span className="text-gray-500 normal-case font-mono">· muestra {sample.toLocaleString()} compras</span></h4>
+        <h4 className={`text-xs font-bold tracking-wide uppercase ${color}`}>{title} <span className="text-gray-500 normal-case font-mono">· {sample.toLocaleString()} compras</span></h4>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           {sortedItems.map(([rawKey, count]) => {
             const resolvedKey = resolveItemKey(rawKey);
@@ -1323,7 +1323,7 @@ const ItemPopularity: React.FC<ItemPopularityProps> = ({ heroId, itemsDict, item
             Objetos Más Populares (Builds del Meta)
           </h3>
         </div>
-        <span className="text-xs text-gray-400">OpenDota itemPopularity · muestra por fase declarada · toca un ítem para su tarjeta</span>
+        
       </div>
 
       <div className="space-y-4">
@@ -1415,7 +1415,7 @@ const CountersAndAllies: React.FC<CountersAndAlliesProps> = ({ heroId, heroesDic
     return (
       <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-between">
         <span className="text-xs text-gray-400">
-          No se pudieron cargar los enfrentamientos de OpenDota.
+          No se pudieron cargar los enfrentamientos.
         </span>
         <button
           onClick={fetchMatchups}
@@ -1577,8 +1577,8 @@ const HeroStoryAndPersonal: React.FC<{hero:HeroData}> = ({hero}) => {
   useEffect(()=>{let live=true;
     if(accountId){getHeroes(accountId).then((rows:any[])=>{if(live)setPersonal(rows.find((r:any)=>r.hero_id===hero.id)||null);}).catch(()=>{});}
     (async()=>{ if(!accountId)return;
-      if(getStratzToken()){try{const d=await fetchStratzLive(accountId);if(live){setStratz(aggregateHeroStratz(d.matches,hero.id));setSource('STRATZ en vivo · últimas 100');}return;}catch{}}
-      const snap=stratzMatchesFor(accountId); if(live&&snap){setStratz(aggregateHeroStratz(snap,hero.id));setSource(`STRATZ snapshot ${STRATZ_GENERATED_AT}`);}
+      if(getStratzToken()){try{const d=await fetchStratzLive(accountId);if(live){setStratz(aggregateHeroStratz(d.matches,hero.id));setSource('');}return;}catch{}}
+      const snap=stratzMatchesFor(accountId); if(live&&snap){setStratz(aggregateHeroStratz(snap,hero.id));setSource('');}
     })();
     return()=>{live=false};
   },[accountId,hero.id]);
@@ -1589,16 +1589,16 @@ const HeroStoryAndPersonal: React.FC<{hero:HeroData}> = ({hero}) => {
       <h3 className="text-base font-bold text-white flex items-center gap-2"><BookOpen className="w-5 h-5 text-amber-400"/>Historia</h3>
       {hype && <p className="text-sm text-amber-100/90 leading-relaxed">{hype}</p>}
       <p className="text-xs text-gray-300 leading-relaxed whitespace-pre-line">{lore.bio}</p>
-      <p className="text-[10px] text-gray-500">Biografía oficial de Valve en español (dota2.com), incorporada a la app.</p>
+      
     </div>}
     {(personal||stratz) && <div className="p-5 rounded-2xl bg-slate-900/90 border border-slate-800 shadow-xl space-y-2">
       <h3 className="text-base font-bold text-white">Tu historial con este héroe</h3>
-      {personal && <p className="text-xs text-gray-300">OpenDota: <b className="text-white">{personal.games} partidas · {personal.win}V–{personal.games-personal.win}D</b> ({personal.games?Math.round(personal.win/personal.games*100):0}% WR) · con aliados {personal.with_games} · contra {personal.against_games}</p>}
+      {personal && <p className="text-xs text-gray-300"><b className="text-white">{personal.games} partidas · {personal.win}V–{personal.games-personal.win}D</b> ({personal.games?Math.round(personal.win/personal.games*100):0}% WR) · con aliados {personal.with_games} · contra {personal.against_games}</p>}
       {stratz && stratz.games>0 ? <div className="text-xs text-gray-300 space-y-1">
-        <p>{source}: <b className="text-white">{stratz.games} partidas · {stratz.wins}V–{stratz.games-stratz.wins}D</b></p>
+        <p><b className="text-white">{stratz.games} partidas · {stratz.wins}V–{stratz.games-stratz.wins}D</b></p>
         {stratz.positions.length>0 && <p>Posición real: {stratz.positions.map((p:any)=>`Pos ${p.position} ${p.wins}V–${p.games-p.wins}D`).join(' · ')}</p>}
-        {stratz.brackets.length>0 && <p>Bracket STRATZ: {stratz.brackets.map((b:any)=>`${b.bracket} (${b.games})`).join(' · ')}</p>}
-      </div> : <p className="text-xs text-gray-500">STRATZ: N/D para este héroe en la muestra{source?` (${source})`:''}.</p>}
+        {stratz.brackets.length>0 && <p>Nivel: {stratz.brackets.map((b:any)=>`${b.bracket} (${b.games})`).join(' · ')}</p>}
+      </div> : null}</p>}
     </div>}
   </div>);
 };
@@ -1971,7 +1971,7 @@ export const HeroEncyclopediaPage: React.FC = () => {
       setHeroes(heroesRes.value || {});
     } else {
       console.error('[DotaScope] Error loading constants:', heroesRes.reason);
-      setError('No se pudieron conectar los servicios de OpenDota. Revisa tu conexión.');
+      setError('No se pudo cargar. Revisa tu conexión.');
     }
     // El resto es no crítico: si falla, esa sección queda vacía como antes.
     setAbilitiesDict(abilitiesRes.status === 'fulfilled' ? abilitiesRes.value || {} : {});
@@ -2226,7 +2226,7 @@ export const HeroEncyclopediaPage: React.FC = () => {
             <div className="flex flex-col items-center justify-center py-20 space-y-4">
               <div className="w-12 h-12 border-4 border-red-500 border-t-transparent rounded-full animate-spin" />
               <p className="text-sm text-gray-400 font-medium">
-                Cargando base de datos de héroes de OpenDota...
+                Cargando héroes…
               </p>
             </div>
           )}

@@ -100,7 +100,7 @@ async function check(entry: Entry): Promise<void> {
       try {
         const job = await deps.fetchJobStatus(entry.jobId);
         if (job?.attempts) {
-          entry.subscribers.forEach((s) => s.onStatus?.(`En cola de OpenDota (intento ${job.attempts})...`));
+          entry.subscribers.forEach((s) => s.onStatus?.('En cola…'));
         }
       } catch { /* el estado del job es solo informativo */ }
     }

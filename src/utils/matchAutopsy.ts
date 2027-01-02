@@ -336,7 +336,7 @@ export function analyzeMatchLoss(
   customRoleOverrides?: Partial<Record<DotaPosition, number>>,
   forceTeamIsRadiant?: boolean,
   externalRoleOverrides?: TeamRoleOverrides,
-  externalSourceLabel = 'STRATZ'
+  externalSourceLabel = ''
 ): MatchAutopsyResult {
   const players = match.players || [];
   const durationMins = Math.max(1, Math.round(match.duration / 60));
@@ -456,7 +456,7 @@ export function analyzeMatchLoss(
           observedFact,
           ruleApplied: 'Variación negativa >= 3,000 de oro en ventana de 3 minutos (radiant_gold_adv).',
           interpretation,
-          context: `Duración ${durationMins}m · ${hasParsedTelemetry ? 'Telemetría parseada' : 'Solo resumen sin replay'}`,
+          context: `Duración ${durationMins}m`,
           confidence: conf,
         },
       });
@@ -472,7 +472,7 @@ export function analyzeMatchLoss(
     teamKills > 0 ? Math.round(((p.kills + p.assists) / teamKills) * 100) : 0;
 
   const baseContext = (posInfo?: AssignedPositionInfo) =>
-    `${durationMins}m · ${hasParsedTelemetry ? 'parseada' : 'sin parsear'} · Posición: ${posInfo?.confidence ?? 'unknown'}`;
+    `${durationMins}m`;
 
   // --- POSITION 1: CARRY ---
   const p1 = posMap.get(1);
@@ -1101,7 +1101,7 @@ export function analyzeMatchLoss(
         mistakes.push(fact);
         const diag: DiagnosticEntry = {
           observedFact: fact,
-          ruleApplied: `obs_placed < ${expectedPos5Obs} en partida > 20m (telemetría parseada).`,
+          ruleApplied: `Menos de ${expectedPos5Obs} observers en partida de más de 20m.`,
           interpretation: interp,
           context: baseContext(p5Info),
           confidence: 'medium',

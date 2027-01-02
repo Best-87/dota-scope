@@ -828,7 +828,7 @@ export const DraftPage: React.FC = () => {
           if (stat && stat.allyWinRate >= 53) {
             neutralizedBy = {
               hero: ally,
-              reason: `Ventaja estadística en OpenDota: ${stat.allyWinRate}% de victorias frente a ${enemyHero.localized_name} (${stat.games} partidas).`,
+              reason: `Ventaja: ${stat.allyWinRate}% de victorias frente a ${enemyHero.localized_name} (${stat.games} partidas).`,
             };
             break;
           }
@@ -864,7 +864,7 @@ export const DraftPage: React.FC = () => {
             if (cand) {
               suggestedPicks.push({
                 hero: cand,
-                reason: `Matchup favorable en OpenDota: ${st.allyWinRate}% WR (${st.games} partidas).`,
+                reason: `Matchup favorable: ${st.allyWinRate}% WR (${st.games} partidas).`,
               });
               suggestedIds.add(cand.id);
               if (suggestedPicks.length >= 3) break;
@@ -1774,7 +1774,7 @@ export const DraftPage: React.FC = () => {
                   Recomendaciones de Tu Pool Personal
                 </h3>
                 <p className="text-xs text-gray-400 mt-0.5">
-                  Héroes que dominas (mín. 3 partidas en 90 días), cruzados con roles faltantes y matchups de OpenDota
+                  Héroes que dominas, cruzados con roles faltantes y matchups
                 </p>
               </div>
               {accountId && personalPoolRecommendations.length > 0 && (

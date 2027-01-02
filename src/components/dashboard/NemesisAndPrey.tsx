@@ -163,7 +163,7 @@ export const NemesisAndPrey: React.FC<NemesisAndPreyProps> = ({ accountId }) => 
           </div>
         </div>
 
-        <p className="mt-1 text-[10px] leading-tight text-white/35">{stratz ? `STRATZ en vivo · ${stratz.analyzed} partidas con posición real · muestra mín. ${minGames}` : 'OpenDota · pega tu token STRATZ en Más para posición/bracket reales'}</p>
+        <p className="mt-1 text-[10px] leading-tight text-white/35">{`${stratz?.analyzed ?? 0} partidas`}</p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {/* Némesis / Víctimas */}
           <div className="flex items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.03] p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]" role="tablist" aria-label="Némesis o víctimas">
@@ -268,10 +268,10 @@ export const NemesisAndPrey: React.FC<NemesisAndPreyProps> = ({ accountId }) => 
                     <div className="text-sm font-black text-white truncate">{name}</div>
                     <div className={`text-xs font-bold mt-0.5 ${isNemesis ? 'text-rose-400' : 'text-emerald-400'}`}>
                       {isNemesis
-                        ? `Ganas ${h.winRate}% · ${h.wins}V–${h.losses}D · muestra ${h.games}`
-                        : `Ganas ${h.winRate}% · ${h.wins}V–${h.losses}D · muestra ${h.games}`}
+                        ? `Ganas ${h.winRate}% · ${h.wins}V–${h.losses}D · ${h.games} partidas`
+                        : `Ganas ${h.winRate}% · ${h.wins}V–${h.losses}D · ${h.games} partidas`}
                     </div>
-                    {h.stratz && <div className="text-[10px] text-white/40 mt-0.5">{h.stratz.topPosition ? `Pos ${h.stratz.topPosition}` : 'Pos N/D'}{h.stratz.myTopPosition ? ` · tú Pos ${h.stratz.myTopPosition}` : ''}{h.stratz.topBracket != null ? ` · bracket STRATZ ${h.stratz.topBracket}` : ' · bracket N/D'}{h.stratz.myTopHeroId ? ` · tu héroe: ${getHeroName(h.stratz.myTopHeroId)}` : ''}</div>}
+                    {h.stratz && <div className="text-[10px] text-white/40 mt-0.5">{h.stratz.topPosition ? `Pos ${h.stratz.topPosition}` : ''}{h.stratz.myTopPosition ? ` · tú Pos ${h.stratz.myTopPosition}` : ''}{h.stratz.topBracket != null ? ` · Nivel ${h.stratz.topBracket}` : ''}{h.stratz.myTopHeroId ? ` · tu héroe: ${getHeroName(h.stratz.myTopHeroId)}` : ''}</div>}
                   </div>
                 </div>
 

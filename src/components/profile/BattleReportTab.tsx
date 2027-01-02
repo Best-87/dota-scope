@@ -112,7 +112,7 @@ export default function BattleReportTab({ accountId, matches, heroes }: BattleRe
           <span className="text-[11px] font-semibold text-[#B3AA9C]">
             {label}
           </span>
-          <span className="text-lg font-black font-mono text-slate-600 mt-1">N/D</span>
+          <span className="text-lg font-black font-mono text-slate-600 mt-1">—</span>
           <span className="text-[10px] text-slate-600">Sin datos</span>
         </div>
       );
@@ -389,7 +389,7 @@ export default function BattleReportTab({ accountId, matches, heroes }: BattleRe
                     <div className="text-sm font-black text-amber-300 mt-1 truncate">
                       {analytics.highlights.bestLane
                         ? `${analytics.highlights.bestLane.label} (${analytics.highlights.bestLane.winrate}%)`
-                        : 'N/D'}
+                        : '—'}
                     </div>
                   </div>
                 </div>
@@ -424,7 +424,7 @@ export default function BattleReportTab({ accountId, matches, heroes }: BattleRe
                     <MapPin className="w-4 h-4" /> Map Objectives
                   </div>
                   <span className="text-[11px] text-slate-500 font-mono">
-                    Las métricas de wards/Roshan/runas requieren partidas parseadas (N/D en historial rápido)
+                    Wards, Roshan y runas: solo en partidas analizadas
                   </span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -437,7 +437,7 @@ export default function BattleReportTab({ accountId, matches, heroes }: BattleRe
                       <span className="text-[11px] font-semibold text-[#B3AA9C]">
                         {m}
                       </span>
-                      <span className="text-lg font-black font-mono text-slate-600 mt-1">N/D</span>
+                      <span className="text-lg font-black font-mono text-slate-600 mt-1">—</span>
                       <span className="text-[10px] text-slate-600">Requiere parseo</span>
                     </div>
                   ))}
@@ -478,7 +478,7 @@ export default function BattleReportTab({ accountId, matches, heroes }: BattleRe
                             {h.games}P · {h.wins}V-{h.losses}D · KDA {h.kda}
                           </div>
                           <div className="text-[11px] font-mono text-slate-500 leading-tight">
-                            GPM {h.avgGpm ?? 'N/D'} · XPM {h.avgXpm ?? 'N/D'}
+                            GPM {h.avgGpm ?? '—'} · XPM {h.avgXpm ?? '—'}
                           </div>
                         </div>
                         <div
@@ -503,14 +503,12 @@ export default function BattleReportTab({ accountId, matches, heroes }: BattleRe
               </h3>
               {stratzReal ? (
                 <div className="space-y-2">
-                  <p className="text-[11px] text-[#A6A09A]">Posición y línea reales STRATZ {stratz.live ? 'en vivo' : '(snapshot fechado)'} en {stratzReal.covered} de {stratzReal.total} partidas; reemplaza la inferencia OpenDota en esas partidas.</p>
                   <div className="flex flex-wrap gap-1.5 text-[11px]">
                     {stratzReal.positions.map((x) => (<span key={x.position} className="px-2 py-1 rounded-full bg-[#D6AD55]/12 border border-[#D6AD55]/30 text-[#ECCA7D]">Pos {x.position}: {x.wins}V–{x.games-x.wins}D · {x.winrate}%</span>))}
                     {stratzReal.lanes.map((x) => (<span key={x.lane} className="px-2 py-1 rounded-full bg-white/[0.06] border border-white/10 text-slate-300">Línea {laneLabel(x.lane)}: {x.wins}V–{x.games-x.wins}D</span>))}
                   </div>
                 </div>
               ) : (
-                <p className="text-[11px] text-[#A6A09A]">Líneas inferidas de OpenDota. Pega tu token STRATZ en Más para posición real.</p>
               )}
               {analytics.lanes.length === 0 ? (
                 <p className="text-xs text-slate-500">
@@ -574,13 +572,13 @@ export default function BattleReportTab({ accountId, matches, heroes }: BattleRe
               <div className="df-card rounded-2xl p-4">
                 <div className="text-[11px] text-slate-400 uppercase">GPM Medio</div>
                 <div className="text-2xl font-black font-mono text-amber-300 mt-1">
-                  {analytics.general.avgGpm ?? 'N/D'}
+                  {analytics.general.avgGpm ?? '—'}
                 </div>
               </div>
               <div className="df-card rounded-2xl p-4">
                 <div className="text-[11px] text-slate-400 uppercase">XPM Medio</div>
                 <div className="text-2xl font-black font-mono text-[#E3C078] mt-1">
-                  {analytics.general.avgXpm ?? 'N/D'}
+                  {analytics.general.avgXpm ?? '—'}
                 </div>
               </div>
               <div className="df-card rounded-2xl p-4">

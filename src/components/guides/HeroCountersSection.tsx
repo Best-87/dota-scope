@@ -967,7 +967,7 @@ function getDynamicTacticalProfile(
       .slice(0, 4);
 
     realStatCounters = qualified.map((c) => {
-      let tacticalReason = `Tasa de victoria de solo ${c.winrateVs} en ${c.games} partidas analizadas por OpenDota. `;
+      let tacticalReason = `Gana solo ${c.winrateVs} en ${c.games} partidas. `;
       const enemyHero = allHeroes[c.heroId];
       if (enemyHero?.roles?.includes('Disabler')) {
         tacticalReason += 'Su control de masas e incapacitaciones le impiden ejecutar su rotación de habilidades.';
@@ -1143,7 +1143,7 @@ export const HeroCountersSection: React.FC = () => {
           </div>
           <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-emerald-950/60 border border-emerald-500/30 text-emerald-300">
             <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-            Datos Oficiales OpenDota API
+            Counters
           </span>
         </div>
         <p className="text-xs text-gray-300 leading-relaxed">
@@ -1264,7 +1264,7 @@ export const HeroCountersSection: React.FC = () => {
             </div>
             {loadingMatchups && (
               <span className="flex items-center gap-1.5 text-[11px] text-amber-400 font-mono">
-                <RefreshCw className="w-3 h-3 animate-spin" /> Consultando OpenDota API...
+                <RefreshCw className="w-3 h-3 animate-spin" /> Cargando…
               </span>
             )}
           </div>

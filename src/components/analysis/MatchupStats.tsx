@@ -151,7 +151,7 @@ export const MatchupStats: React.FC<MatchupStatsProps> = ({ matches }) => {
             </h2>
             <p className="text-xs text-gray-400 mt-0.5">
               {mode === 'global'
-                ? `Enfrentamientos globales reales en OpenDota (mínimo ${MIN_GLOBAL_SAMPLE_GAMES} partidas por muestra).`
+                ? `Enfrentamientos globales (mínimo ${MIN_GLOBAL_SAMPLE_GAMES} partidas).`
                 : `Historial personal contra héroes rivales basado en partidas detalladas cacheadas (mínimo ${MIN_PERSONAL_SAMPLE_GAMES} encuentros).`}
             </p>
           </div>
@@ -166,7 +166,7 @@ export const MatchupStats: React.FC<MatchupStatsProps> = ({ matches }) => {
                   : 'text-gray-400 hover:text-white'
               }`}
             >
-              Globales (OpenDota)
+              Globales
             </button>
             <button
               type="button"
@@ -260,7 +260,7 @@ export const MatchupStats: React.FC<MatchupStatsProps> = ({ matches }) => {
           {loading && (
             <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-10 flex items-center justify-center gap-2 text-sm text-gray-400">
               <Loader2 className="w-4 h-4 animate-spin text-red-400" />
-              <span>Cargando enfrentamientos reales desde OpenDota...</span>
+              <span>Cargando…</span>
             </div>
           )}
 
@@ -280,7 +280,7 @@ export const MatchupStats: React.FC<MatchupStatsProps> = ({ matches }) => {
                 </h3>
                 {favorable.length === 0 ? (
                   <p className="text-xs text-gray-500">
-                    No hay muestras suficientes (&ge;{MIN_GLOBAL_SAMPLE_GAMES} partidas).
+                    Sin datos suficientes (&ge;{MIN_GLOBAL_SAMPLE_GAMES} partidas).
                   </p>
                 ) : (
                   <div className="space-y-2">
@@ -317,7 +317,7 @@ export const MatchupStats: React.FC<MatchupStatsProps> = ({ matches }) => {
                 </h3>
                 {unfavorable.length === 0 ? (
                   <p className="text-xs text-gray-500">
-                    No hay muestras suficientes (&ge;{MIN_GLOBAL_SAMPLE_GAMES} partidas).
+                    Sin datos suficientes (&ge;{MIN_GLOBAL_SAMPLE_GAMES} partidas).
                   </p>
                 ) : (
                   <div className="space-y-2">
@@ -417,7 +417,7 @@ export const MatchupStats: React.FC<MatchupStatsProps> = ({ matches }) => {
                   {personalResult.unfavorable.length === 0 ? (
                     <p className="text-xs text-gray-500 leading-relaxed">
                       Se necesitan al menos {MIN_PERSONAL_SAMPLE_GAMES} partidas cacheadas contra
-                      un mismo héroe rival para mostrar estadísticas personales sin ruido muestral.
+                      un mismo héroe rival para mostrar estadísticas personales.
                     </p>
                   ) : (
                     <div className="space-y-2">
