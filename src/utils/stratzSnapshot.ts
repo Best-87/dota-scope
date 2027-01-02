@@ -92,3 +92,8 @@ export function duoStats(matches: StratzMatch[]): { mate: string; games: number;
   }
   return [...by.entries()].map(([mate, e]) => ({ mate, ...e })).sort((a, b) => b.games - a.games);
 }
+
+/** Posición/línea real por match_id para cruzar con partidas OpenDota. */
+export function stratzByMatchId(matches: StratzMatch[] | null): Map<number, StratzMatch> {
+  return new Map((matches || []).map((m) => [m.matchId, m]));
+}

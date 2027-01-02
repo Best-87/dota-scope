@@ -1,6 +1,7 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.82';
+export const APP_VERSION = '1.8.83';
 export const APP_CHANGELOG: string[] = [
+  '[Ambas] Precisión STRATZ en Battle Report y Análisis Pro: la posición real 1–5 y línea de STRATZ (en vivo con tu token o snapshot fechado) reemplazan la inferencia de OpenDota partida a partida por match_id, con cobertura y fuente declaradas; KDA/GPM por rol ya no dependen de adivinar tu posición. Sin token sigue OpenDota como siempre.',
   '[Ambas] STRATZ en vivo con tu token personal: pégalo en Más (queda solo en tu dispositivo, nunca se comparte) y tu posición real 1–5, línea, héroes por rol y dúo del clan se actualizan solos en Perfil, directo desde tu IP con caché de 6 h. Sin token o si STRATZ limita, sigue el snapshot fechado y la inferencia de OpenDota como siempre.',
   '[Ambas] Posición real de STRATZ en Perfil: tu rol 1–5 y línea sin inferir, winrate por posición, héroe principal de cada rol y dúo del clan, desde un snapshot fechado que se refresca pidiendo a Muse. Si tu cuenta no está en el snapshot, la app sigue con la inferencia de OpenDota como siempre.',
   '[Android] Tocar la notificación de partida nueva ahora abre la app y esa partida: el aviso llevaba una acción de toque heredada de Cordova que ninguna pantalla de la app declaraba, así que el toque no resolvía a nada. Los avisos nuevos abren incluso con la APK anterior; instala la APK nueva para que también abran los avisos ya entregados en tu barra.',

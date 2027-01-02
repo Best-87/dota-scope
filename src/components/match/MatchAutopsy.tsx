@@ -48,6 +48,7 @@ import {
   type RoleEvaluation,
 } from '../../utils/matchAutopsy';
 import HeroIcon from '../common/HeroIcon';
+import { buildCoachPlan } from '../../utils/coachPlan';
 import { useConstants } from '../../hooks/useConstants';
 import { useGeminiAnalysis } from '../../hooks/useGeminiAnalysis';
 import { clearGeminiKey, getStoredGeminiKey, saveGeminiKey } from '../../config/ai';
@@ -101,6 +102,8 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
   const [selectedRole, setSelectedRole] = useState<DotaPosition>(1);
   const [filterCategory, setFilterCategory] = useState('all');
   const [showKeySettings, setShowKeySettings] = useState(false);
+  const [coachMode, setCoachMode] = useState<'botai'|'pollinations'|'gemini'>(() => { try { return (localStorage.getItem('dotascope_coach_mode') as any) || 'botai'; } catch { return 'botai'; } });
+  const chooseCoach = (m: typeof coachMode) => { setCoachMode(m); try { localStorage.setItem('dotascope_coach_mode', m); } catch {} if (m !== 'botai') { analyzedRef.current=''; setTimeout(()=>analyze(match, autopsy, heroNameMap),100); } };
   const [keyInput, setKeyInput] = useState('');
   const analyzedRef = useRef<string>(''); // track which match+team was analyzed
 
@@ -135,10 +138,7 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
     if (analyzedRef.current === key) return;
     analyzedRef.current = key;
     // Small delay so UI renders first
-    const timer = setTimeout(() => {
-      analyze(match, autopsy, heroNameMap);
-    }, 800);
-    return () => clearTimeout(timer);
+    if (coachMode !== 'botai') { const t=setTimeout(()=>analyze(match, autopsy, heroNameMap),800); return ()=>clearTimeout(t); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [match.match_id, targetTeamIsRadiant]);
 
@@ -678,6 +678,13 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
           </div>
         </div>
 
+        <div className="flex gap-1.5 flex-wrap">{([['botai','BOT AI · datos reales'],['pollinations','Pollinations'],['gemini','Gemini']] as const).map(([m,label])=>(<button key={m} onClick={()=>chooseCoach(m)} className={`px-3 py-1.5 rounded-full text-xs font-bold border ${coachMode===m?'bg-[#D6AD55] text-black border-[#D6AD55]':'text-[#ECCA7D] border-[#D6AD55]/40'}`}>{label}</button>))}</div>
+        {coachMode === 'botai' && (() => { const hero = autopsy.targetPlayer ? getHeroName(autopsy.targetPlayer.hero_id) : 'tu héroe'; const plan = buildCoachPlan(autopsy, hero); return (
+          <div className="space-y-2">
+            <p className="text-[11px] text-[#A6A09A]">Motor propio DotaScope con datos reales OpenDota de esta partida. Hecho = dato observado; hipótesis = interpretación declarada.</p>
+            {plan.map((a,i)=>(<div key={i} className="bg-[#0d0b09]/60 border border-[#D6AD55]/25 rounded-xl p-3 space-y-1"><div className="flex justify-between gap-2"><strong className="text-sm text-[#F4F0E8]">{i+1}. {a.title}</strong><span className="text-[10px] font-bold uppercase text-[#ECCA7D]">{a.kind}</span></div><p className="text-xs text-gray-300"><b>Dato:</b> {a.fact}</p><p className="text-xs text-gray-200"><b>Acción:</b> {a.action}</p></div>))}
+            {aiStatus !== 'done' && aiStatus !== 'loading' && <button onClick={handleRetryAi} className="text-xs font-bold text-[#ECCA7D] border border-[#D6AD55]/40 rounded-lg px-3 py-1.5">Pedir segunda opinión IA (opcional)</button>}
+          </div>); })()}
         {/* API Key settings (collapsible) */}
         {showKeySettings && (
           <div className="bg-[#0d0b09]/80 border border-indigo-500/20 rounded-xl p-4 space-y-3">

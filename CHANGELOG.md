@@ -4,6 +4,10 @@ Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más r
 
 **Plataforma de cada nota (obligatorio):** `[Web]` = solo navegador/PWA (PC y móvil web), `[Android]` = solo APK Android (incluye push/servidor para la APK), `[Ambas]` = Web y Android. Toda nota nueva debe empezar con una de estas tres etiquetas; si un cambio mezcla plataformas, se divide en notas separadas.
 
+## 1.8.83 — 2027-01-01
+
+- [Ambas] Precisión STRATZ en Battle Report y Análisis Pro: posición real 1–5 y línea STRATZ (en vivo con token personal o snapshot fechado) cruzadas por match_id con partidas OpenDota, reemplazando la inferencia donde hay cobertura declarada; KDA/GPM por rol con posición real. Sin token, OpenDota como siempre. Introspección STRATZ bloqueada por límite de IPs en esta sesión: no se inventaron campos IMP/counters/builds.
+
 ## 1.8.82 — 2027-01-01
 
 - [Ambas] STRATZ en vivo con token personal (uso personal): campo en Más/Hub, guardado solo en el dispositivo, llamadas directas app→api.stratz.com desde la IP del usuario, posición real/línea/héroes por rol/dúo del clan en Perfil con caché por cuenta de 6 h y botón Actualizar. Sin token o con 403/429 cae al snapshot fechado y a la inferencia OpenDota. Token nunca en repo ni bundle.
