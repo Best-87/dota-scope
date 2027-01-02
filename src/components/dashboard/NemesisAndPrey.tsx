@@ -163,7 +163,7 @@ export const NemesisAndPrey: React.FC<NemesisAndPreyProps> = ({ accountId }) => 
           </div>
         </div>
 
-        <p className="mt-1 text-[10px] leading-tight text-white/35">{`${stratz?.analyzed ?? 0} partidas`}</p>
+        <p className="mt-1 text-[10px] leading-tight text-white/35">{stratz ? `${stratz.analyzed} partidas` : ''}</p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {/* Némesis / Víctimas */}
           <div className="flex items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.03] p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]" role="tablist" aria-label="Némesis o víctimas">
