@@ -225,9 +225,16 @@ function playerHasLaneSignal(p: MatchPlayer): boolean {
  * 3. Distribución económica cuando no hay datos de línea (siempre marcada como estimada y confianza baja/media).
  * 4. Si faltan tanto datos de línea como de recursos, NO inventa asignaciones arbitrarias.
  */
+export interface ExternalPositionEvidence {
+  overrides?: Partial<Record<DotaPosition, number>>;
+  /** Fuente declarada, p. ej. 'STRATZ en vivo' o 'STRATZ (snapshot fechado)'. */
+  sourceLabel: string;
+}
+
 export function detectTeamPositions(
   teamPlayers: readonly MatchPlayer[],
-  customOverrides?: Partial<Record<DotaPosition, number>>
+  customOverrides?: Partial<Record<DotaPosition, number>>,
+  externalEvidence?: ExternalPositionEvidence
 ): Map<DotaPosition, AssignedPositionInfo> {
   const assigned = new Map<DotaPosition, AssignedPositionInfo>();
   if (teamPlayers.length === 0) return assigned;
@@ -265,6 +272,18 @@ export function detectTeamPositions(
       const found = removePlayer(playerSlot);
       if (found) {
         setAssigned(pos, found, 'high', 'Asignado manualmente por el usuario', true, false);
+      }
+    }
+  }
+
+  // 0b. Evidencia externa real (STRATZ): tras el override manual, antes de inferir.
+  if (externalEvidence?.overrides) {
+    for (const [posStr, playerSlot] of Object.entries(externalEvidence.overrides)) {
+      const pos = Number(posStr) as DotaPosition;
+      if (pos < 1 || pos > 5 || typeof playerSlot !== 'number' || assigned.has(pos)) continue;
+      const found = removePlayer(playerSlot);
+      if (found) {
+        setAssigned(pos, found, 'high', `Posición real ${externalEvidence.sourceLabel}, cruzada por match_id`, false, false);
       }
     }
   }
@@ -503,9 +522,10 @@ export function detectTeamPositions(
  */
 export function assignPositions(
   teamPlayers: readonly MatchPlayer[],
-  customOverrides?: Partial<Record<DotaPosition, number>>
+  customOverrides?: Partial<Record<DotaPosition, number>>,
+  externalEvidence?: ExternalPositionEvidence
 ): Map<DotaPosition, MatchPlayer> {
-  const detailed = detectTeamPositions(teamPlayers, customOverrides);
+  const detailed = detectTeamPositions(teamPlayers, customOverrides, externalEvidence);
   const simple = new Map<DotaPosition, MatchPlayer>();
   detailed.forEach((info, pos) => {
     simple.set(pos, info.player);
