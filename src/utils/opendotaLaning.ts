@@ -8,6 +8,7 @@ import type { MatchDetail, MatchPlayer } from '../api/types';
 import {
   detectTeamPositions,
   type DotaPosition,
+  type ExternalPositionEvidence,
   type TeamRoleOverrides,
 } from './positionDetector';
 
@@ -95,10 +96,11 @@ export function getHeroLevelFromXp(totalXp: number): number {
 export function getLaningRoles(
   players: readonly MatchPlayer[],
   isRadiant: boolean,
-  customOverrides?: Partial<Record<DotaPosition, number>>
+  customOverrides?: Partial<Record<DotaPosition, number>>,
+  externalEvidence?: ExternalPositionEvidence
 ): Partial<Record<OpenDotaLaneRole, MatchPlayer>> {
   const team = players.filter((player) => (player.player_slot < 128) === isRadiant);
-  const detected = detectTeamPositions(team, customOverrides);
+  const detected = detectTeamPositions(team, customOverrides, externalEvidence);
   const roles: Partial<Record<OpenDotaLaneRole, MatchPlayer>> = {};
 
   detected.forEach((info, pos) => {
@@ -145,13 +147,15 @@ export interface LaningSummary {
  */
 export function calculateLaningSummary(
   match: MatchDetail,
-  roleOverrides?: TeamRoleOverrides
+  roleOverrides?: TeamRoleOverrides,
+  externalRoleOverrides?: TeamRoleOverrides,
+  externalSourceLabel = 'STRATZ'
 ): LaningSummary {
   const summaryMinute = Math.min(10, Math.floor(match.duration / 60));
   const players = match.players || [];
 
-  const radiantRoles = getLaningRoles(players, true, roleOverrides?.radiant);
-  const direRoles = getLaningRoles(players, false, roleOverrides?.dire);
+  const radiantRoles = getLaningRoles(players, true, roleOverrides?.radiant, { overrides: externalRoleOverrides?.radiant, sourceLabel: externalSourceLabel });
+  const direRoles = getLaningRoles(players, false, roleOverrides?.dire, { overrides: externalRoleOverrides?.dire, sourceLabel: externalSourceLabel });
 
   const radiantNetWorth10 = players
     .filter((p) => p.player_slot < 128)
