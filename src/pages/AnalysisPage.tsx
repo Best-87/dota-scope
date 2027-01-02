@@ -144,7 +144,7 @@ export const AnalysisPage: React.FC<AnalysisPageProps> = ({
         </div>
       ) : (
         <>
-          {activeTab === 'roles' && <RoleAnalysis matches={filteredMatches} />}
+          {activeTab === 'roles' && <RoleAnalysis matches={filteredMatches} accountId={accountId} />}
           {activeTab === 'farm' && <FarmAnalysis matches={filteredMatches} />}
           {activeTab === 'trends' && <TrendsChart matches={filteredMatches} />}
           {activeTab === 'patterns' && <MultiMatchPatterns matches={filteredMatches} />}
