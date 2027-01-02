@@ -179,18 +179,18 @@ export const useMatchDetail = (
     setIsParsing(true);
     setParseError(null);
     setParseElapsedSeconds(0);
-    setParseJobStatus('Enviando solicitud a OpenDota...');
+    setParseJobStatus('Enviando…');
 
     try {
       rememberManualParse(numericId, currentAccountId);
       const parseResponse = await apiRequestParse(numericId);
       const jobId = parseResponse?.job?.jobId;
       setParseRequested(true);
-      setParseJobStatus('En cola en OpenDota (1 a 4 minutos aprox.)...');
+      setParseJobStatus('En cola (1 a 4 minutos aprox.)…');
 
       sendNotification(
         '⏳ Análisis Solicitado',
-        `OpenDota está analizando la repetición de la partida #${numericId}. Suele tardar entre 1 y 4 minutos en descargarse de Valve y procesarse.`,
+        `Analizando la repetición. Suele tardar de 1 a 4 minutos.`,
         { tag: `parse_requested_${numericId}`, data: { matchId: numericId } }
       );
 

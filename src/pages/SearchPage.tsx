@@ -257,7 +257,7 @@ export const SearchPage: React.FC = () => {
 
           {removedName && (
             <div className="mb-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-rose-300 bg-rose-500/10 border border-rose-500/25" role="status">
-              Perfil {removedName} eliminado de este dispositivo. No se borró nada en Steam ni en OpenDota.
+              Perfil {removedName} eliminado de este dispositivo.
             </div>
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">

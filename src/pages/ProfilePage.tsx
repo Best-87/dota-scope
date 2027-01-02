@@ -386,7 +386,7 @@ export const ProfilePage: React.FC = () => {
                     statsMatches.reduce((s, m) => s + (m.kills ?? 0) + (m.assists ?? 0), 0) /
                     Math.max(1, statsMatches.reduce((s, m) => s + (m.deaths ?? 0), 0))
                   ).toFixed(2)
-                : 'N/D';
+                : '—';
             const streakLabel =
               resultStreak.winRun > 0
                 ? `${resultStreak.winRun}V`
@@ -449,7 +449,7 @@ export const ProfilePage: React.FC = () => {
                     <div><div className="text-[22px] lg:text-[26px] font-black font-mono leading-none text-[#F4F0E8]">{totalMatches}</div><div className="text-xs text-[#A6A09A] mt-1.5">Partidas</div></div>
                     <div><div className="text-[22px] lg:text-[26px] font-black font-mono leading-none text-[#F4F0E8]">{winLoss?.win || 0}–{winLoss?.lose || 0}</div><div className="text-xs text-[#A6A09A] mt-1.5">V–D</div></div>
                     <div className="hidden sm:block"><div className="text-[22px] lg:text-[26px] font-black font-mono leading-none text-[#F4F0E8]">{kdaVal}</div><div className="text-xs text-[#A6A09A] mt-1.5">KDA</div></div>
-                    <div className="hidden sm:block"><div className="text-[22px] lg:text-[26px] font-black font-mono leading-none text-[#F4F0E8]">{avgDurSec > 0 ? formatDuration(avgDurSec) : 'N/D'}</div><div className="text-xs text-[#A6A09A] mt-1.5">Duración prom.</div></div>
+                    <div className="hidden sm:block"><div className="text-[22px] lg:text-[26px] font-black font-mono leading-none text-[#F4F0E8]">{avgDurSec > 0 ? formatDuration(avgDurSec) : '—'}</div><div className="text-xs text-[#A6A09A] mt-1.5">Duración prom.</div></div>
                   </div>
                 </div>
               </div>

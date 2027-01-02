@@ -114,7 +114,7 @@ export const ProfileHistoryTab: React.FC<ProfileHistoryTabProps> = ({
           {ratingsLoading ? (
             <p className="text-xs text-slate-500 font-mono">Cargando historial de rango...</p>
           ) : ratings.length === 0 ? (
-            <p className="text-xs text-slate-400">Sin historial de rango disponible en OpenDota.</p>
+            <p className="text-xs text-slate-400">Sin historial de rango.</p>
           ) : (
             <div className="flex flex-wrap gap-2">
               {ratings.slice(-10).reverse().map((r, idx) => (

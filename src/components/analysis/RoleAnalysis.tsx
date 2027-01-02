@@ -149,7 +149,6 @@ export const RoleAnalysis: React.FC<RoleAnalysisProps> = ({ matches, accountId }
   return (
     <div className="space-y-6">
       {stratzCovered > 0 && (
-        <p className="text-[11px] text-[#A6A09A]">Posición real STRATZ {stratz.live ? 'en vivo' : '(snapshot fechado)'} en {stratzCovered} de {matches.length} partidas; el resto, inferencia OpenDota declarada.</p>
       )}
       {(unknownCount > 0 || estimatedCount > 0) && (
         <div className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-slate-900/80 border border-slate-700/80 text-xs text-gray-300">
@@ -158,7 +157,7 @@ export const RoleAnalysis: React.FC<RoleAnalysisProps> = ({ matches, accountId }
             {unknownCount > 0 && (
               <p>
                 <strong className="text-white">{unknownCount}</strong> partida{unknownCount > 1 ? 's' : ''} marcada{unknownCount > 1 ? 's' : ''} como{' '}
-                <strong className="text-sky-300">posición indeterminada</strong> por falta de telemetría de línea/farm en el historial (no se asignan arbitrariamente).
+                <strong className="text-sky-300">posición indeterminada</strong>.
               </p>
             )}
             {estimatedCount > 0 && (

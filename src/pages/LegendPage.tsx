@@ -122,7 +122,7 @@ export const LegendPage: React.FC = () => {
           <strong className="text-gray-300">Hero Healing</strong> — Total de puntos de vida restaurados a héroes aliados.
         </Term>
         <Term term="Stuns">
-          Segundos totales de aturdimiento/control de masa aplicados sobre héroes enemigos. Solo disponible en partidas parseadas.
+          Segundos totales de aturdimiento/control de masa aplicados sobre héroes enemigos.
         </Term>
       </Section>
 
@@ -138,11 +138,7 @@ export const LegendPage: React.FC = () => {
         </Term>
         <Term term="Mapa de Wards">
           Vista visual en el mapa de Dota 2 con la ubicación exacta de cada ward colocado/destruido durante la partida.
-          Solo disponible cuando la partida ha sido <strong className="text-amber-300">parseada</strong>.
-        </Term>
-        <Term term="N/D">
-          <strong className="text-gray-300">No Disponible</strong> — El dato requiere que la partida esté parseada y aún no lo está.
-          Usa el botón "Parsear Partida" para solicitarlo.
+          Disponible tras analizar la repetición.
         </Term>
       </Section>
 
@@ -211,30 +207,10 @@ export const LegendPage: React.FC = () => {
             desc="Desempeño muy por debajo del mínimo esperado para su rol. Factor determinante en la derrota." />
         </div>
         <p className="text-xs text-gray-600 mt-3 italic">
-          * Las calificaciones se calculan únicamente con datos reales de la partida. Si la partida no está parseada, algunos factores no se evalúan.
+          
         </p>
       </Section>
 
-      {/* ── Partidas parseadas vs sin parsear ── */}
-      <Section title="Telemetría Completa vs. Partida Sin Parsear" emoji="🔬">
-        <div className="space-y-3 text-sm">
-          <div className="p-3 rounded-lg bg-amber-950/30 border border-amber-800/40">
-            <p className="font-semibold text-amber-300 mb-1">⚠️ Partida Sin Parsear (datos básicos)</p>
-            <p className="text-gray-400 text-xs leading-relaxed">
-              OpenDota guarda por defecto estadísticas básicas de todas las partidas públicas: KDA, GPM, XPM, LH, ítems finales, duración, resultado.
-              Sin embargo, datos avanzados como ubicación de wards, historial de compras, daño por segundo o habilidades usadas <strong>no están disponibles</strong>.
-            </p>
-          </div>
-          <div className="p-3 rounded-lg bg-emerald-950/30 border border-emerald-800/40">
-            <p className="font-semibold text-emerald-300 mb-1">✅ Partida Parseada (telemetría completa)</p>
-            <p className="text-gray-400 text-xs leading-relaxed">
-              Al parsear, OpenDota descarga y procesa el replay (.dem) de Valve. Esto desbloquea: mapa de wards, historial de ítems con tiempos exactos,
-              gráfica de ventaja de oro/XP, segundos de stun, habilidades usadas, posición en el mapa, entre otros.
-              El parseo puede tardar de 1 a 5 minutos.
-            </p>
-          </div>
-        </div>
-      </Section>
 
       {/* ── Otros términos ── */}
       <Section title="Otros Términos y Abreviaciones" emoji="📖">
@@ -271,17 +247,6 @@ export const LegendPage: React.FC = () => {
         </Term>
       </Section>
 
-      <p className="text-center text-xs text-gray-600 pt-2">
-        DotaScope — Datos provistos por la API pública de{' '}
-        <a
-          href="https://www.opendota.com"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-red-400 hover:underline"
-        >
-          OpenDota
-        </a>
-      </p>
     </div>
   );
 };

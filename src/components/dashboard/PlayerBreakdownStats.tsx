@@ -382,7 +382,7 @@ export const PlayerBreakdownStats: React.FC<PlayerBreakdownStatsProps> = ({
               <div className="flex items-start sm:items-center gap-2">
                 <Info className="w-4 h-4 text-sky-400 flex-shrink-0 mt-0.5 sm:mt-0" />
                 <span>
-                  OpenDota agrupa este resumen por <strong className="text-white">carril</strong> (Safe incluye Pos 1 y 5; Off incluye Pos 3 y 4) y marca como <strong className="text-white">Sin datos</strong> las partidas sin replay parseado.
+                  Resumen por <strong className="text-white">carril</strong>: Safe incluye Pos 1 y 5; Off, Pos 3 y 4.
                 </span>
               </div>
               {accountId && (

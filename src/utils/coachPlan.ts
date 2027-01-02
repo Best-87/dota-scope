@@ -8,6 +8,6 @@ export function buildCoachPlan(a: MatchAutopsyResult, heroName: string): CoachAc
   for (const f of [...a.findings].sort((x,y)=>sev[x.severity]-sev[y.severity]).slice(0,4)) {
     out.push({ title: f.title, fact: f.diagnostic?.observedFact || f.description, action: f.diagnostic?.interpretation || a.recommendations[out.length] || 'Corrige este punto antes que cualquier otro en la próxima partida.', kind: f.diagnostic?.confidence === 'high' ? 'hecho' : 'hipótesis' });
   }
-  for (const r of a.recommendations) { if (out.length>=5) break; if (!out.some(o=>o.action===r)) out.push({ title:'Siguiente ajuste', fact:'Recomendación del motor de reglas para esta partida.', action:r, kind:'hipótesis' }); }
+  for (const r of a.recommendations) { if (out.length>=5) break; if (!out.some(o=>o.action===r)) out.push({ title:'Siguiente ajuste', fact:'Ajuste recomendado.', action:r, kind:'hipótesis' }); }
   return out.slice(0,5);
 }

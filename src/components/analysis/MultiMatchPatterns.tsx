@@ -286,12 +286,12 @@ export const MultiMatchPatterns: React.FC<MultiMatchPatternsProps> = ({ matches 
           </div>
           <div className="bg-slate-950/70 border border-slate-800/80 rounded-xl p-3">
             <div className="text-[11px] text-gray-400">GPM Promedio</div>
-            <div className="text-xl font-black text-white font-mono mt-0.5">{recentStats.avgGpm || 'N/D'}</div>
+            <div className="text-xl font-black text-white font-mono mt-0.5">{recentStats.avgGpm || '—'}</div>
             <div className="mt-1">{recentStats.avgGpm && previousStats.avgGpm ? renderDelta(recentStats.avgGpm, previousStats.avgGpm) : null}</div>
           </div>
           <div className="bg-slate-950/70 border border-slate-800/80 rounded-xl p-3">
             <div className="text-[11px] text-gray-400">XPM Promedio</div>
-            <div className="text-xl font-black text-white font-mono mt-0.5">{recentStats.avgXpm || 'N/D'}</div>
+            <div className="text-xl font-black text-white font-mono mt-0.5">{recentStats.avgXpm || '—'}</div>
             <div className="mt-1">{recentStats.avgXpm && previousStats.avgXpm ? renderDelta(recentStats.avgXpm, previousStats.avgXpm) : null}</div>
           </div>
         </div>
@@ -324,9 +324,9 @@ export const MultiMatchPatterns: React.FC<MultiMatchPatternsProps> = ({ matches 
             <div className="flex items-center justify-between bg-slate-950/70 border border-slate-800/80 rounded-xl px-3.5 py-2.5">
               <span className="text-gray-400">GPM promedio</span>
               <div className="font-mono font-bold">
-                <span className="text-emerald-400">{winStats.avgGpm || 'N/D'}</span>
+                <span className="text-emerald-400">{winStats.avgGpm || '—'}</span>
                 <span className="text-gray-600 mx-2">vs</span>
-                <span className="text-rose-400">{lossStats.avgGpm || 'N/D'}</span>
+                <span className="text-rose-400">{lossStats.avgGpm || '—'}</span>
               </div>
             </div>
           </div>
@@ -485,7 +485,7 @@ export const MultiMatchPatterns: React.FC<MultiMatchPatternsProps> = ({ matches 
 
                   <div className="flex items-center justify-between text-[11px] font-mono text-gray-400">
                     <span>
-                      Base: {ev.goal.baselineValue !== null ? ev.goal.baselineValue : 'N/D'}{' '}
+                      Base: {ev.goal.baselineValue !== null ? ev.goal.baselineValue : '—'}{' '}
                       {meta.unit}
                     </span>
                     <span>

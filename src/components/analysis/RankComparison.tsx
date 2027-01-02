@@ -17,7 +17,7 @@ export const RankComparison: React.FC<RankComparisonProps> = ({ rankings }) => {
   if (sortedRankings.length === 0) {
     return (
       <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-6 text-center text-gray-500">
-        No se encontraron percentiles de ranking para este jugador en OpenDota.
+        Sin percentiles de ranking para este jugador.
       </div>
     );
   }

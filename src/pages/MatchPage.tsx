@@ -130,7 +130,7 @@ export const MatchPage: React.FC = () => {
     const found = stratz.matches?.find((m) => m.matchId === matchId) ?? null;
     return stratzMatchRoles(match?.players, found, accountId);
   }, [stratz.matches, match?.players, matchId, accountId]);
-  const stratzSourceLabel = stratz.live ? 'STRATZ en vivo' : 'STRATZ (snapshot fechado)';
+  const stratzSourceLabel = '';
 
   const matchAutopsy = useMemo(() => {
     if (!match) return null;
@@ -177,7 +177,7 @@ export const MatchPage: React.FC = () => {
   }
 
   if (loading) {
-    return <Loading message="Cargando telemetría de la partida..." size="lg" />;
+    return <Loading message="Cargando partida…" size="lg" />;
   }
 
   if (error || !match) {
@@ -214,13 +214,13 @@ export const MatchPage: React.FC = () => {
             >
               <Database className="w-3 h-3" />
               {cacheSource === 'offline_fallback'
-                ? `Modo offline · copia guardada ${cachedAt ? formatTimeAgo(cachedAt) : ''}`
-                : `Caché ${cacheSource === 'indexeddb' ? 'IndexedDB' : 'local'} · ${cachedAt ? formatTimeAgo(cachedAt) : 'guardada'}`}
+                ? `Sin conexión · ${cachedAt ? formatTimeAgo(cachedAt) : ''}`
+                : `Guardado · ${cachedAt ? formatTimeAgo(cachedAt) : ''}`}
             </span>
             <button
               type="button"
               onClick={() => refetch()}
-              title="Consultar versión fresca en OpenDota"
+              title="Refrescar"
               className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-gray-300 hover:text-white transition"
             >
               <RefreshCw className="w-3 h-3" />
@@ -255,11 +255,6 @@ export const MatchPage: React.FC = () => {
             ))}
           </div>
         )}
-        <p className="text-[11px] text-[#A6A09A]">
-          {stratzRoles.covered > 0
-            ? <>Posición real {stratzSourceLabel} en {stratzRoles.covered} de {stratzRoles.total} jugadores{stratzRoles.focusPosition ? <> · tú: Pos {stratzRoles.focusPosition}{stratzRoles.focusLane ? ` · línea ${laneLabel(stratzRoles.focusLane)}` : ''}</> : null}; el resto, inferencia OpenDota. Tu ajuste manual manda sobre STRATZ.</>
-            : <>Sin posición STRATZ para esta partida: roles inferidos de OpenDota como siempre. Con tu token en Más, STRATZ en vivo trae los 10.</>}
-        </p>
         {takeaways.length > 0 && (
           <ul className="space-y-1.5">
             {takeaways.map((t, i) => (
@@ -279,7 +274,7 @@ export const MatchPage: React.FC = () => {
               <Sparkles className="w-4 h-4 flex-shrink-0 text-emerald-400 animate-spin mt-0.5 sm:mt-0" />
               <div>
                 <div className="font-semibold text-white flex items-center gap-2 flex-wrap">
-                  <span>Procesando repetición en OpenDota</span>
+                  <span>Procesando repetición</span>
                   <span className="text-xs px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono">
                     {Math.floor(parseElapsedSeconds / 60)}:
                     {(parseElapsedSeconds % 60).toString().padStart(2, '0')} transcurrido

@@ -96,7 +96,7 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
   onSelectTab,
   roleOverrides,
   stratzRoleOverrides,
-  stratzSourceLabel = 'STRATZ',
+  stratzSourceLabel = '',
   onChangePlayerRole,
   onResetRoles,
 }) => {
@@ -257,7 +257,7 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
                     return (
                       <div className="bg-[#0d0b09] border border-slate-700 rounded-lg px-3 py-1.5 text-xs font-mono">
                         <span className="text-gray-400">{d.subject}: </span>
-                        <span style={{ color }}>{d.missing ? 'N/D (sin dato)' : `${d.score}/100`}</span>
+                        <span style={{ color }}>{d.missing ? '—' : `${d.score}/100`}</span>
                       </div>
                     );
                   }} />
@@ -265,7 +265,7 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
               </ResponsiveContainer>
             </div>
             <span className="text-[10px] font-mono text-gray-500 text-center">
-              {autopsy.hasParsedTelemetry ? 'Con telemetría parseada' : 'Estimación sin replay (Visión N/D)'}
+              {autopsy.hasParsedTelemetry ? 'Análisis completo' : 'Análisis parcial'}
             </span>
           </div>
           </details>
@@ -299,11 +299,11 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-5 gap-2 text-[11px]">
             {[
-              { k: 'Líneas', v: 'Rendimiento en laning phase (si hay telemetría)' },
-              { k: 'Visión', v: 'Wards colocados (N/D si falta parseo)' },
+              { k: 'Líneas', v: 'Rendimiento en línea' },
+              { k: 'Visión', v: 'Wards colocados' },
               { k: 'Economía', v: 'GPM/XPM contextual al rol y duración' },
               { k: 'Teamfight', v: 'KDA y participación en kills' },
-              { k: 'Objetivos', v: 'Daño a torres registrado (N/D si ausente)' },
+              { k: 'Objetivos', v: 'Daño a torres' },
             ].map(({ k, v }) => (
               <div key={k} className="bg-[#0d0b09]/70 border border-[#D6AD55]/18 rounded-xl p-2.5">
                 <div className="font-bold text-gray-200 mb-0.5">{k}</div>
@@ -488,12 +488,12 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
                   <span className="text-xl sm:text-2xl font-black font-mono text-white">{activeRoleEval.score}<span className="text-xs text-gray-500 font-normal"> /100</span></span>
                   <span
                     className="block text-[10px] font-mono text-gray-500"
-                    title="Margen estimado según disponibilidad de replay parseado y certeza de rol"
+                    title="Margen estimado"
                   >
                     {!autopsy.hasParsedTelemetry
                       ? '±18 pts (sin parsear)'
                       : activeRoleEval.positionConfidence === 'low'
-                        ? '±15 pts (rol inferido)'
+                        ? '±15 pts'
                         : activeRoleEval.positionConfidence === 'medium'
                           ? '±12 pts'
                           : '±8 pts'}
@@ -548,7 +548,7 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
                   <span className="flex items-center gap-1"><span className="w-3 h-1.5 rounded bg-emerald-400 inline-block" /> Bueno</span>
                   <span className="flex items-center gap-1"><span className="w-3 h-1.5 rounded bg-amber-400 inline-block" /> Regular</span>
                   <span className="flex items-center gap-1"><span className="w-3 h-1.5 rounded bg-rose-400 inline-block" /> Bajo</span>
-                  <span className="flex items-center gap-1"><span className="w-3 h-1.5 rounded bg-slate-500 inline-block" /> N/D (sin dato)</span>
+                  <span className="flex items-center gap-1"><span className="w-3 h-1.5 rounded bg-slate-500 inline-block" /> —</span>
                 </div>
               </div>
             )}
@@ -682,11 +682,11 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
           </div>
         </div>
 
-        <div className="flex gap-1.5 flex-wrap">{([['botai','BOT AI · datos reales'],['pollinations','Pollinations'],['gemini','Gemini']] as const).map(([m,label])=>(<button key={m} onClick={()=>chooseCoach(m)} className={`px-3 py-1.5 rounded-full text-xs font-bold border ${coachMode===m?'bg-[#D6AD55] text-black border-[#D6AD55]':'text-[#ECCA7D] border-[#D6AD55]/40'}`}>{label}</button>))}</div>
+        <div className="flex gap-1.5 flex-wrap">{([['botai','BOT AI'],['pollinations','Pollinations'],['gemini','Gemini']] as const).map(([m,label])=>(<button key={m} onClick={()=>chooseCoach(m)} className={`px-3 py-1.5 rounded-full text-xs font-bold border ${coachMode===m?'bg-[#D6AD55] text-black border-[#D6AD55]':'text-[#ECCA7D] border-[#D6AD55]/40'}`}>{label}</button>))}</div>
         {coachMode === 'botai' && (() => { const hero = autopsy.targetPlayer ? getHeroName(autopsy.targetPlayer.hero_id) : 'tu héroe'; const plan = buildCoachPlan(autopsy, hero); return (
           <div className="space-y-2">
-            <p className="text-[11px] text-[#A6A09A]">Motor propio DotaScope con datos reales OpenDota de esta partida. Hecho = dato observado; hipótesis = interpretación declarada.</p>
-            {plan.map((a,i)=>(<div key={i} className="bg-[#0d0b09]/60 border border-[#D6AD55]/25 rounded-xl p-3 space-y-1"><div className="flex justify-between gap-2"><strong className="text-sm text-[#F4F0E8]">{i+1}. {a.title}</strong><span className="text-[10px] font-bold uppercase text-[#ECCA7D]">{a.kind}</span></div><p className="text-xs text-gray-300"><b>Dato:</b> {a.fact}</p><p className="text-xs text-gray-200"><b>Acción:</b> {a.action}</p></div>))}
+            
+            {plan.map((a,i)=>(<div key={i} className="bg-[#0d0b09]/60 border border-[#D6AD55]/25 rounded-xl p-3 space-y-1"><div className="flex justify-between gap-2"><strong className="text-sm text-[#F4F0E8]">{i+1}. {a.title}</strong></div><p className="text-xs text-gray-300"><b>Dato:</b> {a.fact}</p><p className="text-xs text-gray-200"><b>Acción:</b> {a.action}</p></div>))}
             {aiStatus !== 'done' && aiStatus !== 'loading' && <button onClick={handleRetryAi} className="text-xs font-bold text-[#ECCA7D] border border-[#D6AD55]/40 rounded-lg px-3 py-1.5">Pedir segunda opinión IA (opcional)</button>}
           </div>); })()}
         {/* API Key settings (collapsible) */}
@@ -696,7 +696,7 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
               <Brain className="w-3.5 h-3.5" /> Proveedor de IA (BYOK local)
             </p>
             <p className="text-[11px] text-gray-400">
-              Por defecto se intenta Pollinations IA gratuita y, si falla, se activa el Coach Local por reglas. Si deseas usar tu propia clave de Google AI Studio (inicia con <code className="text-amber-400">AIza...</code>), se guarda solo en tu navegador (<code className="text-gray-300">localStorage</code>).
+              Pega tu clave de Google AI Studio. Queda en este dispositivo.
             </p>
             <div className="flex gap-2">
               <input
@@ -725,7 +725,7 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
         {aiStatus === 'loading' && (
           <div className="flex items-center gap-3 py-4 text-sm text-indigo-300">
             <Zap className="w-5 h-5 animate-pulse text-indigo-400" />
-            <span>El Coach IA está analizando la telemetría de la partida…</span>
+            <span>Analizando la partida…</span>
           </div>
         )}
 
@@ -733,7 +733,7 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
           <div className="bg-rose-950/20 border border-rose-500/20 rounded-xl p-4 text-xs text-rose-300 space-y-1">
             <p className="font-semibold">⚠️ No se pudo completar el análisis IA</p>
             <p className="text-rose-400/70 font-mono">{aiError}</p>
-            <p className="text-gray-400">Se muestran las recomendaciones automáticas del sistema.</p>
+            
           </div>
         )}
 
@@ -777,14 +777,14 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
                   {aiAnalysis.providerType === 'local'
                     ? 'Motor Local · Reglas Determinísticas'
                     : aiAnalysis.providerType === 'gemini'
-                      ? 'Proveedor Gemini · BYOK'
-                      : 'Proveedor Pollinations · IA Externa'}
+                      ? 'Gemini'
+                      : 'Pollinations'}
                 </span>
               </div>
               <p className="text-sm text-gray-300 leading-relaxed">{aiAnalysis.summary}</p>
 
               {(aiAnalysis.knownFacts?.length || aiAnalysis.hypotheses?.length || aiAnalysis.limitations?.length) ? (
-                <details className="pt-2 border-t border-[#D6AD55]/18/70"><summary className="cursor-pointer text-xs font-bold text-[#d6ad55]">Hechos, hipótesis y límites</summary>
+                <details className="pt-2 border-t border-[#D6AD55]/18/70"><summary className="cursor-pointer text-xs font-bold text-[#d6ad55]">Detalle</summary>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 pt-2 text-xs">
                   {aiAnalysis.knownFacts && aiAnalysis.knownFacts.length > 0 && (
                     <div className="bg-[#0d0b09]/60 border border-sky-500/20 rounded-lg p-2.5 space-y-1">

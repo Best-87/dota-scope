@@ -157,7 +157,7 @@ export async function fetchStratzLive(
   opts: { force?: boolean; fetchFn?: typeof fetch; now?: number } = {},
 ): Promise<StratzLiveData> {
   const token = getStratzToken();
-  if (!token) throw new StratzLiveError(0, 'Sin token STRATZ en este dispositivo');
+  if (!token) throw new StratzLiveError(0, 'Sin token');
   const now = opts.now ?? Date.now();
   if (!opts.force) {
     const cached = readStratzCache(accountId);
@@ -177,10 +177,10 @@ export async function fetchStratzLive(
     throw new StratzLiveError(
       res.status,
       res.status === 403
-        ? 'STRATZ limitó por IP (2 IPs/15 min); prueba en unos minutos'
+        ? 'Límite alcanzado; prueba en unos minutos'
         : res.status === 429
-          ? 'STRATZ limitó por ritmo; prueba en unos minutos'
-          : `STRATZ respondió ${res.status}`,
+          ? 'Límite alcanzado; prueba en unos minutos'
+          : `Error ${res.status}`,
     );
   }
   const json = (await res.json()) as {

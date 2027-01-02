@@ -800,7 +800,7 @@ const HeroDetailModal: React.FC<HeroModalProps> = ({
         {/* Modal Footer */}
         <div className="p-4 bg-slate-950/90 border-t border-slate-800 flex items-center justify-between">
           <span className="text-xs text-gray-500">
-            Fuente: OpenDota Live Meta Data
+            
           </span>
           <button
             onClick={onClose}
@@ -860,7 +860,7 @@ export const MetaPage: React.FC = () => {
     try {
       const heroStatsData = await getHeroStats<RawHeroStat>(isManualRefresh);
       if (!Array.isArray(heroStatsData) || heroStatsData.length === 0) {
-        throw new Error('No se recibieron datos válidos de héroes desde OpenDota.');
+        throw new Error('No se pudieron cargar los héroes.');
       }
       let detectedPatch = DEFAULT_PATCH;
       try {
@@ -1070,7 +1070,7 @@ export const MetaPage: React.FC = () => {
       <div className="min-h-[60vh] flex flex-col items-center justify-center p-6 text-center">
         <Loading message="Cargando estadísticas del Meta de Dota 2..." size="lg" />
         <p className="text-xs text-gray-500 mt-2 max-w-sm">
-          Analizando datos de victorias, selecciones y distribución de héroes en todos los brackets...
+          Cargando…
         </p>
       </div>
     );
@@ -1148,7 +1148,7 @@ export const MetaPage: React.FC = () => {
                 onClick={() => fetchMetaData(true)}
                 disabled={isRefreshing}
                 className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700/90 border border-slate-700 text-xs font-semibold text-gray-200 hover:text-white transition shadow disabled:opacity-50 cursor-pointer"
-                title="Actualizar datos desde OpenDota API"
+                title="Actualizar"
               >
                 <RefreshCw
                   className={`w-3.5 h-3.5 text-red-400 ${
