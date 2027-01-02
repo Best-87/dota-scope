@@ -50,7 +50,10 @@ import {
 import HeroIcon from '../common/HeroIcon';
 import { buildCoachPlan } from '../../utils/coachPlan';
 import { useStratzMatches } from '../../hooks/useStratzMatches';
-import { AreaChart, Area, ReferenceLine } from 'recharts';
+import { Area, ReferenceLine, ComposedChart, Line } from 'recharts';
+import { advantageSeries, benchmarkRows, checkpoints, fmtTime, objectiveEvents, sumBy, teamfightSummaries, teamOf, visionBuckets } from '../../utils/diagnosisCharts';
+import { laneLabel } from '../../utils/stratzSnapshot';
+import type { MatchPlayer } from '../../api/types';
 import { useConstants } from '../../hooks/useConstants';
 import { useGeminiAnalysis } from '../../hooks/useGeminiAnalysis';
 import { clearGeminiKey, getStoredGeminiKey, saveGeminiKey } from '../../config/ai';
@@ -273,47 +276,175 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
       </div>
 
 
-      {/* ── Diagnóstico v2: fuentes + gráficos (preview) ── */}
-      <div className="bg-black/80 border border-[#D6AD55]/30 rounded-2xl p-4 shadow-xl space-y-3">
+      {/* ── Diagnóstico v2 ampliado: fuentes + gráficos (preview) ── */}
+      {(() => {
+        const team = teamOf(match, targetTeamIsRadiant);
+        const rival = teamOf(match, !targetTeamIsRadiant);
+        const adv = advantageSeries(match, targetTeamIsRadiant);
+        const vision = visionBuckets(match, targetTeamIsRadiant);
+        const checks = checkpoints(match, targetTeamIsRadiant);
+        const objectives = objectiveEvents(match, targetTeamIsRadiant);
+        const fights = teamfightSummaries(match, targetTeamIsRadiant);
+        const focusPlayer = match.players?.find((p) => focusAccountId && p.account_id === focusAccountId);
+        const benches = benchmarkRows(focusPlayer);
+        const cmpRows: Array<[string, number, number]> = [
+          ['Daño a héroes', sumBy(team, (p) => p.hero_damage), sumBy(rival, (p) => p.hero_damage)],
+          ['Daño a torres', sumBy(team, (p) => p.tower_damage), sumBy(rival, (p) => p.tower_damage)],
+          ['Curación', sumBy(team, (p) => p.hero_healing), sumBy(rival, (p) => p.hero_healing)],
+          ['Patrimonio neto', sumBy(team, (p) => p.net_worth), sumBy(rival, (p) => p.net_worth)],
+          ['Last hits', sumBy(team, (p) => p.last_hits), sumBy(rival, (p) => p.last_hits)],
+          ['Denies', sumBy(team, (p) => p.denies), sumBy(rival, (p) => p.denies)],
+          ['Observer wards', sumBy(team, (p) => p.obs_placed), sumBy(rival, (p) => p.obs_placed)],
+          ['Sentry wards', sumBy(team, (p) => p.sen_placed), sumBy(rival, (p) => p.sen_placed)],
+          ['Camps stackeados', sumBy(team, (p) => p.camps_stacked), sumBy(rival, (p) => p.camps_stacked)],
+          ['Stuns (s)', Math.round(sumBy(team, (p) => p.stuns)), Math.round(sumBy(rival, (p) => p.stuns))],
+        ];
+        const keyHeroes: Array<[string, MatchPlayer | undefined, string]> = [
+          ['Más daño a héroes', [...(match.players || [])].sort((a, b) => (b.hero_damage || 0) - (a.hero_damage || 0))[0], ''],
+          ['Más daño a torres', [...(match.players || [])].sort((a, b) => (b.tower_damage || 0) - (a.tower_damage || 0))[0], ''],
+          ['Más visión (wards)', [...(match.players || [])].sort((a, b) => ((b.obs_placed || 0) + (b.sen_placed || 0)) - ((a.obs_placed || 0) + (a.sen_placed || 0)))[0], ''],
+          ['Mayor patrimonio', [...(match.players || [])].sort((a, b) => (b.net_worth || 0) - (a.net_worth || 0))[0], ''],
+        ].map(([label, p]) => [label, p, p ? (label.startsWith('Más daño a héroes') ? `${(p.hero_damage || 0).toLocaleString()} daño` : label.startsWith('Más daño a torres') ? `${(p.tower_damage || 0).toLocaleString()} a torres` : label.startsWith('Más visión') ? `${(p.obs_placed || 0) + (p.sen_placed || 0)} wards` : `${(p.net_worth || 0).toLocaleString()} NW`) : ''] as [string, MatchPlayer | undefined, string]);
+        const maxHeroDmg = Math.max(1, ...(match.players || []).map((p) => p.hero_damage || 0));
+        const title = (t: string, src: string) => (
+          <div className="flex justify-between gap-2 text-xs"><strong className="text-[#F4F0E8]">{t}</strong><span className="text-[#A6A09A] text-right">{src}</span></div>
+        );
+        return (
+      <div className="bg-black/80 border border-[#D6AD55]/30 rounded-2xl p-4 shadow-xl space-y-4">
         <div className="flex flex-wrap gap-1.5 text-[11px] font-bold">
           <span className="px-2 py-1 rounded-full bg-[#D6AD55] text-black">Nuevo · Diagnóstico v2</span>
           <span className="px-2 py-1 rounded-full border border-[#D6AD55]/40 text-[#ECCA7D]">OpenDota {autopsy.hasParsedTelemetry ? '· parseada' : '· sin parsear'}</span>
-          <span className="px-2 py-1 rounded-full border border-[#D6AD55]/40 text-[#ECCA7D]">STRATZ {stratzThisMatch ? (stratz.live ? '· en vivo' : '· snapshot') + ` · pos ${stratzThisMatch.position ?? '—'} · ${stratzThisMatch.lane ?? 'línea —'}` : '· sin esta partida'}</span>
+          <span className="px-2 py-1 rounded-full border border-[#D6AD55]/40 text-[#ECCA7D]">STRATZ {stratzThisMatch ? (stratz.live ? '· en vivo' : '· snapshot') + ` · pos ${stratzThisMatch.position ?? '—'} · ${laneLabel(stratzThisMatch.lane)}` : '· sin esta partida'}</span>
+          <span className="px-2 py-1 rounded-full border border-white/15 text-[#A6A09A]">Objetivos {objectives.length || 'N/D'} · Peleas {fights.length || 'N/D'} · Benchmarks {benches.length || 'N/D'}</span>
         </div>
-        {Array.isArray(match.radiant_gold_adv) && match.radiant_gold_adv.length > 2 ? (
+        <p className="text-[11px] text-[#A6A09A]">Hecho = dato observado de la fuente citada. Hipótesis = interpretación; la causa de un quiebre no la confirma la curva sola. Lo que falte sin parsear se declara N/D, no se inventa.</p>
+
+        {adv.length > 2 ? (
           <div>
-            <div className="flex justify-between text-xs"><strong className="text-[#F4F0E8]">Ventaja de oro por minuto</strong><span className="text-[#A6A09A]">OpenDota · hecho observado</span></div>
-            <div className="h-36 w-full">
+            {title('Ventaja de oro y XP por minuto', 'OpenDota · hecho · dorado oro, blanco XP')}
+            <div className="h-40 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={match.radiant_gold_adv.map((v,i)=>({min:i,oro:targetTeamIsRadiant?v:-v}))} margin={{top:6,right:8,left:0,bottom:0}}>
+                <ComposedChart data={adv} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
                   <CartesianGrid stroke="#2a2418" strokeDasharray="3 3" />
                   <XAxis dataKey="min" stroke="#A6A09A" fontSize={10} tickLine={false} axisLine={false} />
-                  <YAxis stroke="#A6A09A" fontSize={10} tickLine={false} axisLine={false} width={44} tickFormatter={(v:number)=>`${Math.round(v/1000)}k`} />
-                  <Tooltip contentStyle={{background:'#0d0b09',border:'1px solid #D6AD55',borderRadius:10,fontSize:12}} formatter={(v:any)=>[`${Number(v).toLocaleString()} oro`,'Ventaja']} labelFormatter={(m:any)=>`Minuto ${m}`} />
+                  <YAxis stroke="#A6A09A" fontSize={10} tickLine={false} axisLine={false} width={44} tickFormatter={(v: number) => `${Math.round(v / 1000)}k`} />
+                  <Tooltip contentStyle={{ background: '#0d0b09', border: '1px solid #D6AD55', borderRadius: 10, fontSize: 12 }} formatter={(v: any, name: any) => [`${Number(v).toLocaleString()}`, name === 'oro' ? 'Ventaja oro' : 'Ventaja XP']} labelFormatter={(m: any) => `Minuto ${m}`} />
                   <ReferenceLine y={0} stroke="#D6AD55" strokeDasharray="4 4" />
-                  {tippingPoint && <ReferenceLine x={tippingPoint.minute} stroke="#f87171" label={{value:'quiebre',fill:'#f87171',fontSize:10,position:'insideTopRight'}} />}
-                  <Area type="monotone" dataKey="oro" stroke="#D6AD55" fill="#D6AD55" fillOpacity={0.22} strokeWidth={2} />
-                </AreaChart>
+                  {tippingPoint && <ReferenceLine x={tippingPoint.minute} stroke="#f87171" label={{ value: 'quiebre', fill: '#f87171', fontSize: 10, position: 'insideTopRight' }} />}
+                  <Area type="monotone" dataKey="oro" stroke="#D6AD55" fill="#D6AD55" fillOpacity={0.22} strokeWidth={2} connectNulls />
+                  <Line type="monotone" dataKey="xp" stroke="#F4F0E8" strokeWidth={1.5} strokeDasharray="5 3" dot={false} connectNulls />
+                </ComposedChart>
               </ResponsiveContainer>
             </div>
-            <p className="text-[11px] text-[#A6A09A]">Hecho: la curva y el quiebre. Hipótesis: la causa (pelea, Roshan o torres) no la confirma la serie de oro.</p>
           </div>
-        ) : <p className="text-xs text-[#A6A09A]">Sin serie de oro: partida sin parsear en OpenDota. Solicita el parseo para ver el gráfico.</p>}
+        ) : <p className="text-xs text-[#A6A09A]">Sin serie oro/XP: partida sin parsear en OpenDota. Solicita el parseo para ver el gráfico.</p>}
+
         <div className="grid grid-cols-5 gap-1.5 text-center">
-          {([['Líneas',teamScores.laning],['Visión',teamScores.vision],['Economía',teamScores.economy],['Peleas',teamScores.teamfight],['Objetivos',teamScores.objectives]] as const).map(([label,v])=>(
+          {([['Líneas', teamScores.laning], ['Visión', teamScores.vision], ['Economía', teamScores.economy], ['Peleas', teamScores.teamfight], ['Objetivos', teamScores.objectives]] as const).map(([label, v]) => (
             <div key={label} className="bg-[#0d0b09] border border-[#D6AD55]/20 rounded-xl p-2">
               <div className="text-[10px] uppercase tracking-wide text-[#A6A09A]">{label}</div>
               <div className="text-base font-black text-[#F4F0E8]">{v ?? 'N/D'}</div>
-              <div className="h-1.5 rounded bg-white/10 mt-1"><div className="h-full rounded bg-[#D6AD55]" style={{width:`${v ?? 0}%`}} /></div>
+              <div className="h-1.5 rounded bg-white/10 mt-1"><div className="h-full rounded bg-[#D6AD55]" style={{ width: `${v ?? 0}%` }} /></div>
             </div>))}
         </div>
-        {(() => { const sum=(rad:boolean,f:(p:any)=>number)=> (match.players||[]).filter((p:any)=>(p.player_slot<128)===rad).reduce((a:number,p:any)=>a+(f(p)||0),0);
-          const rows=[['Daño a torres',sum(targetTeamIsRadiant,(p:any)=>p.tower_damage),sum(!targetTeamIsRadiant,(p:any)=>p.tower_damage)],['Observer wards',sum(targetTeamIsRadiant,(p:any)=>p.obs_placed||0),sum(!targetTeamIsRadiant,(p:any)=>p.obs_placed||0)],['Sentry wards',sum(targetTeamIsRadiant,(p:any)=>p.sen_placed||0),sum(!targetTeamIsRadiant,(p:any)=>p.sen_placed||0)]] as const;
-          return <div className="space-y-1.5">{rows.map(([label,a,b])=>{const max=Math.max(a,b,1);return(
-            <div key={label} className="text-xs"><div className="flex justify-between"><span className="text-[#F4F0E8] font-bold">{label}</span><span className="text-[#A6A09A]">{a.toLocaleString()} vs {b.toLocaleString()} rival</span></div>
-            <div className="flex gap-1 mt-0.5"><div className="h-2 rounded bg-[#D6AD55]" style={{width:`${(a/max)*50}%`}} /><div className="h-2 rounded bg-rose-500/70" style={{width:`${(b/max)*50}%`}} /></div></div>);})}
-            <p className="text-[11px] text-[#A6A09A]">Dorado: tu equipo · Rojo: rival · Fuente OpenDota{autopsy.hasParsedTelemetry?' parseada':' (wards pueden faltar sin parsear)'}.</p></div>; })()}
+
+        <div className="space-y-1.5">
+          {title('Tu equipo vs rival', 'OpenDota · dorado equipo, rojo rival')}
+          {cmpRows.map(([label, a, b]) => { const max = Math.max(a, b, 1); return (
+            <div key={label} className="text-xs">
+              <div className="flex justify-between"><span className="text-[#F4F0E8] font-bold">{label}</span><span className="text-[#A6A09A]">{a.toLocaleString()} vs {b.toLocaleString()}</span></div>
+              <div className="flex gap-1 mt-0.5"><div className="h-2 rounded bg-[#D6AD55]" style={{ width: `${(a / max) * 50}%` }} /><div className="h-2 rounded bg-rose-500/70" style={{ width: `${(b / max) * 50}%` }} /></div>
+            </div>); })}
+        </div>
+
+        <div>
+          {title('Jugadores: daño, economía y rol', stratzThisMatch ? 'OpenDota + STRATZ pos/línea de tu cuenta' : 'OpenDota')}
+          <div className="overflow-x-auto mt-1"><table className="w-full min-w-[560px] text-[11px] text-[#F4F0E8]">
+            <thead><tr className="text-[#A6A09A] text-left"><th className="py-1 pr-2">Héroe</th><th className="pr-2">K/D/A</th><th className="pr-2">GPM/XPM</th><th className="pr-2">NW</th><th className="pr-2 w-[34%]">Daño héroe</th><th>Torres</th></tr></thead>
+            <tbody>{[...team, ...rival].map((p) => (
+              <tr key={p.player_slot} className={`border-t border-white/5 ${focusPlayer && p.player_slot === focusPlayer.player_slot ? 'bg-[#D6AD55]/10' : ''}`}>
+                <td className="py-1 pr-2 font-bold">{getHeroName(p.hero_id)}{(p.player_slot < 128) === targetTeamIsRadiant ? '' : ' · rival'}{focusPlayer && p.player_slot === focusPlayer.player_slot && stratzThisMatch ? ` · pos ${stratzThisMatch.position ?? '—'} ${laneLabel(stratzThisMatch.lane)}` : ''}</td>
+                <td className="pr-2">{p.kills}/{p.deaths}/{p.assists}</td>
+                <td className="pr-2">{p.gold_per_min}/{p.xp_per_min}</td>
+                <td className="pr-2">{(p.net_worth || 0).toLocaleString()}</td>
+                <td className="pr-2"><div className="flex items-center gap-1"><div className="h-2 rounded bg-[#D6AD55]" style={{ width: `${((p.hero_damage || 0) / maxHeroDmg) * 70}%` }} /><span>{(p.hero_damage || 0).toLocaleString()}</span></div></td>
+                <td>{(p.tower_damage || 0).toLocaleString()}</td>
+              </tr>))}</tbody>
+          </table></div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+          {keyHeroes.map(([label, p, val]) => (
+            <div key={label} className="bg-[#0d0b09] border border-[#D6AD55]/20 rounded-xl p-2 text-xs">
+              <div className="text-[10px] uppercase tracking-wide text-[#A6A09A]">{label}</div>
+              <div className="font-black text-[#F4F0E8]">{p ? getHeroName(p.hero_id) : 'N/D'}</div>
+              <div className="text-[#ECCA7D]">{val}</div>
+            </div>))}
+        </div>
+
+        {vision.length ? (
+          <div>
+            {title('Visión por tramo de 10 min', 'OpenDota obs_log/sen_log · parseada')}
+            <div className="h-32 w-full"><ResponsiveContainer width="100%" height="100%">
+              <BarChart data={vision} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
+                <CartesianGrid stroke="#2a2418" strokeDasharray="3 3" />
+                <XAxis dataKey="tramo" stroke="#A6A09A" fontSize={10} tickLine={false} axisLine={false} />
+                <YAxis stroke="#A6A09A" fontSize={10} tickLine={false} axisLine={false} width={28} allowDecimals={false} />
+                <Tooltip contentStyle={{ background: '#0d0b09', border: '1px solid #D6AD55', borderRadius: 10, fontSize: 12 }} />
+                <Bar dataKey="obsEquipo" name="Obs equipo" stackId="eq" fill="#D6AD55" />
+                <Bar dataKey="senEquipo" name="Sen equipo" stackId="eq" fill="#ECCA7D" />
+                <Bar dataKey="obsRival" name="Obs rival" stackId="rv" fill="#f87171" />
+                <Bar dataKey="senRival" name="Sen rival" stackId="rv" fill="#fb923c" />
+              </BarChart>
+            </ResponsiveContainer></div>
+          </div>
+        ) : <p className="text-xs text-[#A6A09A]">Visión por tiempo N/D: sin obs_log/sen_log (partida sin parsear). Arriba sí ves wards totales si OpenDota los trae.</p>}
+
+        {checks.length > 0 && (
+          <div>
+            {title('Checkpoints de economía', 'OpenDota gold_t/xp_t/lh_t · equipo vs rival')}
+            <div className="overflow-x-auto mt-1"><table className="w-full min-w-[480px] text-[11px] text-[#F4F0E8]">
+              <thead><tr className="text-[#A6A09A] text-left"><th className="py-1 pr-2">Min</th><th className="pr-2">Oro acumulado</th><th className="pr-2">XP acumulada</th><th>Last hits</th></tr></thead>
+              <tbody>{checks.map((c) => (
+                <tr key={c.min} className="border-t border-white/5"><td className="py-1 pr-2 font-bold">{c.min}</td>
+                  <td className="pr-2">{c.oroEquipo?.toLocaleString() ?? 'N/D'} vs {c.oroRival?.toLocaleString() ?? 'N/D'}</td>
+                  <td className="pr-2">{c.xpEquipo?.toLocaleString() ?? 'N/D'} vs {c.xpRival?.toLocaleString() ?? 'N/D'}</td>
+                  <td>{c.lhEquipo ?? 'N/D'} vs {c.lhRival ?? 'N/D'}</td></tr>))}</tbody>
+            </table></div>
+          </div>
+        )}
+
+        <div className="grid sm:grid-cols-2 gap-3">
+          <div>
+            {title('Línea de tiempo de objetivos', objectives.length ? 'OpenDota objectives · parseada' : 'N/D sin parsear')}
+            {objectives.length ? <ul className="mt-1 space-y-1 text-xs text-[#F4F0E8] max-h-44 overflow-y-auto pr-1">
+              {objectives.map((o, i) => <li key={i} className="flex justify-between gap-2 border-b border-white/5 pb-1"><span><strong className="text-[#ECCA7D]">{fmtTime(o.time)}</strong> {o.label}</span><span className={o.team === 'equipo' ? 'text-[#D6AD55]' : 'text-rose-300'}>{o.team ?? ''}</span></li>)}
+            </ul> : <p className="text-xs text-[#A6A09A] mt-1">Sin objectives: Roshan/torres con hora solo existen en partida parseada.</p>}
+          </div>
+          <div>
+            {title('Peleas de equipo', fights.length ? 'OpenDota teamfights · parseada' : 'N/D sin parsear')}
+            {fights.length ? <ul className="mt-1 space-y-1 text-xs text-[#F4F0E8] max-h-44 overflow-y-auto pr-1">
+              {fights.map((f, i) => <li key={i} className="border-b border-white/5 pb-1"><strong className="text-[#ECCA7D]">{fmtTime(f.start)}–{fmtTime(f.end)}</strong> · {f.deaths} muertes · oro {f.goldEquipo.toLocaleString()} vs {f.goldRival.toLocaleString()} · XP {f.xpEquipo.toLocaleString()} vs {f.xpRival.toLocaleString()}</li>)}
+            </ul> : <p className="text-xs text-[#A6A09A] mt-1">Sin teamfights: solo existen en partida parseada.</p>}
+          </div>
+        </div>
+
+        {benches.length > 0 && focusPlayer && (
+          <div>
+            {title(`Benchmarks de ${getHeroName(focusPlayer.hero_id)} (percentil vs héroe)`, 'OpenDota benchmarks')}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 mt-1">
+              {benches.map((b) => (
+                <div key={b.label} className="bg-[#0d0b09] border border-[#D6AD55]/20 rounded-xl p-2 text-xs">
+                  <div className="flex justify-between"><span className="text-[#A6A09A]">{b.label}</span><strong className="text-[#F4F0E8]">p{b.pct}</strong></div>
+                  <div className="h-1.5 rounded bg-white/10 mt-1"><div className="h-full rounded bg-[#D6AD55]" style={{ width: `${b.pct}%` }} /></div>
+                  <div className="text-[#A6A09A] mt-0.5">{typeof b.raw === 'number' ? b.raw.toLocaleString(undefined, { maximumFractionDigits: 1 }) : b.raw}</div>
+                </div>))}
+            </div>
+          </div>
+        )}
       </div>
+        );
+      })()}
 
       {/* ── Legend (collapsible) ── */}
       {showLegend && (

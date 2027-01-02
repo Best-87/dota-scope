@@ -186,6 +186,32 @@ export interface MatchDetail {
   tower_status_radiant?: number;
   tower_status_dire?: number;
   skill?: number | null;
+  // Solo en partidas parseadas (OpenDota)
+  objectives?: MatchObjective[];
+  teamfights?: MatchTeamfight[];
+}
+
+export interface MatchObjective {
+  time: number;
+  type: string;
+  team?: number; // 2 = Radiant, 3 = Dire
+  player_slot?: number;
+  key?: string;
+  unit?: string;
+}
+
+export interface MatchTeamfight {
+  start: number;
+  end?: number;
+  last_death?: number;
+  deaths?: number;
+  players?: Array<{
+    deaths?: number;
+    gold_delta?: number;
+    xp_delta?: number;
+    damage?: number;
+    healing?: number;
+  }>;
 }
 
 export interface HeroStats {
