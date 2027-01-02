@@ -1,5 +1,12 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { CustomSelect } from '../components/common/CustomSelect';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import loreEs from '../data/heroLoreEs.json';
+import { aggregateHeroStratz, itemCardPath, phaseSample } from '../utils/heroCard';
+import { usePlayerContext } from '../context/PlayerContext';
+import { getHeroes } from '../api/opendota';
+import { fetchStratzLive, getStratzToken } from '../api/stratzLive';
+import { stratzMatchesFor, STRATZ_GENERATED_AT } from '../utils/stratzSnapshot';
 import {
   Search,
   Shield,
@@ -1139,6 +1146,7 @@ interface HeroAntiBuildsSectionProps {
 }
 
 const HeroAntiBuildsSection: React.FC<HeroAntiBuildsSectionProps> = ({ hero }) => {
+  const navigate = useNavigate();
   const heroKey = getHeroCdnKey(hero.name);
   const nameEn = hero.localized_name || hero.name;
   const nameEs = getHeroSpanishName(nameEn, heroKey);
@@ -1169,10 +1177,8 @@ const HeroAntiBuildsSection: React.FC<HeroAntiBuildsSectionProps> = ({ hero }) =
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {antiItems.map((item, idx) => (
-          <div
-            key={`${item.itemKey}-${idx}`}
-            className="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800/90 hover:border-amber-500/40 transition flex items-start gap-3 shadow-lg"
-          >
+          <div key={`${item.itemKey}-${idx}`} role="link" tabIndex={0} onClick={()=>navigate(itemCardPath(item.itemKey))} onKeyDown={(e)=>{if(e.key==='Enter')navigate(itemCardPath(item.itemKey));}}
+            className="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800/90 hover:border-amber-500/40 transition flex items-start gap-3 shadow-lg cursor-pointer">
             <ItemPortrait itemKey={item.itemKey} name={item.nameEs} className="w-12 h-12 rounded-xl mt-0.5" />
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between gap-1">
@@ -1204,6 +1210,7 @@ interface ItemPopularityProps {
 }
 
 const ItemPopularity: React.FC<ItemPopularityProps> = ({ heroId, itemsDict, itemIdsDict }) => {
+  const navigate = useNavigate();
   const [data, setData] = useState<ItemPopularityResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -1254,25 +1261,24 @@ const ItemPopularity: React.FC<ItemPopularityProps> = ({ heroId, itemsDict, item
       .sort((a, b) => b[1] - a[1])
       .slice(0, 8);
 
+    const sample = phaseSample(itemsObj);
     return (
       <div className="space-y-2">
-        <h4 className={`text-xs font-bold tracking-wide uppercase ${color}`}>{title}</h4>
+        <h4 className={`text-xs font-bold tracking-wide uppercase ${color}`}>{title} <span className="text-gray-500 normal-case font-mono">· muestra {sample.toLocaleString()} compras</span></h4>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           {sortedItems.map(([rawKey, count]) => {
             const resolvedKey = resolveItemKey(rawKey);
             const dname = getItemDName(rawKey, resolvedKey);
             return (
-              <div
-                key={rawKey}
-                className="flex items-center gap-2.5 p-2 rounded-xl bg-slate-950/80 border border-slate-800 hover:border-slate-700 transition"
-              >
+              <div key={rawKey} role="link" tabIndex={0} onClick={()=>navigate(itemCardPath(resolvedKey))} onKeyDown={(e)=>{if(e.key==='Enter')navigate(itemCardPath(resolvedKey));}}
+                className="flex items-center gap-2.5 p-2 rounded-xl bg-slate-950/80 border border-slate-800 hover:border-amber-500/50 transition cursor-pointer">
                 <ItemPortrait itemKey={resolvedKey} name={dname} className="w-9 h-9 rounded-lg" />
                 <div className="flex-1 min-w-0">
                   <div className="text-xs font-semibold text-gray-200 truncate" title={dname}>
                     {dname}
                   </div>
                   <div className="text-[10px] text-gray-500 font-mono">
-                    {count.toLocaleString()} partidas
+                    {count.toLocaleString()} compras · {sample?Math.round(count/sample*100):0}% de la fase
                   </div>
                 </div>
               </div>
@@ -1317,7 +1323,7 @@ const ItemPopularity: React.FC<ItemPopularityProps> = ({ heroId, itemsDict, item
             Objetos Más Populares (Builds del Meta)
           </h3>
         </div>
-        <span className="text-xs text-gray-400">Datos en vivo de partidas de alto MMR</span>
+        <span className="text-xs text-gray-400">OpenDota itemPopularity · muestra por fase declarada · toca un ítem para su tarjeta</span>
       </div>
 
       <div className="space-y-4">
@@ -1335,12 +1341,9 @@ const ItemPopularity: React.FC<ItemPopularityProps> = ({ heroId, itemsDict, item
 
 // ─── COUNTERS & ALLIES COMPONENT ─────────────────────────────────────────────
 
-interface CountersAndAlliesProps {
-  heroId: number;
-  heroesDict: Record<number, HeroData>;
-}
+interface CountersAndAlliesProps { heroId: number; heroesDict: Record<number, HeroData>; onSelect?: (id:number)=>void; }
 
-const CountersAndAllies: React.FC<CountersAndAlliesProps> = ({ heroId, heroesDict }) => {
+const CountersAndAllies: React.FC<CountersAndAlliesProps> = ({ heroId, heroesDict, onSelect }) => {
   const [matchups, setMatchups] = useState<MatchupEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -1443,10 +1446,8 @@ const CountersAndAllies: React.FC<CountersAndAlliesProps> = ({ heroId, heroesDic
 
         <div className="space-y-2 pt-1">
           {topCounters.map((item) => (
-            <div
-              key={item.heroId}
-              className="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/70 border border-slate-800/80 hover:border-rose-900/40 transition"
-            >
+            <div key={item.heroId} role="link" tabIndex={0} onClick={()=>onSelect?.(item.heroId)} onKeyDown={(e)=>{if(e.key==='Enter')onSelect?.(item.heroId);}}
+              className="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/70 border border-slate-800/80 hover:border-rose-900/40 transition cursor-pointer">
               <div className="flex items-center gap-2.5">
                 <HeroPortrait heroKey={item.heroKey} name={item.nameEs} className="w-10 h-10" />
                 <div>
@@ -1485,10 +1486,8 @@ const CountersAndAllies: React.FC<CountersAndAlliesProps> = ({ heroId, heroesDic
 
         <div className="space-y-2 pt-1">
           {topAllies.map((item) => (
-            <div
-              key={item.heroId}
-              className="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/70 border border-slate-800/80 hover:border-emerald-900/40 transition"
-            >
+            <div key={item.heroId} role="link" tabIndex={0} onClick={()=>onSelect?.(item.heroId)} onKeyDown={(e)=>{if(e.key==='Enter')onSelect?.(item.heroId);}}
+              className="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/70 border border-slate-800/80 hover:border-emerald-900/40 transition cursor-pointer">
               <div className="flex items-center gap-2.5">
                 <HeroPortrait heroKey={item.heroKey} name={item.nameEs} className="w-10 h-10" />
                 <div>
@@ -1569,11 +1568,47 @@ class HeroDetailErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorB
   }
 }
 
+
+const HeroStoryAndPersonal: React.FC<{hero:HeroData}> = ({hero}) => {
+  const { accountId } = usePlayerContext();
+  const [personal,setPersonal]=useState<any>(null);
+  const [stratz,setStratz]=useState<any>(null);
+  const [source,setSource]=useState('');
+  useEffect(()=>{let live=true;
+    if(accountId){getHeroes(accountId).then((rows:any[])=>{if(live)setPersonal(rows.find((r:any)=>r.hero_id===hero.id)||null);}).catch(()=>{});}
+    (async()=>{ if(!accountId)return;
+      if(getStratzToken()){try{const d=await fetchStratzLive(accountId);if(live){setStratz(aggregateHeroStratz(d.matches,hero.id));setSource('STRATZ en vivo · últimas 100');}return;}catch{}}
+      const snap=stratzMatchesFor(accountId); if(live&&snap){setStratz(aggregateHeroStratz(snap,hero.id));setSource(`STRATZ snapshot ${STRATZ_GENERATED_AT}`);}
+    })();
+    return()=>{live=false};
+  },[accountId,hero.id]);
+  const lore=(loreEs as Record<string,{bio:string;hype:string}>)[String(hero.id)];
+  const hype=(lore?.hype||'').replace(/<[^>]+>/g,'');
+  return (<div className="space-y-4">
+    {lore?.bio && <div className="p-5 rounded-2xl bg-slate-900/90 border border-slate-800 shadow-xl space-y-2">
+      <h3 className="text-base font-bold text-white flex items-center gap-2"><BookOpen className="w-5 h-5 text-amber-400"/>Historia</h3>
+      {hype && <p className="text-sm text-amber-100/90 leading-relaxed">{hype}</p>}
+      <p className="text-xs text-gray-300 leading-relaxed whitespace-pre-line">{lore.bio}</p>
+      <p className="text-[10px] text-gray-500">Biografía oficial de Valve en español (dota2.com), incorporada a la app.</p>
+    </div>}
+    {(personal||stratz) && <div className="p-5 rounded-2xl bg-slate-900/90 border border-slate-800 shadow-xl space-y-2">
+      <h3 className="text-base font-bold text-white">Tu historial con este héroe</h3>
+      {personal && <p className="text-xs text-gray-300">OpenDota: <b className="text-white">{personal.games} partidas · {personal.win}V–{personal.games-personal.win}D</b> ({personal.games?Math.round(personal.win/personal.games*100):0}% WR) · con aliados {personal.with_games} · contra {personal.against_games}</p>}
+      {stratz && stratz.games>0 ? <div className="text-xs text-gray-300 space-y-1">
+        <p>{source}: <b className="text-white">{stratz.games} partidas · {stratz.wins}V–{stratz.games-stratz.wins}D</b></p>
+        {stratz.positions.length>0 && <p>Posición real: {stratz.positions.map((p:any)=>`Pos ${p.position} ${p.wins}V–${p.games-p.wins}D`).join(' · ')}</p>}
+        {stratz.brackets.length>0 && <p>Bracket STRATZ: {stratz.brackets.map((b:any)=>`${b.bracket} (${b.games})`).join(' · ')}</p>}
+      </div> : <p className="text-xs text-gray-500">STRATZ: N/D para este héroe en la muestra{source?` (${source})`:''}.</p>}
+    </div>}
+  </div>);
+};
+
 // ─── HERO DETAIL VIEW COMPONENT ───────────────────────────────────────────────
 
 interface HeroDetailViewProps {
   hero: HeroData;
   onBack: () => void;
+  onSelect?: (id:number)=>void;
   heroesDict: Record<number, HeroData>;
   abilitiesDict: Record<string, AbilityConstant>;
   heroAbilitiesDict: Record<string, HeroAbilityMapping>;
@@ -1584,6 +1619,7 @@ interface HeroDetailViewProps {
 const HeroDetailView: React.FC<HeroDetailViewProps> = ({
   hero,
   onBack,
+  onSelect,
   heroesDict,
   abilitiesDict,
   heroAbilitiesDict,
@@ -1869,6 +1905,7 @@ const HeroDetailView: React.FC<HeroDetailViewProps> = ({
         </div>
       </div>
 
+      <HeroStoryAndPersonal hero={hero} />
       {/* Abilities Section */}
       <AbilitiesSection
         heroKey={heroKey}
@@ -1886,7 +1923,7 @@ const HeroDetailView: React.FC<HeroDetailViewProps> = ({
       <HeroAntiBuildsSection hero={hero} />
 
       {/* Counters & Allies Section */}
-      <CountersAndAllies heroId={hero.id} heroesDict={heroesDict} />
+      <CountersAndAllies heroId={hero.id} heroesDict={heroesDict} onSelect={onSelect} />
     </div>
   );
 };
@@ -1894,6 +1931,7 @@ const HeroDetailView: React.FC<HeroDetailViewProps> = ({
 // ─── MAIN HERO ENCYCLOPEDIA PAGE ─────────────────────────────────────────────
 
 export const HeroEncyclopediaPage: React.FC = () => {
+  const [searchParams,setSearchParams]=useSearchParams();
   // Data Sources
   const [heroes, setHeroes] = useState<Record<number, HeroData>>({});
   const [abilitiesDict, setAbilitiesDict] = useState<Record<string, AbilityConstant>>({});
@@ -1906,7 +1944,9 @@ export const HeroEncyclopediaPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   // View States
-  const [selectedHeroId, setSelectedHeroId] = useState<number | null>(null);
+  const [selectedHeroId, setSelectedHeroIdState] = useState<number | null>(()=>{const h=Number(searchParams.get('hero'));return h>0?h:null;});
+  const setSelectedHeroId=(id:number|null)=>{setSelectedHeroIdState(id);const n=new URLSearchParams(searchParams);if(id)n.set('hero',String(id));else n.delete('hero');setSearchParams(n);};
+  useEffect(()=>{const h=Number(searchParams.get('hero'));setSelectedHeroIdState(h>0?h:null);},[searchParams]);
 
   // Filters & Search
   const [searchTerm, setSearchTerm] = useState('');
@@ -2024,6 +2064,7 @@ export const HeroEncyclopediaPage: React.FC = () => {
         <HeroDetailErrorBoundary onBack={() => setSelectedHeroId(null)}>
           <HeroDetailView
             hero={selectedHero}
+            onSelect={(id)=>{setSelectedHeroId(id);window.scrollTo({top:0});}}
             onBack={() => setSelectedHeroId(null)}
             heroesDict={heroes}
             abilitiesDict={abilitiesDict}
