@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advantageSeries, benchmarkRows, checkpoints, objectiveEvents, teamfightSummaries, visionBuckets } from '../src/utils/diagnosisCharts.ts';
+import { advantageSeries, benchmarkRows, checkpoints, individualAudit, objectiveEvents, tacticalFactors, teamfightSummaries, visionBuckets } from '../src/utils/diagnosisCharts.ts';
 
 const player = (slot: number, extra: object = {}) => ({
   player_slot: slot, hero_id: slot + 1, kills: 1, deaths: 1, assists: 1,
@@ -53,4 +53,19 @@ test('sin parsear: vacío declarado, benchmarks con percentil', () => {
   assert.deepEqual(objectiveEvents(bare, true), []);
   assert.deepEqual(teamfightSummaries(bare, true), []);
   assert.equal(benchmarkRows(match.players[0])[0].pct, 80);
+});
+
+test('individualAudit: STRATZ real, KP, benchmark y N/D sin STRATZ', () => {
+  const rows = individualAudit(match, match.players[0], { position: 4, lane: 'Off', live: true });
+  assert.match(rows[0].value, /Pos 4/); assert.equal(rows[0].source, 'STRATZ en vivo');
+  assert.ok(rows.some((r) => r.label === 'Benchmark GPM' && r.pct === 80));
+  const nd = individualAudit(match, match.players[0], null);
+  assert.equal(nd[0].status, 'nd');
+});
+test('tacticalFactors: equipo vs rival y N/D sin parsear', () => {
+  const f = tacticalFactors(match, true);
+  assert.ok(f.length >= 10); assert.equal(f[0].pct, 50);
+  const bare: any = { ...match, objectives: undefined, teamfights: undefined, radiant_gold_adv: undefined, radiant_xp_adv: undefined };
+  const g = tacticalFactors(bare, true);
+  assert.ok(g.some((x) => x.label === 'Teamfights' && x.equipo === 'N/D'));
 });
