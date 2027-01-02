@@ -10,7 +10,7 @@ import type { StratzMatch } from '../utils/stratzSnapshot';
  */
 
 export const STRATZ_TOKEN_KEY = 'dotascope_stratz_token_v1';
-const CACHE_PREFIX = 'dotascope_stratz_live_v2:';
+const CACHE_PREFIX = 'dotascope_stratz_live_v3:';
 export const STRATZ_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 export const STRATZ_TOKEN_EVENT = 'dotascope-stratz-token-changed';
 
@@ -66,6 +66,7 @@ interface RawMatch {
   id: number;
   startDateTime: number;
   didRadiantWin: boolean;
+  bracket?: number | null;
   players: RawPlayer[];
 }
 
@@ -100,6 +101,7 @@ export function parseStratzMatches(
       position: parsePosition(me.position),
       lane: me.lane ?? null,
       mates,
+      bracket: match.bracket ?? null,
       players: (match.players || []).map((p) => ({
         accountId: p.steamAccountId,
         heroId: p.heroId,
@@ -115,7 +117,7 @@ export function parseStratzMatches(
 export function buildStratzQuery(accountId: number, take = 100): string {
   const id = Math.trunc(accountId);
   const n = Math.min(100, Math.max(1, Math.trunc(take)));
-  return `{ player(steamAccountId: ${id}) { guildMember { guildId } matches(request: { take: ${n} }) { id startDateTime didRadiantWin players { steamAccountId heroId position lane isRadiant } } } }`;
+  return `{ player(steamAccountId: ${id}) { guildMember { guildId } matches(request: { take: ${n} }) { id startDateTime didRadiantWin bracket players { steamAccountId heroId position lane isRadiant } } } }`;
 }
 
 export function readStratzCache(accountId: number): StratzLiveData | null {

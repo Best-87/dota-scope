@@ -1,6 +1,7 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.84';
+export const APP_VERSION = '1.8.85';
 export const APP_CHANGELOG: string[] = [
+  '[Ambas] Némesis, víctimas y sinergias calculados con STRATZ: con tu token, la tarjeta usa tus partidas STRATZ en vivo (posición real 1–5 de cada héroe y tuya, bracket STRATZ, tu héroe en el cruce, muestra y V–D declarados) y suma la pestaña Sinergias con aliados. Sin token o sin muestra, OpenDota como siempre y N/D honesto.',
   '[Ambas] STRATZ dentro del análisis de partida, sin cambiar el diseño: al abrir una partida, la posición real 1–5 y línea de STRATZ (en vivo con tu token, los 10 jugadores; snapshot, tu jugador) alimentan Marcador, Fase de Líneas, Auditoría Individual, Factores Tácticos e Ítems, cruzadas por match_id y con la cobertura declarada arriba. Tu ajuste manual sigue mandando y sin STRATZ todo queda con la inferencia OpenDota como siempre. Pollinations ya no da error 422: prompt compacto y reintento más corto.',
   '[Ambas] Precisión STRATZ en Battle Report y Análisis Pro: la posición real 1–5 y línea de STRATZ (en vivo con tu token o snapshot fechado) reemplazan la inferencia de OpenDota partida a partida por match_id, con cobertura y fuente declaradas; KDA/GPM por rol ya no dependen de adivinar tu posición. Sin token sigue OpenDota como siempre.',
   '[Ambas] STRATZ en vivo con tu token personal: pégalo en Más (queda solo en tu dispositivo, nunca se comparte) y tu posición real 1–5, línea, héroes por rol y dúo del clan se actualizan solos en Perfil, directo desde tu IP con caché de 6 h. Sin token o si STRATZ limita, sigue el snapshot fechado y la inferencia de OpenDota como siempre.',

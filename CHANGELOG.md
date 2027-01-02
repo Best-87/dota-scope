@@ -4,6 +4,10 @@ Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más r
 
 **Plataforma de cada nota (obligatorio):** `[Web]` = solo navegador/PWA (PC y móvil web), `[Android]` = solo APK Android (incluye push/servidor para la APK), `[Ambas]` = Web y Android. Toda nota nueva debe empezar con una de estas tres etiquetas; si un cambio mezcla plataformas, se divide en notas separadas.
 
+## 1.8.85 — 2027-01-01
+
+- [Ambas] Némesis/víctimas/sinergias con STRATZ en vivo (token personal): cálculo desde partidas STRATZ con los 10 jugadores, posición real, bracket crudo STRATZ verificado en esquema, muestra mín. 3 y V–D/winrate por héroe; pestaña Sinergias nueva en la tarjeta existente, diseño intacto. Fallback OpenDota (against/with) sin token o sin muestra; snapshot sin jugadores no se usa para inventar cruces.
+
 ## 1.8.84 — 2027-01-01
 
 - [Ambas] En reversa, sin rediseño: STRATZ en vivo (token personal, los 10 jugadores) o snapshot (foco) entra al análisis de la partida ya existente — Marcador, Fase de Líneas, Auditoría Individual, Factores Tácticos e Ítems usan posición/línea real cruzada por match_id, con cobertura y fuente declaradas en el resumen. Jerarquía: ajuste manual > STRATZ > inferencia OpenDota; sin cobertura, OpenDota como siempre. Pollinations anti-422 (prompt compacto, reintento corto, errores 402/413/422 claros) tomado de PR #51 sin su rediseño, que queda sin mergear.
