@@ -385,7 +385,6 @@ export const MatchPage: React.FC = () => {
           <ShoppingBag className="w-4 h-4" />
           <span>Timings de Items</span>
         </button>
-      </div>
 
 
         <button
