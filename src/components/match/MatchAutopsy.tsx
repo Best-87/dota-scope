@@ -51,7 +51,7 @@ import HeroIcon from '../common/HeroIcon';
 import { buildCoachPlan } from '../../utils/coachPlan';
 import { useStratzMatches } from '../../hooks/useStratzMatches';
 import { Area, ReferenceLine, ComposedChart, Line } from 'recharts';
-import { advantageSeries, benchmarkRows, checkpoints, fmtTime, objectiveEvents, sumBy, teamfightSummaries, teamOf, visionBuckets } from '../../utils/diagnosisCharts';
+import { advantageSeries, benchmarkRows, checkpoints, fmtTime, individualAudit, objectiveEvents, sumBy, tacticalFactors, teamfightSummaries, teamOf, visionBuckets } from '../../utils/diagnosisCharts';
 import { laneLabel } from '../../utils/stratzSnapshot';
 import type { MatchPlayer } from '../../api/types';
 import { useConstants } from '../../hooks/useConstants';
@@ -688,6 +688,12 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
               </div>
             )}
 
+            {(() => { const ap = match.players?.find((p) => p.player_slot === activeRoleEval.playerSlot); const isFocus = !!focusAccountId && ap?.account_id === focusAccountId; const rows = individualAudit(match, ap, isFocus && stratzThisMatch ? { position: stratzThisMatch.position ?? null, lane: laneLabel(stratzThisMatch.lane), live: !!stratz.live } : null); return (
+              <div className="rounded-2xl border border-[#D6AD55]/25 bg-black/40 p-3 space-y-2">
+                <div className="flex justify-between gap-2 flex-wrap"><strong className="text-sm text-[#F4F0E8]">Auditoría renovada · evidencia</strong><span className="text-[10px] text-[#A6A09A]">OpenDota + STRATZ · hecho ≠ hipótesis · N/D declarado</span></div>
+                {rows.map((r) => (<div key={r.label} className="grid grid-cols-[110px_1fr_auto] gap-2 items-center text-[11px]"><span className="text-gray-400 font-bold">{r.label}</span><span><span className="block h-2 rounded bg-white/10 overflow-hidden"><span className={`block h-full ${r.status==='good'?'bg-emerald-400':r.status==='poor'?'bg-rose-400':r.status==='nd'?'bg-gray-600':'bg-[#D6AD55]'}`} style={{width:`${r.pct??0}%`}} /></span><span className="text-gray-400">{r.detail} · {r.source} · {r.kind}</span></span><strong className="text-[#ECCA7D] font-mono">{r.value}</strong></div>))}
+              </div>); })()}
+
             <details><summary className="cursor-pointer text-sm font-bold text-[#d6ad55] py-1">Detalle del rol: métricas, alertas y aciertos</summary><div className="space-y-4 mt-2">
             {/* BarChart */}
             {barData.length > 0 && (
@@ -791,6 +797,10 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
               </button>
             ))}
           </div>
+        </div>
+        <div className="rounded-2xl border border-[#D6AD55]/25 bg-black/40 p-3 space-y-2">
+          <div className="flex justify-between gap-2 flex-wrap"><strong className="text-sm text-[#F4F0E8]">Factores tácticos · datos reales</strong><span className="text-[10px] text-[#A6A09A]">Equipo vs rival · OpenDota/STRATZ · N/D si sin parsear</span></div>
+          {tacticalFactors(match, targetTeamIsRadiant).map((f) => (<div key={f.label} className="grid grid-cols-[110px_1fr_auto] gap-2 items-center text-[11px]"><span className="text-gray-400 font-bold">{f.label}</span><span><span className="flex h-2 rounded overflow-hidden bg-rose-400/50"><span className="bg-[#D6AD55] h-full" style={{width:`${f.pct??0}%`}} /></span><span className="text-gray-400">{f.lectura} · {f.source} · {f.kind}</span></span><strong className="text-[#ECCA7D] font-mono">{f.equipo} vs {f.rival}</strong></div>))}
         </div>
         {filteredFindings.length === 0
           ? <div className="text-center py-8 text-gray-400 text-sm">No hay observaciones en esta categoría.</div>
