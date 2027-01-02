@@ -4,6 +4,10 @@ Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más r
 
 **Plataforma de cada nota (obligatorio):** `[Web]` = solo navegador/PWA (PC y móvil web), `[Android]` = solo APK Android (incluye push/servidor para la APK), `[Ambas]` = Web y Android. Toda nota nueva debe empezar con una de estas tres etiquetas; si un cambio mezcla plataformas, se divide en notas separadas.
 
+## 1.8.86 — 2027-01-02
+
+- [Ambas] Prototipo StratzScope aplicado a DotaScope manteniendo su diseño negro/dorado Glass: héroes e ítems clickeables en toda la app (iconos centrales HeroIcon/ItemIcon con stopPropagation) hacia tarjeta de héroe / detalle de ítem por deep-link; historia oficial de Valve en español incorporada (128 héroes, bio+hype), explicación, habilidades, talentos, matchups clickeables, builds OpenDota itemPopularity por fase con muestra y % declarados e ítems clickeables, historial personal OpenDota y posición/bracket STRATZ en vivo o snapshot; ítem con componentes/«se usa en» clickeables y navegación volver; enciclopedia buscable existente.
+
 ## 1.8.85 — 2027-01-01
 
 - [Ambas] Némesis/víctimas/sinergias con STRATZ en vivo (token personal): cálculo desde partidas STRATZ con los 10 jugadores, posición real, bracket crudo STRATZ verificado en esquema, muestra mín. 3 y V–D/winrate por héroe; pestaña Sinergias nueva en la tarjeta existente, diseño intacto. Fallback OpenDota (against/with) sin token o sin muestra; snapshot sin jugadores no se usa para inventar cruces.

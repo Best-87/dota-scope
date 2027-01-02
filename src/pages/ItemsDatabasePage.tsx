@@ -1168,7 +1168,7 @@ export const ItemsDatabasePage: React.FC = () => {
 
   // Filters & Search
   const [selectedCategory, setSelectedCategory] = useState<CategoryId>('all');
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [searchQuery, setSearchQuery] = useState<string>(() => searchParams.get('q') ?? '');
   useEffect(()=>{const q=searchParams.get('q'); if(q) setSearchQuery(q);},[searchParams]);
   const [sortBy, setSortBy] = useState<'cost_asc' | 'cost_desc' | 'name_asc' | 'name_desc'>('cost_desc');
@@ -1424,9 +1424,12 @@ export const ItemsDatabasePage: React.FC = () => {
   const handleCloseDetail = () => {
     setActiveItemKey(null);
     setNavigationHistory([]);
+    if(searchParams.get('item')){const n=new URLSearchParams(searchParams);n.delete('item');setSearchParams(n,{replace:true});}
   };
 
   const activeItem = activeItemKey ? itemsByKey[activeItemKey] : null;
+  // Deep-link ?item=key (desde cualquier icono de ítem de la app): abre su tarjeta.
+  useEffect(()=>{const k=searchParams.get('item');if(k&&itemsByKey[k]&&activeItemKey!==k)setActiveItemKey(k);},[searchParams,itemsByKey]);
 
   return (
     <div className="space-y-6 pb-16 selection:bg-red-500/30 selection:text-white">
