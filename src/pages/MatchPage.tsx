@@ -253,6 +253,8 @@ export const MatchPage: React.FC = () => {
         )}
       </section>
 
+      <p className="text-[11px] text-[#A6A09A] px-1">Fuentes: OpenDota {match.radiant_gold_adv?.length ? '· parseada' : '· sin parsear (N/D declarado)'} · STRATZ posición/línea en vivo o snapshot cuando la partida está cubierta · Coach BOT AI / Pollinations / Gemini en Diagnóstico. Hecho ≠ hipótesis.</p>
+
       {/* ── Parse Banner (visible en todas las tabs si la partida no está parseada) ── */}
       {!match.radiant_gold_adv || match.radiant_gold_adv.length === 0 ? (
         parseRequested ? (
@@ -282,21 +284,21 @@ export const MatchPage: React.FC = () => {
 
       {/* Navigation Tabs */}
       <MobileTabSelect ariaLabel="Sección de la partida" value={activeTab} onChange={(v) => setActiveTab(v as typeof activeTab)} options={[
-        { value: 'autopsy', label: 'Diagnóstico Táctico' },
-        { value: 'laning', label: 'Fase de Líneas' },
-        { value: 'learning', label: 'Videos & Guías IA' },
-        { value: 'scoreboard', label: 'Marcador General' },
-        { value: 'gold_xp', label: 'Patrimonio & Oro' },
-        { value: 'wards', label: 'Mapa de Wards' },
-        ...(hasPositionData ? [{ value: 'position', label: 'Mapa de Posición' }] : []),
-        { value: 'items', label: 'Timings de Items' },
+        { value: 'autopsy', label: '7 · Diagnóstico' },
+        { value: 'laning', label: '3 · Líneas' },
+        { value: 'learning', label: '8 · Coach y guías' },
+        { value: 'scoreboard', label: '1–2 · Resumen y jugadores' },
+        { value: 'gold_xp', label: '4 · Economía' },
+        { value: 'wards', label: '5 · Visión' },
+        ...(hasPositionData ? [{ value: 'position', label: '5 · Posición' }] : []),
+        { value: 'items', label: '6 · Ítems y builds' },
       ]} />
       <div className="hidden lg:flex items-center gap-2 border-b border-[#D6AD55]/18 pb-3 overflow-x-auto scrollbar-thin">
         <button
           onClick={() => setActiveTab('autopsy')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition shrink-0 ${
             activeTab === 'autopsy'
-              ? 'bg-rose-600/20 text-rose-400 border border-rose-500/30 shadow'
+              ? 'bg-[#D6AD55] text-black border border-[#D6AD55] shadow'
               : 'text-gray-400 hover:text-gray-200 hover:bg-slate-900/60'
           }`}
         >
@@ -308,7 +310,7 @@ export const MatchPage: React.FC = () => {
           onClick={() => setActiveTab('laning')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition shrink-0 ${
             activeTab === 'laning'
-              ? 'bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 shadow'
+              ? 'bg-[#D6AD55] text-black border border-[#D6AD55] shadow'
               : 'text-gray-400 hover:text-gray-200 hover:bg-slate-900/60'
           }`}
         >
@@ -320,7 +322,7 @@ export const MatchPage: React.FC = () => {
           onClick={() => setActiveTab('learning')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition shrink-0 ${
             activeTab === 'learning'
-              ? 'bg-red-600/20 text-red-400 border border-red-500/30 shadow'
+              ? 'bg-[#D6AD55] text-black border border-[#D6AD55] shadow'
               : 'text-gray-400 hover:text-gray-200 hover:bg-slate-900/60'
           }`}
         >
@@ -332,7 +334,7 @@ export const MatchPage: React.FC = () => {
           onClick={() => setActiveTab('scoreboard')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition shrink-0 ${
             activeTab === 'scoreboard'
-              ? 'bg-red-600/20 text-red-400 border border-red-500/30'
+              ? 'bg-[#D6AD55] text-black border border-[#D6AD55] shadow'
               : 'text-gray-400 hover:text-gray-200 hover:bg-slate-900/60'
           }`}
         >
@@ -356,7 +358,7 @@ export const MatchPage: React.FC = () => {
           onClick={() => setActiveTab('wards')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition shrink-0 ${
             activeTab === 'wards'
-              ? 'bg-red-600/20 text-red-400 border border-red-500/30'
+              ? 'bg-[#D6AD55] text-black border border-[#D6AD55] shadow'
               : 'text-gray-400 hover:text-gray-200 hover:bg-slate-900/60'
           }`}
         >
@@ -369,7 +371,7 @@ export const MatchPage: React.FC = () => {
             onClick={() => setActiveTab('position')}
             className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition shrink-0 ${
               activeTab === 'position'
-                ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40 shadow'
+                ? 'bg-[#D6AD55] text-black border border-[#D6AD55] shadow'
                 : 'text-gray-400 hover:text-gray-200 hover:bg-slate-900/60'
             }`}
           >
@@ -382,7 +384,7 @@ export const MatchPage: React.FC = () => {
           onClick={() => setActiveTab('items')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition shrink-0 ${
             activeTab === 'items'
-              ? 'bg-red-600/20 text-red-400 border border-red-500/30'
+              ? 'bg-[#D6AD55] text-black border border-[#D6AD55] shadow'
               : 'text-gray-400 hover:text-gray-200 hover:bg-slate-900/60'
           }`}
         >
