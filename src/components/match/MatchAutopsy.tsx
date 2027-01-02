@@ -213,7 +213,7 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
   return (
     <div className="space-y-4">
       {/* ── Header Banner ── */}
-      <div className={`border rounded-2xl p-4 sm:p-5 shadow-xl ${isVictory ? 'bg-slate-900/90 border-emerald-500/30' : 'bg-slate-900/90 border-rose-500/40'}`}>
+      <div className={`border rounded-2xl p-4 sm:p-5 shadow-xl bg-black/85 ${isVictory ? 'border-emerald-500/30' : 'border-rose-500/40'}`}>
         <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
           <div className="flex-1">
             <div className="flex items-center gap-2 mb-2 flex-wrap">
@@ -242,10 +242,33 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
             <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
               {isVictory ? 'Qué salió bien y qué pulir' : 'Por qué se perdió'}
             </h2>
+
+            <div className="flex flex-wrap gap-1.5 mt-3 text-[11px] font-bold">
+              <span className="px-2 py-1 rounded-full bg-[#D6AD55] text-black">Diagnóstico reorganizado · preview</span>
+              <span className="px-2 py-1 rounded-full border border-[#D6AD55]/40 text-[#ECCA7D]">OpenDota {autopsy.hasParsedTelemetry ? '· parseada' : '· sin parsear'}</span>
+              <span className="px-2 py-1 rounded-full border border-[#D6AD55]/40 text-[#ECCA7D]">STRATZ {stratzThisMatch ? (stratz.live ? '· en vivo' : '· snapshot') + ` · pos ${stratzThisMatch.position ?? '—'} · ${laneLabel(stratzThisMatch.lane)}` : '· sin esta partida'}</span>
+              <span className="px-2 py-1 rounded-full border border-white/15 text-[#A6A09A]">Objetivos {match.objectives?.length || 'N/D'} · Peleas {match.teamfights?.length || 'N/D'}</span>
+            </div>
+            <p className="text-[11px] text-[#A6A09A] mt-2">Hecho = dato observado de la fuente citada. Hipótesis = interpretación; la causa de un quiebre no la confirma la curva sola. Lo que falte sin parsear se declara N/D, no se inventa.</p>
+            <nav className="flex flex-wrap gap-1.5 mt-3 text-[11px] font-bold" aria-label="Secciones del diagnóstico">
+              {[['#diag-resumen','1 Resumen'],['#diag-quiebre','2 Quiebre'],['#diag-evidencia','3 Evidencia'],['#diag-auditoria','4 Auditoría'],['#diag-factores','5 Factores'],['#diag-coach','6 Coach']].map(([href,label]) => (
+                <a key={href} href={href} className="px-2.5 py-1 rounded-full border border-[#D6AD55]/30 text-[#ECCA7D] hover:bg-[#D6AD55]/15 transition">{label}</a>
+              ))}
+            </nav>
           </div>
 
-          <details className="w-full lg:w-56 flex-shrink-0">
-            <summary className="cursor-pointer text-xs font-bold text-[#d6ad55] py-1">Índices del equipo</summary>
+        </div>
+      </div>
+
+
+
+      {/* ── 1 · Resumen del equipo: radar + índices ── */}
+      <section id="diag-resumen" className="bg-black/80 border border-[#D6AD55]/25 rounded-2xl p-4 shadow-xl">
+        <div className="flex justify-between gap-2 flex-wrap mb-2">
+          <h3 className="text-base font-bold text-white tracking-tight">1 · Resumen del equipo</h3>
+          <span className="text-[10px] text-[#A6A09A]">Índices heurísticos 0–100 · OpenDota · N/D declarado</span>
+        </div>
+        <div className="grid sm:grid-cols-2 gap-4 items-center">
           <div className="flex flex-col items-center">
             <div className="w-full h-44">
               <ResponsiveContainer width="100%" height="100%">
@@ -271,12 +294,106 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
               {autopsy.hasParsedTelemetry ? 'Con telemetría parseada' : 'Estimación sin replay (Visión N/D)'}
             </span>
           </div>
-          </details>
+
+          <div className="space-y-2">
+            {([['Líneas', teamScores.laning], ['Visión', teamScores.vision], ['Economía', teamScores.economy], ['Peleas', teamScores.teamfight], ['Objetivos', teamScores.objectives]] as const).map(([label, v]) => (
+              <div key={label} className="text-xs">
+                <div className="flex justify-between"><span className="text-[#F4F0E8] font-bold">{label}</span><span className="font-mono text-[#ECCA7D]">{v ?? 'N/D'}{v != null ? '/100' : ''}</span></div>
+                <div className="h-2 rounded bg-white/10 mt-0.5 overflow-hidden"><div className={`h-full rounded ${v == null ? 'bg-gray-600' : v >= 75 ? 'bg-emerald-400' : v >= 50 ? 'bg-[#D6AD55]' : 'bg-rose-400'}`} style={{ width: `${v ?? 0}%` }} /></div>
+              </div>
+            ))}
+            <p className="text-[10px] text-[#A6A09A]">El radar y las barras dicen lo mismo: la forma se ve en el radar, el número exacto en la barra.</p>
+          </div>
         </div>
-      </div>
+      </section>
 
+      {/* ── Legend (collapsible) ── */}
+      {showLegend && (
+        <div className="bg-slate-900/95 border-2 border-amber-500/30 rounded-2xl p-4 sm:p-5 shadow-2xl space-y-5">
+          <div className="flex items-center justify-between border-b border-[#D6AD55]/18 pb-3">
+            <div className="flex items-center gap-2">
+              <BookOpen className="w-5 h-5 text-amber-400" />
+              <h3 className="text-base font-bold text-white">Leyenda de Evaluación Táctica</h3>
+            </div>
+            <button onClick={() => setShowLegend(false)} className="text-xs font-semibold text-gray-400 hover:text-white px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 transition">Cerrar ✕</button>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs">
+            {[
+              { g: 'S', range: '88–100', cls: 'bg-amber-400 text-slate-950 shadow-[0_0_8px_#f59e0b]', desc: 'Impecable' },
+              { g: 'A', range: '75–87', cls: 'bg-emerald-500 text-white', desc: 'Muy bueno' },
+              { g: 'B', range: '62–74', cls: 'bg-sky-500 text-white', desc: 'Aceptable' },
+              { g: 'C', range: '48–61', cls: 'bg-indigo-500 text-white', desc: 'Deficiente' },
+              { g: 'D', range: '35–47', cls: 'bg-orange-500 text-white', desc: 'Crítico' },
+              { g: 'F', range: '<35', cls: 'bg-rose-600 text-white', desc: 'Colapso' },
+            ].map(({ g, range, cls, desc }) => (
+              <div key={g} className="bg-[#0d0b09]/70 border border-[#D6AD55]/18 rounded-xl p-2.5 flex items-center gap-2">
+                <span className={`w-7 h-7 rounded-lg font-black flex items-center justify-center font-mono text-sm flex-shrink-0 ${cls}`}>{g}</span>
+                <div><div className="font-bold text-gray-200">{range}</div><div className="text-gray-500 text-[10px]">{desc}</div></div>
+              </div>
+            ))}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-5 gap-2 text-[11px]">
+            {[
+              { k: 'Líneas', v: 'Rendimiento en laning phase (si hay telemetría)' },
+              { k: 'Visión', v: 'Wards colocados (N/D si falta parseo)' },
+              { k: 'Economía', v: 'GPM/XPM contextual al rol y duración' },
+              { k: 'Teamfight', v: 'KDA y participación en kills' },
+              { k: 'Objetivos', v: 'Daño a torres registrado (N/D si ausente)' },
+            ].map(({ k, v }) => (
+              <div key={k} className="bg-[#0d0b09]/70 border border-[#D6AD55]/18 rounded-xl p-2.5">
+                <div className="font-bold text-gray-200 mb-0.5">{k}</div>
+                <div className="text-gray-500 leading-relaxed">{v}</div>
+              </div>
+            ))}
+          </div>
+          <p className="text-[11px] text-gray-400 italic">
+            Nota: Las puntuaciones y letras (S–F) son índices heurísticos orientativos basados en métricas disponibles, no mediciones científicas absolutas.
+          </p>
+        </div>
+      )}
 
-      {/* ── Diagnóstico v2 ampliado: fuentes + gráficos (preview) ── */}
+      {/* ── 2 · Punto de quiebre ── */}
+      {tippingPoint && (
+        <section id="diag-quiebre" className="bg-gradient-to-r from-rose-950/60 via-black to-black border border-rose-500/50 rounded-2xl p-4 sm:p-5 shadow-2xl">
+          <div className="flex items-start gap-4">
+            <div className="w-12 h-12 rounded-xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center flex-shrink-0">
+              <Flame className="w-6 h-6 text-rose-400 animate-pulse" />
+            </div>
+            <div className="flex-1">
+              <div className="flex items-center gap-2 mb-1 flex-wrap">
+                <span className="text-xs font-black uppercase tracking-wider text-rose-400 bg-rose-500/20 px-2 py-0.5 rounded">2 · Punto de Quiebre Económico</span>
+                <span className="text-xs font-mono text-gray-400 flex items-center gap-1"><Clock className="w-3.5 h-3.5 text-gray-500" /> Minuto {tippingPoint.minute}:00</span>
+                {tippingPoint.confidence && (
+                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-gray-300">
+                    Confianza: {tippingPoint.confidence === 'high' ? 'alta' : tippingPoint.confidence === 'medium' ? 'media' : 'baja'}
+                  </span>
+                )}
+              </div>
+              <h3 className="text-base font-bold text-white tracking-tight">El momento que inclinó la economía</h3>
+              {tippingPoint.observedFact ? (
+                <div className="mt-2 space-y-1 text-sm">
+                  <p className="text-gray-200">
+                    <span className="text-xs font-bold uppercase tracking-wider text-sky-400 mr-1.5">Dato observado:</span>
+                    {tippingPoint.observedFact}
+                  </p>
+                  {tippingPoint.interpretation && (
+                    <details><summary className="cursor-pointer text-xs font-bold text-[#d6ad55]">Interpretación</summary>
+                    <p className="text-gray-400 text-xs leading-relaxed mt-1">{tippingPoint.interpretation}</p></details>
+                  )}
+                </div>
+              ) : (
+                <p className="text-sm text-gray-300 mt-2 leading-relaxed">{tippingPoint.description}</p>
+              )}
+              <div className="mt-3 flex items-center gap-2 text-xs font-mono text-rose-300">
+                <span>Variación neta:</span>
+                <strong className="text-rose-400">-{tippingPoint.goldSwing.toLocaleString()} Oro</strong>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ── 3 · Evidencia de la partida (OpenDota/STRATZ) ── */}
       {(() => {
         const team = teamOf(match, targetTeamIsRadiant);
         const rival = teamOf(match, !targetTeamIsRadiant);
@@ -310,15 +427,8 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
           <div className="flex justify-between gap-2 text-xs"><strong className="text-[#F4F0E8]">{t}</strong><span className="text-[#A6A09A] text-right">{src}</span></div>
         );
         return (
-      <div className="bg-black/80 border border-[#D6AD55]/30 rounded-2xl p-4 shadow-xl space-y-4">
-        <div className="flex flex-wrap gap-1.5 text-[11px] font-bold">
-          <span className="px-2 py-1 rounded-full bg-[#D6AD55] text-black">Nuevo · Diagnóstico v2</span>
-          <span className="px-2 py-1 rounded-full border border-[#D6AD55]/40 text-[#ECCA7D]">OpenDota {autopsy.hasParsedTelemetry ? '· parseada' : '· sin parsear'}</span>
-          <span className="px-2 py-1 rounded-full border border-[#D6AD55]/40 text-[#ECCA7D]">STRATZ {stratzThisMatch ? (stratz.live ? '· en vivo' : '· snapshot') + ` · pos ${stratzThisMatch.position ?? '—'} · ${laneLabel(stratzThisMatch.lane)}` : '· sin esta partida'}</span>
-          <span className="px-2 py-1 rounded-full border border-white/15 text-[#A6A09A]">Objetivos {objectives.length || 'N/D'} · Peleas {fights.length || 'N/D'} · Benchmarks {benches.length || 'N/D'}</span>
-        </div>
-        <p className="text-[11px] text-[#A6A09A]">Hecho = dato observado de la fuente citada. Hipótesis = interpretación; la causa de un quiebre no la confirma la curva sola. Lo que falte sin parsear se declara N/D, no se inventa.</p>
-
+      <section id="diag-evidencia" className="bg-black/80 border border-[#D6AD55]/25 rounded-2xl p-4 shadow-xl space-y-4">
+        <div className="flex justify-between gap-2 flex-wrap"><h3 className="text-base font-bold text-white tracking-tight">3 · Evidencia de la partida</h3><span className="text-[10px] text-[#A6A09A]">Curva, equipo vs rival, jugadores, visión, objetivos · hecho ≠ hipótesis</span></div>
         {adv.length > 2 ? (
           <div>
             {title('Ventaja de oro y XP por minuto', 'OpenDota · hecho · dorado oro, blanco XP')}
@@ -339,21 +449,12 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
           </div>
         ) : <p className="text-xs text-[#A6A09A]">Sin serie oro/XP: partida sin parsear en OpenDota. Solicita el parseo para ver el gráfico.</p>}
 
-        <div className="grid grid-cols-5 gap-1.5 text-center">
-          {([['Líneas', teamScores.laning], ['Visión', teamScores.vision], ['Economía', teamScores.economy], ['Peleas', teamScores.teamfight], ['Objetivos', teamScores.objectives]] as const).map(([label, v]) => (
-            <div key={label} className="bg-[#0d0b09] border border-[#D6AD55]/20 rounded-xl p-2">
-              <div className="text-[10px] uppercase tracking-wide text-[#A6A09A]">{label}</div>
-              <div className="text-base font-black text-[#F4F0E8]">{v ?? 'N/D'}</div>
-              <div className="h-1.5 rounded bg-white/10 mt-1"><div className="h-full rounded bg-[#D6AD55]" style={{ width: `${v ?? 0}%` }} /></div>
-            </div>))}
-        </div>
-
         <div className="space-y-1.5">
-          {title('Tu equipo vs rival', 'OpenDota · dorado equipo, rojo rival')}
+          {title('Tu equipo vs rival', 'OpenDota · dorado izquierda equipo, rojo derecha rival, centro = empate visual')}
           {cmpRows.map(([label, a, b]) => { const max = Math.max(a, b, 1); return (
             <div key={label} className="text-xs">
               <div className="flex justify-between"><span className="text-[#F4F0E8] font-bold">{label}</span><span className="text-[#A6A09A]">{a.toLocaleString()} vs {b.toLocaleString()}</span></div>
-              <div className="flex gap-1 mt-0.5"><div className="h-2 rounded bg-[#D6AD55]" style={{ width: `${(a / max) * 50}%` }} /><div className="h-2 rounded bg-rose-500/70" style={{ width: `${(b / max) * 50}%` }} /></div>
+              <div className="flex items-center mt-0.5" role="img" aria-label={`${label}: equipo ${a.toLocaleString()}, rival ${b.toLocaleString()}`}><div className="flex-1 flex justify-end"><div className="h-2 rounded-l bg-[#D6AD55]" style={{ width: `${(a / max) * 100}%` }} /></div><div className="w-px h-3 bg-white/40" /><div className="flex-1"><div className="h-2 rounded-r bg-rose-500/70" style={{ width: `${(b / max) * 100}%` }} /></div></div>
             </div>); })}
         </div>
 
@@ -442,102 +543,16 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
             </div>
           </div>
         )}
-      </div>
+      </section>
         );
       })()}
 
-      {/* ── Legend (collapsible) ── */}
-      {showLegend && (
-        <div className="bg-slate-900/95 border-2 border-amber-500/30 rounded-2xl p-4 sm:p-5 shadow-2xl space-y-5">
-          <div className="flex items-center justify-between border-b border-[#D6AD55]/18 pb-3">
-            <div className="flex items-center gap-2">
-              <BookOpen className="w-5 h-5 text-amber-400" />
-              <h3 className="text-base font-bold text-white">Leyenda de Evaluación Táctica</h3>
-            </div>
-            <button onClick={() => setShowLegend(false)} className="text-xs font-semibold text-gray-400 hover:text-white px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 transition">Cerrar ✕</button>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs">
-            {[
-              { g: 'S', range: '88–100', cls: 'bg-amber-400 text-slate-950 shadow-[0_0_8px_#f59e0b]', desc: 'Impecable' },
-              { g: 'A', range: '75–87', cls: 'bg-emerald-500 text-white', desc: 'Muy bueno' },
-              { g: 'B', range: '62–74', cls: 'bg-sky-500 text-white', desc: 'Aceptable' },
-              { g: 'C', range: '48–61', cls: 'bg-indigo-500 text-white', desc: 'Deficiente' },
-              { g: 'D', range: '35–47', cls: 'bg-orange-500 text-white', desc: 'Crítico' },
-              { g: 'F', range: '<35', cls: 'bg-rose-600 text-white', desc: 'Colapso' },
-            ].map(({ g, range, cls, desc }) => (
-              <div key={g} className="bg-[#0d0b09]/70 border border-[#D6AD55]/18 rounded-xl p-2.5 flex items-center gap-2">
-                <span className={`w-7 h-7 rounded-lg font-black flex items-center justify-center font-mono text-sm flex-shrink-0 ${cls}`}>{g}</span>
-                <div><div className="font-bold text-gray-200">{range}</div><div className="text-gray-500 text-[10px]">{desc}</div></div>
-              </div>
-            ))}
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-5 gap-2 text-[11px]">
-            {[
-              { k: 'Líneas', v: 'Rendimiento en laning phase (si hay telemetría)' },
-              { k: 'Visión', v: 'Wards colocados (N/D si falta parseo)' },
-              { k: 'Economía', v: 'GPM/XPM contextual al rol y duración' },
-              { k: 'Teamfight', v: 'KDA y participación en kills' },
-              { k: 'Objetivos', v: 'Daño a torres registrado (N/D si ausente)' },
-            ].map(({ k, v }) => (
-              <div key={k} className="bg-[#0d0b09]/70 border border-[#D6AD55]/18 rounded-xl p-2.5">
-                <div className="font-bold text-gray-200 mb-0.5">{k}</div>
-                <div className="text-gray-500 leading-relaxed">{v}</div>
-              </div>
-            ))}
-          </div>
-          <p className="text-[11px] text-gray-400 italic">
-            Nota: Las puntuaciones y letras (S–F) son índices heurísticos orientativos basados en métricas disponibles, no mediciones científicas absolutas.
-          </p>
-        </div>
-      )}
-
-      {/* ── Tipping Point ── */}
-      {tippingPoint && (
-        <div className="bg-gradient-to-r from-rose-950/60 via-slate-900 to-slate-900 border-2 border-rose-500/50 rounded-2xl p-4 sm:p-5 shadow-2xl">
-          <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center flex-shrink-0">
-              <Flame className="w-6 h-6 text-rose-400 animate-pulse" />
-            </div>
-            <div className="flex-1">
-              <div className="flex items-center gap-2 mb-1 flex-wrap">
-                <span className="text-xs font-black uppercase tracking-wider text-rose-400 bg-rose-500/20 px-2 py-0.5 rounded">Punto de Quiebre Económico</span>
-                <span className="text-xs font-mono text-gray-400 flex items-center gap-1"><Clock className="w-3.5 h-3.5 text-gray-500" /> Minuto {tippingPoint.minute}:00</span>
-                {tippingPoint.confidence && (
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-gray-300">
-                    Confianza: {tippingPoint.confidence === 'high' ? 'alta' : tippingPoint.confidence === 'medium' ? 'media' : 'baja'}
-                  </span>
-                )}
-              </div>
-              <h3 className="text-base font-bold text-white tracking-tight">El momento que inclinó la economía</h3>
-              {tippingPoint.observedFact ? (
-                <div className="mt-2 space-y-1 text-sm">
-                  <p className="text-gray-200">
-                    <span className="text-xs font-bold uppercase tracking-wider text-sky-400 mr-1.5">Dato observado:</span>
-                    {tippingPoint.observedFact}
-                  </p>
-                  {tippingPoint.interpretation && (
-                    <details><summary className="cursor-pointer text-xs font-bold text-[#d6ad55]">Interpretación</summary>
-                    <p className="text-gray-400 text-xs leading-relaxed mt-1">{tippingPoint.interpretation}</p></details>
-                  )}
-                </div>
-              ) : (
-                <p className="text-sm text-gray-300 mt-2 leading-relaxed">{tippingPoint.description}</p>
-              )}
-              <div className="mt-3 flex items-center gap-2 text-xs font-mono text-rose-300">
-                <span>Variación neta:</span>
-                <strong className="text-rose-400">-{tippingPoint.goldSwing.toLocaleString()} Oro</strong>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Role Matrix ── */}
-      <div className="bg-slate-900/80 border border-[#D6AD55]/18/90 rounded-2xl p-4 sm:p-5 shadow-xl space-y-6">
+      {/* ── 4 · Auditoría individual ── */}
+      <section id="diag-auditoria" className="bg-black/80 border border-[#D6AD55]/25 rounded-2xl p-4 sm:p-5 shadow-xl space-y-4">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2">
             <Users className="w-5 h-5 text-red-500" />
-            <h3 className="text-lg font-bold text-white tracking-tight">Auditoría Individual (Roles 1–5)</h3>
+            <h3 className="text-lg font-bold text-white tracking-tight">4 · Auditoría Individual (Roles 1–5)</h3>
           </div>
           {onResetRoles &&
             Boolean(
@@ -569,7 +584,7 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
             const labels: Record<DotaPosition, string> = { 1: 'HC · Carry', 2: 'Mid · Medio', 3: 'Offlane', 4: 'Soft Support', 5: 'Hard Support' };
             return (
               <button key={pos} type="button" onClick={() => setSelectedRole(pos)}
-                className={`p-3 rounded-xl border text-left transition flex flex-col justify-between cursor-pointer ${isSelected ? 'bg-red-600/20 border-red-500 ring-2 ring-red-500/50 shadow-xl scale-[1.02]' : 'bg-[#0d0b09]/70 border-[#D6AD55]/18 hover:border-slate-700 hover:bg-slate-900/40'}`}>
+                className={`p-3 rounded-xl border text-left transition flex flex-col justify-between cursor-pointer ${isSelected ? 'bg-[#D6AD55]/15 border-[#D6AD55] ring-2 ring-[#D6AD55]/50 shadow-xl scale-[1.02]' : 'bg-[#0d0b09]/70 border-[#D6AD55]/18 hover:border-slate-700 hover:bg-slate-900/40'}`}>
                 <div className="flex items-center justify-between mb-2">
                   <div>
                     <span className="text-[11px] font-bold text-gray-300 font-mono block">POS {pos}</span>
@@ -779,14 +794,14 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
             </div></details>
           </div>
         )}
-      </div>
+      </section>
 
-      {/* ── Findings ── */}
-      <div className="bg-slate-900/80 border border-[#D6AD55]/18/90 rounded-2xl p-4 sm:p-5 shadow-xl space-y-5">
+      {/* ── 5 · Factores tácticos ── */}
+      <section id="diag-factores" className="bg-black/80 border border-[#D6AD55]/25 rounded-2xl p-4 sm:p-5 shadow-xl space-y-4">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-[#D6AD55]/18 pb-4">
           <div className="flex items-center gap-2">
             <AlertTriangle className="w-5 h-5 text-amber-400" />
-            <h3 className="text-base font-bold text-white">Factores Tácticos y Errores ({filteredFindings.length})</h3>
+            <h3 className="text-base font-bold text-white">5 · Factores Tácticos y Errores ({filteredFindings.length})</h3>
           </div>
           <MobileTabSelect ariaLabel="Categoría del desglose táctico" value={filterCategory} onChange={(v) => setFilterCategory(v)} options={['all', 'macro', 'vision', 'laning', 'farming', 'items', 'objectives'].map((cat) => ({ value: cat, label: cat === 'all' ? 'Todos' : cat[0].toUpperCase() + cat.slice(1) }))} />
           <div className="hidden lg:flex items-center gap-1 bg-[#0d0b09] p-1 rounded-xl border border-[#D6AD55]/18 text-xs overflow-x-auto">
@@ -838,15 +853,15 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
             {filteredFindings.slice(4).map((f, i) => <li key={i}><strong className="text-gray-100">{f.title}.</strong> {f.description}</li>)}
           </ul></details>
         )}
-      </div>
+      </section>
 
-      {/* ── AI-Powered Coach ── */}
-      <div className="bg-slate-900/80 border border-[#D6AD55]/18/90 rounded-2xl p-4 sm:p-5 shadow-xl space-y-5">
+      {/* ── 6 · Coach ── */}
+      <section id="diag-coach" className="bg-black/80 border border-[#D6AD55]/25 rounded-2xl p-4 sm:p-5 shadow-xl space-y-4">
         {/* Section header */}
         <div className="flex items-center justify-between border-b border-[#D6AD55]/18 pb-4 flex-wrap gap-3">
           <div className="flex items-center gap-2">
             <Lightbulb className="w-5 h-5 text-amber-400" />
-            <h3 className="text-base font-bold text-white tracking-tight">Plan de Acción del Coach</h3>
+            <h3 className="text-base font-bold text-white tracking-tight">6 · Plan de Acción del Coach</h3>
             {/* AI badge */}
             <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${aiStatus === 'done' ? 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30' : aiStatus === 'loading' ? 'bg-amber-500/20 text-amber-300 border-amber-500/30 animate-pulse' : aiStatus === 'error' ? 'bg-rose-500/20 text-rose-300 border-rose-500/30' : 'bg-slate-800 text-gray-500 border-slate-700'}`}>
               <Brain className="w-3 h-3" />
@@ -1068,7 +1083,7 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
             ))}
           </div>
         )}
-      </div>
+      </section>
     </div>
   );
 };
