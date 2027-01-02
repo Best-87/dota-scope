@@ -18,6 +18,8 @@ export interface StratzMatch {
   mates: string[];
   /** Los 10 jugadores cuando viene de STRATZ en vivo; el snapshot solo trae al foco. */
   players?: StratzMatchPlayer[];
+  /** Bracket crudo de STRATZ (en vivo); el snapshot no lo trae. */
+  bracket?: number | null;
 }
 
 interface StratzSnapshot {
