@@ -1,5 +1,5 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.87';
+export const APP_VERSION = '1.8.88';
 export const APP_CHANGELOG: string[] = [
   '[Ambas] Interfaz más limpia: fuera las explicaciones técnicas y de fuentes; quedan solo tus datos, posiciones y resultados.',
   '[Ambas] Todo clickeable como en el prototipo, con el diseño de DotaScope: tocar cualquier héroe abre su tarjeta (historia oficial en español, explicación, habilidades, talentos, matchups clickeables, builds por fase con muestra declarada e ítems clickeables, tu historial y tu posición/bracket STRATZ) y tocar cualquier ítem abre su detalle con componentes y «se usa en» clickeables y volver paso a paso. Enciclopedia buscable como siempre.',

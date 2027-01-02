@@ -223,11 +223,11 @@ export const NemesisAndPrey: React.FC<NemesisAndPreyProps> = ({ accountId }) => 
 
       {/* Content */}
       {loading ? (
-        <div className="py-12 text-center text-xs text-slate-400 font-mono">
+        <div className="py-6 text-center text-xs text-slate-400 font-mono">
           Cargando historial de enfrentamientos...
         </div>
       ) : list.length === 0 ? (
-        <div className="py-12 text-center text-xs text-slate-500">
+        <div className="py-6 text-center text-xs text-slate-500">
           No hay suficientes partidas en este período (mín. {minGames}).
         </div>
       ) : (
