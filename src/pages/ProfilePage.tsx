@@ -945,7 +945,7 @@ export const ProfilePage: React.FC = () => {
               <h2 className="df-section-title text-lg">Últimos {chartDays} días</h2>
             </div>
             <div className="df-card rounded-2xl p-4 lg:p-5 shadow-xl min-w-0 overflow-hidden">
-              <div className="flex items-center gap-2 flex-wrap mb-4 lg:justify-end lg:-mt-11 relative z-10" data-no-swipe>
+              <div className="flex items-center gap-2 flex-wrap mb-4 lg:justify-end relative z-10" data-no-swipe>
                 <div className="flex items-center gap-0.5 bg-[#0d0b09] p-1 rounded-xl border border-white/[0.08]">
                   {(
                     [
