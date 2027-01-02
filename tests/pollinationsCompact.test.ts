@@ -9,8 +9,8 @@ test('prompt Pollinations compacto anti-422', () => {
   const autopsy: any = {
     targetTeamIsRadiant: true, isVictory: false, hasParsedTelemetry: true,
     teamScores: { laning: 86, vision: 91, economy: 40, teamfight: 55, objectives: 20 },
-    roles: { 1: { heroId: 32, score: 40 }, 2: { heroId: 76, score: 95 } },
-    findings: Array.from({ length: 12 }, (_, i) => ({ title: `F${i}`, description: 'x'.repeat(200) })),
+    roles: { 1: { heroId: 32, score: 40, positionName: 'HC', grade: 'D', metrics: [], criticalMistakes: [], keyStrengths: [] }, 2: { heroId: 76, score: 95, positionName: 'Mid', grade: 'S', metrics: [], criticalMistakes: [], keyStrengths: [] } },
+    findings: Array.from({ length: 12 }, (_, i) => ({ title: `F${i}`, description: 'x'.repeat(200), severity: 'warning', category: 'economy' })),
     tippingPoint: { minute: 31, goldSwing: 9553 },
   };
   const compact = buildCompactPrompt(match, autopsy, { 32: 'Riki', 76: 'Necrophos' });
