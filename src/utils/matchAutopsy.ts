@@ -7,6 +7,7 @@ import {
   type DotaPosition,
   type PositionConfidence,
   type AssignedPositionInfo,
+  type TeamRoleOverrides,
 } from './positionDetector';
 
 export {
@@ -333,7 +334,9 @@ export function analyzeMatchLoss(
   match: MatchDetail,
   focusAccountId?: number | null,
   customRoleOverrides?: Partial<Record<DotaPosition, number>>,
-  forceTeamIsRadiant?: boolean
+  forceTeamIsRadiant?: boolean,
+  externalRoleOverrides?: TeamRoleOverrides,
+  externalSourceLabel = 'STRATZ'
 ): MatchAutopsyResult {
   const players = match.players || [];
   const durationMins = Math.max(1, Math.round(match.duration / 60));
@@ -377,10 +380,10 @@ export function analyzeMatchLoss(
     teamPlayers.some((p) => p.obs_placed !== undefined && p.stuns !== undefined);
 
   // Única fuente de verdad para asignación de posiciones (Pos 1..5)
-  const posDetailedMap = detectTeamPositions(teamPlayers, customRoleOverrides);
+  const posDetailedMap = detectTeamPositions(teamPlayers, customRoleOverrides, { overrides: targetTeamIsRadiant ? externalRoleOverrides?.radiant : externalRoleOverrides?.dire, sourceLabel: externalSourceLabel });
   const posMap = new Map<DotaPosition, MatchPlayer>();
   posDetailedMap.forEach((info, pos) => posMap.set(pos, info.player));
-  const enemyPosMap = assignPositions(enemyPlayers);
+  const enemyPosMap = assignPositions(enemyPlayers, undefined, { overrides: targetTeamIsRadiant ? externalRoleOverrides?.dire : externalRoleOverrides?.radiant, sourceLabel: externalSourceLabel });
 
   const enemyControl = assessEnemyControlPressure(enemyPlayers, hasParsedTelemetry);
   const teamHasAllyAura = teamPlayers.some((tp) =>
