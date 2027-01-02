@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>StratzScope · prototipo</title>
+<style>
+:root{--gold:#d4af37;--gold2:#f3d97b;--bg:#000;--card:rgba(255,255,255,.06);--line:rgba(212,175,55,.35);--txt:#f5f1e6;--mut:#a49c8a;--win:#57c785;--lose:#e06c5b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 500px at 80% -10%,rgba(212,175,55,.16),transparent),#000;color:var(--txt);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:16px 14px 90px}
+h1{font-size:26px;margin:6px 0 2px;letter-spacing:.4px}h1 b{color:var(--gold)}
+.sub{color:var(--mut);font-size:12.5px}.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin:12px 0;backdrop-filter:blur(14px)}
+label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin:10px 0 4px}
+input{width:100%;background:#0a0a0a;border:1px solid #333;border-radius:12px;color:var(--txt);padding:11px 12px;font-size:15px}
+input:focus{outline:1px solid var(--gold)}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1;min-width:150px}
+button{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#141000;border:0;border-radius:999px;padding:12px 18px;font-weight:700;font-size:15px;cursor:pointer}
+button.ghost{background:transparent;color:var(--gold);border:1px solid var(--line)}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 0}.tab{flex:0 0 auto;background:#111;color:var(--mut);border:1px solid #2c2c2c;padding:8px 13px;font-size:13px}
+.tab.on{background:var(--gold);color:#141000;border-color:var(--gold)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kpi{background:#0b0b0b;border:1px solid #262626;border-radius:14px;padding:12px}.kpi b{font-size:22px;color:var(--gold2);display:block}.kpi span{color:var(--mut);font-size:11.5px}
+.bar{height:8px;background:#222;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--gold2))}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:7px 6px;border-bottom:1px solid #222;text-align:left}th{color:var(--mut);font-size:11px;text-transform:uppercase}
+img.hero{width:44px;height:25px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-right:8px;background:#222}
+.win{color:var(--win);font-weight:700}.lose{color:var(--lose);font-weight:700}.mut{color:var(--mut)}.src{font-size:11.5px;color:var(--gold2)}
+#status{white-space:pre-wrap}.hidden{display:none}.prof{display:flex;gap:14px;align-items:center}.prof img{width:64px;height:64px;border-radius:50%;border:2px solid var(--gold)}
+@media(max-width:560px){h1{font-size:22px}td,th{padding:6px 4px;font-size:12px}img.hero{width:36px}}
+</style></head><body><div class="wrap">
+<h1>Stratz<b>Scope</b></h1>
+<div class="sub">Prototipo de prueba · mismo objetivo que DotaScope, datos copiados de STRATZ en vivo · tu token vive solo en este dispositivo</div>
+
+<div class="card">
+ <div class="row">
+  <div><label>Account ID (Steam32)</label><input id="acc" inputmode="numeric" value="1242630127"></div>
+  <div><label>Token STRATZ (stratz.com/api)</label><input id="tok" type="password" placeholder="Pega tu token — solo en tu dispositivo" autocomplete="off"></div>
+ </div>
+ <div class="row" style="margin-top:12px">
+  <button id="go">Cargar datos</button>
+  <button id="clear" class="ghost">Borrar token</button>
+ </div>
+ <p class="sub" id="status">Sin token carga OpenDota (fallback). Con token, STRATZ en vivo desde tu IP: posición real 1–5, línea, guild, némesis y sinergias.</p>
+</div>
+
+<div id="app" class="hidden">
+ <div class="card prof"><img id="avatar" alt=""><div><div id="pname" style="font-size:20px;font-weight:800">—</div><div class="sub" id="pmeta">—</div><div class="src" id="psrc"></div></div></div>
+ <div class="tabs" id="tabs"></div>
+ <div id="view"></div>
+</div>
+<p class="sub">Fuentes declaradas en cada apartado. Hecho ≠ hipótesis. Prototipo separado: DotaScope producción no se toca.</p>
+</div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const TOK='stratzscope_token_v1',ACC='stratzscope_acc_v1';
+let HEROES={},DATA=null,TAB='resumen';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pct=(w,n)=>n?Math.round(100*w/n):0;
+const heroName=id=>(HEROES[id]&&HEROES[id].localized_name)||('Héroe '+id);
+const heroImg=id=>{const h=HEROES[id];const slug=h?h.name.replace('npc_dota_hero_',''):'';return slug?'<img class="hero" loading="lazy" src="https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/'+slug+'.png" alt="">':''};
+const laneName=l=>({SAFE_LANE:'Safe',MID_LANE:'Mid',OFF_LANE:'Off',JUNGLE:'Jungla'}[l]||l||'N/D');
+const posNum=p=>{const m=/^POSITION_([1-5])$/.exec(p||'');return m?+m[1]:null};
+async function jget(u){const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status+' en '+u.split('/').slice(-2).join('/'));return r.json()}
+async function loadHeroes(){try{const h=await jget('https://api.opendota.com/api/heroes');h.forEach(x=>HEROES[x.id]=x)}catch(e){/* nombres N/D */}}
+async function stratz(token,query){
+ const r=await fetch('https://api.stratz.com/graphql',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token,'User-Agent':'STRATZ_API'},body:JSON.stringify({query})});
+ if(!r.ok)throw new Error(r.status===403?'STRATZ 403: límite 2 IPs/15 min, espera unos minutos':r.status===429?'STRATZ 429: límite de ritmo, espera':'STRATZ HTTP '+r.status);
+ const j=await r.json();if(j.errors&&j.errors.length)throw new Error('STRATZ: '+j.errors[0].message);return j.data;
+}
+function aggregate(matches,acc){
+ const pos={},lanes={},heroes={},against={},withH={};let wins=0;
+ for(const m of matches){
+  const me=m.players.find(p=>p.steamAccountId===acc);if(!me)continue;
+  const win=me.isRadiant===m.didRadiantWin;if(win)wins++;
+  const p=posNum(me.position);if(p){pos[p]=pos[p]||{n:0,w:0,heroes:{}};pos[p].n++;pos[p].w+=win?1:0;pos[p].heroes[me.heroId]=(pos[p].heroes[me.heroId]||0)+1}
+  if(me.lane){lanes[me.lane]=lanes[me.lane]||{n:0,w:0};lanes[me.lane].n++;lanes[me.lane].w+=win?1:0}
+  heroes[me.heroId]=heroes[me.heroId]||{n:0,w:0};heroes[me.heroId].n++;heroes[me.heroId].w+=win?1:0;
+  for(const o of m.players){if(o.steamAccountId===acc)continue;const bag=o.isRadiant===me.isRadiant?withH:against;
+   bag[o.heroId]=bag[o.heroId]||{n:0,w:0,pos:{}};bag[o.heroId].n++;bag[o.heroId].w+=win?1:0;
+   const op=posNum(o.position);if(op)bag[o.heroId].pos[op]=(bag[o.heroId].pos[op]||0)+1}
+ }
+ const top=bag=>Object.entries(bag).map(([id,v])=>({id:+id,...v})).filter(v=>v.n>=3).sort((a,b)=>pct(a.w,a.n)-pct(b.w,b.n));
+ return{wins,n:matches.length,pos,lanes,heroes:Object.entries(heroes).map(([id,v])=>({id:+id,...v})).sort((a,b)=>b.n-a.n),
+  nemesis:top(against).slice(0,8),victimas:top(against).slice(-8).reverse(),sinergias:top(withH).slice(-8).reverse()};
+}
+async function load(){
+ const acc=parseInt($('acc').value,10),token=$('tok').value.trim();
+ if(!acc){$('status').textContent='Account ID inválido.';return}
+ localStorage.setItem(ACC,String(acc));
+ if(token)localStorage.setItem(TOK,token);else localStorage.removeItem(TOK);
+ $('status').textContent='Cargando…';$('go').disabled=true;
+ try{
+  await loadHeroes();
+  const [prof,wl]=await Promise.all([jget('https://api.opendota.com/api/players/'+acc),jget('https://api.opendota.com/api/players/'+acc+'/wl')]);
+  DATA={acc,prof,wl,source:'OpenDota (fallback)',matches:[],guild:null,agg:null,odHeroes:null};
+  if(token){
+   const q='{ player(steamAccountId: '+acc+') { guildMember { guildId } matches(request: { take: 100 }) { id startDateTime didRadiantWin bracket players { steamAccountId heroId position lane isRadiant } } } }';
+   const d=await stratz(token,q);const pl=d&&d.player;
+   DATA.matches=(pl&&pl.matches)||[];DATA.source='STRATZ en vivo · '+DATA.matches.length+' partidas';
+   DATA.agg=aggregate(DATA.matches,acc);
+   const gid=pl&&pl.guildMember&&pl.guildMember.guildId;
+   if(gid){try{const g=await stratz(token,'{ guild(id: '+Math.trunc(gid)+') { id name tag memberCount rank } }');DATA.guild=g&&g.guild}catch(e){DATA.guild={id:gid}}}
+  }else{
+   const [recent,hs]=await Promise.all([jget('https://api.opendota.com/api/players/'+acc+'/recentMatches'),jget('https://api.opendota.com/api/players/'+acc+'/heroes')]);
+   DATA.odRecent=recent;DATA.odHeroes=hs;
+  }
+  render();$('status').textContent='Datos cargados · '+DATA.source+' · '+new Date().toLocaleTimeString();
+ }catch(e){$('status').textContent='Error: '+e.message+'\nRevisa token/cuenta o prueba sin token (OpenDota).'}
+ $('go').disabled=false;
+}
+function kpi(v,l){return '<div class="kpi"><b>'+v+'</b><span>'+l+'</span></div>'}
+function heroRows(rows,extra){return '<table><tr><th>Héroe</th><th>Partidas</th><th>V–D</th><th>Winrate</th>'+(extra?'<th>'+extra+'</th>':'')+'</tr>'+
+ rows.map(r=>'<tr><td>'+heroImg(r.id)+esc(heroName(r.id))+'</td><td>'+r.n+'</td><td>'+r.w+'–'+(r.n-r.w)+'</td><td><b>'+pct(r.w,r.n)+'%</b><div class="bar"><i style="width:'+pct(r.w,r.n)+'%"></i></div></td>'+
+ (extra?'<td class="mut">'+esc(r.extra||'')+'</td>':'')+'</tr>').join('')+'</table>'}
+function posExtra(r){const p=Object.entries(r.pos||{}).sort((a,b)=>b[1]-a[1])[0];return p?'Pos '+p[0]+' habitual':'N/D'}
+function view(){
+ const d=DATA,a=d.agg;let h='';
+ if(TAB==='resumen'){
+  h='<div class="card"><div class="src">'+esc(d.source)+'</div><div class="grid" style="margin-top:10px">'
+   +kpi(d.wl.win+'–'+d.wl.lose,'Victorias–derrotas (OpenDota)')
+   +kpi(pct(d.wl.win,d.wl.win+d.wl.lose)+'%','Winrate total')
+   +(a?kpi(a.wins+'–'+(a.n-a.wins),'Últimas '+a.n+' (STRATZ)')+kpi(pct(a.wins,a.n)+'%','Winrate reciente STRATZ'):'')
+   +kpi(d.prof.rank_tier||'N/D','Rank tier (OpenDota)')
+   +kpi(d.guild?esc(d.guild.tag||d.guild.name||d.guild.id):'N/D','Guild (STRATZ)')
+   +'</div>'+(d.guild?'<p class="sub">Guild: '+esc(d.guild.name||'')+' ['+esc(d.guild.tag||'')+'] · '+(d.guild.memberCount??'N/D')+' miembros · rango '+(d.guild.rank??'N/D')+'</p>':'<p class="sub">Guild N/D: sin token o sin guild en STRATZ.</p>')+'</div>';
+ }else if(TAB==='posiciones'){
+  if(!a)h='<div class="card">Posición real necesita token STRATZ. Sin token no se infiere: N/D honesto.</div>';
+  else{h='<div class="card"><div class="src">STRATZ en vivo · posición real, sin inferir</div><table><tr><th>Posición</th><th>Partidas</th><th>V–D</th><th>Winrate</th><th>Héroe principal</th></tr>';
+   for(let p=1;p<=5;p++){const v=a.pos[p];if(!v)continue;const top=Object.entries(v.heroes).sort((x,y)=>y[1]-x[1])[0];
+    h+='<tr><td><b>Pos '+p+'</b></td><td>'+v.n+'</td><td>'+v.w+'–'+(v.n-v.w)+'</td><td><b>'+pct(v.w,v.n)+'%</b><div class="bar"><i style="width:'+pct(v.w,v.n)+'%"></i></div></td><td>'+(top?heroImg(+top[0])+esc(heroName(+top[0]))+' ×'+top[1]:'N/D')+'</td></tr>'}
+   h+='</table><p class="sub">Líneas: '+Object.entries(a.lanes).map(([l,v])=>laneName(l)+' '+v.n+' ('+pct(v.w,v.n)+'%)').join(' · ')+'</p></div>'}
+ }else if(TAB==='partidas'){
+  if(d.matches.length){h='<div class="card"><div class="src">STRATZ en vivo</div><table><tr><th>Fecha</th><th>Héroe</th><th>Pos</th><th>Línea</th><th>Resultado</th><th>Match</th></tr>'
+   +d.matches.slice(0,30).map(m=>{const me=m.players.find(p=>p.steamAccountId===d.acc);const win=me&&me.isRadiant===m.didRadiantWin;
+     return '<tr><td class="mut">'+new Date(m.startDateTime*1000).toLocaleDateString()+'</td><td>'+heroImg(me.heroId)+esc(heroName(me.heroId))+'</td><td>'+(posNum(me.position)||'N/D')+'</td><td>'+laneName(me.lane)+'</td><td class="'+(win?'win':'lose')+'">'+(win?'Victoria':'Derrota')+'</td><td class="mut">'+m.id+'</td></tr>'}).join('')+'</table></div>'}
+  else{h='<div class="card"><div class="src">OpenDota fallback</div><table><tr><th>Fecha</th><th>Héroe</th><th>K/D/A</th><th>Resultado</th></tr>'
+   +(d.odRecent||[]).slice(0,20).map(m=>{const win=(m.player_slot<128)===m.radiant_win;return '<tr><td class="mut">'+new Date(m.start_time*1000).toLocaleDateString()+'</td><td>'+heroImg(m.hero_id)+esc(heroName(m.hero_id))+'</td><td>'+m.kills+'/'+m.deaths+'/'+m.assists+'</td><td class="'+(win?'win':'lose')+'">'+(win?'Victoria':'Derrota')+'</td></tr>'}).join('')+'</table></div>'}
+ }else if(TAB==='nemesis'){
+  if(a)h='<div class="card"><div class="src">STRATZ en vivo · mínimo 3 cruces · posición real del rival</div><h3>Némesis</h3>'
+   +heroRows(a.nemesis.map(r=>({...r,extra:posExtra(r)})),'Pos rival')+'<h3>Víctimas</h3>'
+   +heroRows(a.victimas.map(r=>({...r,extra:posExtra(r)})),'Pos rival')+'<h3>Sinergias (aliados)</h3>'
+   +heroRows(a.sinergias.map(r=>({...r,extra:posExtra(r)})),'Pos aliado')+'</div>';
+  else{const hs=(d.odHeroes||[]).filter(x=>x.against_games>=3).map(x=>({id:x.hero_id,n:x.against_games,w:x.against_win})).sort((x,y)=>pct(x.w,x.n)-pct(y.w,y.n));
+   const syn=(d.odHeroes||[]).filter(x=>x.with_games>=3).map(x=>({id:x.hero_id,n:x.with_games,w:x.with_win})).sort((x,y)=>pct(y.w,y.n)-pct(x.w,x.n));
+   h='<div class="card"><div class="src">OpenDota fallback · sin posición real</div><h3>Némesis</h3>'+heroRows(hs.slice(0,8))+'<h3>Sinergias</h3>'+heroRows(syn.slice(0,8))+'</div>'}
+ }else if(TAB==='heroes'){
+  const rows=a?a.heroes.slice(0,15):(d.odHeroes||[]).slice(0,15).map(x=>({id:x.hero_id,n:x.games,w:x.win}));
+  h='<div class="card"><div class="src">'+esc(d.source)+'</div>'+heroRows(rows)+'</div>';
+ }
+ $('view').innerHTML=h;
+ document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.t===TAB));
+}
+function render(){
+ $('app').classList.remove('hidden');
+ const p=DATA.prof.profile||{};
+ $('avatar').src=p.avatarfull||'';$('pname').textContent=p.personaname||('Cuenta '+DATA.acc);
+ $('pmeta').textContent='ID '+DATA.acc+' · rank tier '+(DATA.prof.rank_tier??'N/D');
+ $('psrc').textContent=DATA.source;
+ const tabs=[['resumen','Resumen'],['posiciones','Posición real'],['partidas','Partidas'],['nemesis','Némesis y sinergias'],['heroes','Héroes']];
+ $('tabs').innerHTML=tabs.map(([t,l])=>'<button class="tab" data-t="'+t+'">'+l+'</button>').join('');
+ document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{TAB=t.dataset.t;view()});
+ view();
+}
+$('tok').value=localStorage.getItem(TOK)||'';
+$('acc').value=localStorage.getItem(ACC)||$('acc').value;
+$('go').onclick=load;
+$('clear').onclick=()=>{$('tok').value='';localStorage.removeItem(TOK);$('status').textContent='Token borrado de este dispositivo.'};
+</script></body></html>
