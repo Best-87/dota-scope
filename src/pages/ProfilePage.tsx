@@ -997,7 +997,7 @@ export const ProfilePage: React.FC = () => {
                   <span className="text-5xl font-black font-mono text-rose-400 leading-none">{period.losses}</span>
                 </div>
                 <div>
-                  <div className="text-base font-black text-white leading-tight">{period.winRate}% de victorias</div>
+                  <div className="text-base font-black text-white leading-tight">{period.winRate}% de victorias · {period.total} partidas</div>
                   {period.deltaPts !== null && (
                     <div className={`text-sm font-bold leading-tight ${period.deltaPts >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
                       {period.deltaPts >= 0 ? '+' : ''}{period.deltaPts} pts vs {chartDays === 7 ? 'semana anterior' : 'período anterior'}
@@ -1011,7 +1011,7 @@ export const ProfilePage: React.FC = () => {
                   Sin partidas {chartMode === 'ranked' ? 'Ranked' : chartMode === 'turbo' ? 'Turbo' : ''} en los últimos {chartDays} días.
                 </p>
               ) : (
-                <div className={`flex items-end mt-5 h-[92px] lg:h-[112px] max-w-[640px] ${chartDays <= 7 ? 'gap-2 lg:gap-3' : 'gap-1 lg:gap-1.5'}`} data-no-swipe>
+                <div key={`${chartMode}-${chartDays}`} className={`flex items-end mt-5 h-[92px] lg:h-[112px] max-w-[640px] ${chartDays <= 7 ? 'gap-2 lg:gap-3' : 'gap-1 lg:gap-1.5'}`} data-no-swipe>
                   {period.days.map((day) => {
                     const total = day.wins + day.losses;
                     const hPct = total > 0 ? Math.max(10, Math.round((total / period.maxDayTotal) * 100)) : 0;
