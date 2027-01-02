@@ -17,6 +17,7 @@ import HeroIcon from '../components/common/HeroIcon';
 import Loading from '../components/common/Loading';
 import type { HeroStats } from '../api/types';
 import { resolveHeroPortraitUrl } from '../utils/formatting';
+import { heroCardPath } from '../utils/heroCard';
 
 export const HeroesPage: React.FC = () => {
   const { accountId: routeAccountId } = useParams<{ accountId: string }>();
@@ -167,18 +168,21 @@ export const HeroesPage: React.FC = () => {
             return (
               <div
                 key={heroId}
-                className="df-card overflow-hidden hover:border-[#D6AD55]/60 hover:-translate-y-0.5 transition-all group flex flex-col"
+                role="link" tabIndex={0} aria-label={`Ver tarjeta de ${heroName}`}
+                onClick={() => navigate(heroCardPath(heroId))}
+                onKeyDown={(e) => { if (e.key === 'Enter') navigate(heroCardPath(heroId)); }}
+                className="df-card overflow-hidden hover:border-[#D6AD55]/60 hover:-translate-y-0.5 transition-all group flex flex-col cursor-pointer"
               >
-                <div className="relative h-16 sm:h-28 lg:h-36 overflow-hidden bg-[radial-gradient(circle_at_50%_20%,rgba(214,173,85,0.22),transparent_65%),linear-gradient(180deg,#241c12,#0d0b09)]">
+                <div className="relative h-16 sm:h-28 lg:h-auto lg:aspect-[16/9] overflow-hidden bg-[radial-gradient(circle_at_50%_20%,rgba(214,173,85,0.22),transparent_65%),linear-gradient(180deg,#241c12,#0d0b09)]">
                   {artUrl && (
                     <img
                       src={artUrl}
                       alt={heroName}
-                      className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-300"
+                      className="w-full h-full object-cover object-[center_18%] group-hover:scale-105 transition-transform duration-300"
                       loading="lazy" decoding="async"
                     />
                   )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#100d0a] via-transparent to-transparent" />
+                  <div className="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[#100d0a]/80 to-transparent pointer-events-none" />
                 </div>
 
                 <div className="p-2 sm:p-4 pt-1 sm:pt-2 text-center space-y-0.5 sm:space-y-1 flex-1 flex flex-col justify-between">
