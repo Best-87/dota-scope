@@ -1598,7 +1598,7 @@ const HeroStoryAndPersonal: React.FC<{hero:HeroData}> = ({hero}) => {
         <p><b className="text-white">{stratz.games} partidas · {stratz.wins}V–{stratz.games-stratz.wins}D</b></p>
         {stratz.positions.length>0 && <p>Posición real: {stratz.positions.map((p:any)=>`Pos ${p.position} ${p.wins}V–${p.games-p.wins}D`).join(' · ')}</p>}
         {stratz.brackets.length>0 && <p>Nivel: {stratz.brackets.map((b:any)=>`${b.bracket} (${b.games})`).join(' · ')}</p>}
-      </div> : null}</p>}
+      </div> : null}
     </div>}
   </div>);
 };
