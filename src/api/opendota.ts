@@ -535,7 +535,7 @@ function matchCacheKey(matchId: number): string {
 
 function buildFriendlyHttpMessage(status: number, statusText: string, apiErrorDetail?: string): string {
   if (status === 429) {
-    return 'Demasiadas peticiones. Reintenta en unos segundos.';
+    return 'Demasiadas peticiones (429). Reintenta en unos segundos.';
   }
   if (status === 404) {
     return 'No encontrado.';
@@ -741,7 +741,7 @@ async function fetchWithRetry<T>(
         return cached.entry.data as T;
       }
       throw new OpenDotaApiError(
-        'Demasiadas peticiones. Espera unos segundos.',
+        'Demasiadas peticiones (429). Espera unos segundos.',
         429, 'Too Many Requests', url
       );
     }

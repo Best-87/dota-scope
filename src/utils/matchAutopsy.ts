@@ -677,13 +677,13 @@ export function analyzeMatchLoss(
       metrics: [
         {
           label: 'CS / Min',
-          value: csPerMin ?? 'N/D',
+          value: csPerMin ?? '—',
           benchmark: `${csTarget}+`,
           status: csPerMin === null ? 'unknown' : csPerMin >= csTarget * 0.9 ? 'good' : csPerMin >= csTarget * 0.65 ? 'average' : 'poor',
         },
         {
           label: 'GPM',
-          value: gpm ?? 'N/D',
+          value: gpm ?? '—',
           benchmark: `${gpmBenchmark}+`,
           status: gpm === null ? 'unknown' : gpm >= gpmBenchmark ? 'good' : gpm >= gpmAvgThreshold ? 'average' : 'poor',
         },
@@ -695,7 +695,7 @@ export function analyzeMatchLoss(
         },
         {
           label: 'Daño Torres',
-          value: towerDmg !== null ? towerDmg.toLocaleString() : 'N/D',
+          value: towerDmg !== null ? towerDmg.toLocaleString() : '—',
           benchmark: '3,000+',
           status: towerDmg === null ? 'unknown' : towerDmg >= 3000 ? 'good' : towerDmg >= 1000 ? 'average' : 'poor',
         },
@@ -846,13 +846,13 @@ export function analyzeMatchLoss(
         { label: 'Participación', value: `${kp}%`, benchmark: '50%+', status: kp >= 50 ? 'good' : kp >= 38 ? 'average' : 'poor' },
         {
           label: 'Daño Héroe',
-          value: dmg !== null ? dmg.toLocaleString() : 'N/D',
+          value: dmg !== null ? dmg.toLocaleString() : '—',
           benchmark: '16,000+',
           status: dmg === null ? 'unknown' : dmg >= 16000 ? 'good' : dmg >= 10000 ? 'average' : 'poor',
         },
         {
           label: 'Denies Línea',
-          value: denies !== null ? denies : 'N/D',
+          value: denies !== null ? denies : '—',
           benchmark: '10+',
           status: denies === null ? 'unknown' : denies >= 10 ? 'good' : 'average',
         },
@@ -968,7 +968,7 @@ export function analyzeMatchLoss(
         { label: 'Participación', value: `${kp}%`, benchmark: '50%+', status: kp >= 50 ? 'good' : kp >= 38 ? 'average' : 'poor' },
         {
           label: 'Daño Héroe',
-          value: dmg !== null ? dmg.toLocaleString() : 'N/D',
+          value: dmg !== null ? dmg.toLocaleString() : '—',
           benchmark: '14,000+',
           status: dmg === null ? 'unknown' : dmg >= 14000 ? 'good' : 'average',
         },
@@ -980,7 +980,7 @@ export function analyzeMatchLoss(
         },
         {
           label: 'Daño Torres',
-          value: towerDmg !== null ? towerDmg.toLocaleString() : 'N/D',
+          value: towerDmg !== null ? towerDmg.toLocaleString() : '—',
           benchmark: '1,000+',
           status: towerDmg === null ? 'unknown' : towerDmg >= 1000 ? 'good' : 'average',
         },
@@ -1053,7 +1053,7 @@ export function analyzeMatchLoss(
         { label: 'Participación', value: `${kp}%`, benchmark: '50%+', status: kp >= 50 ? 'good' : kp >= 38 ? 'average' : 'poor' },
         {
           label: 'Daño Héroe',
-          value: dmg !== null ? dmg.toLocaleString() : 'N/D',
+          value: dmg !== null ? dmg.toLocaleString() : '—',
           benchmark: '12,000+',
           status: dmg === null ? 'unknown' : dmg >= 12000 ? 'good' : 'average',
         },
@@ -1121,7 +1121,7 @@ export function analyzeMatchLoss(
       }
     } else {
       score = Math.round(saveScore * 0.30 + combatScore * 0.45 + deathScore * 0.25);
-      scoreFactors.push('Visión: N/D (sin parsear)');
+      scoreFactors.push('Visión: —');
     }
 
     scoreFactors.push(`Utilidad/Salvación: ${saveScore}/100`);

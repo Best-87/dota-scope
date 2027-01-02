@@ -193,7 +193,7 @@ test('Diferencia dato ausente (tower_damage undefined -> N/D, objectives null) v
   assert.equal(resMissing.teamScores.objectives, null);
   assert.equal(resMissing.teamScores.vision, null);
   const towerMetric = resMissing.roles[1]?.metrics.find((m) => m.label === 'Daño Torres');
-  assert.equal(towerMetric?.value, 'N/D');
+  assert.equal(towerMetric?.value, '—');
   assert.equal(towerMetric?.status, 'unknown');
   assert.equal(resMissing.findings.some((f) => f.category === 'objectives'), false);
 
