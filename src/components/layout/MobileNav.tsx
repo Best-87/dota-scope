@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { NavLink, useParams, useLocation } from 'react-router-dom';
 import RecentChanges from '../common/RecentChanges';
+import StratzTokenSettings from '../common/StratzTokenSettings';
 import InstallAppButton from '../common/InstallAppButton';
 import {
   LayoutDashboard,
@@ -230,6 +231,7 @@ export const MobileNav: React.FC = () => {
               </div>
             ))}
             <div className="[&_span]:!inline"><InstallAppButton /></div>
+            <StratzTokenSettings />
             <RecentChanges />
           </div>
         </div>, document.body)}
