@@ -376,7 +376,7 @@ export const ProfilePage: React.FC = () => {
           onLoadMore={loadMore}
          /></React.Suspense>
       ) : (
-        <div className="flex flex-col gap-3.5 lg:gap-4">
+        <div className="flex flex-col gap-3.5 lg:gap-4 min-w-0 w-full overflow-x-clip">
           {/* Player Summary Card with Cinematic Hero Art & Official Rank Medal */}
           {(() => {
             const medal = getRankMedalIcons(player?.rank_tier ?? null);
@@ -944,7 +944,7 @@ export const ProfilePage: React.FC = () => {
             <div className="flex items-center justify-between gap-3 flex-wrap mb-2.5">
               <h2 className="df-section-title text-lg">Últimos {chartDays} días</h2>
             </div>
-            <div className="df-card rounded-2xl p-4 lg:p-5 shadow-xl">
+            <div className="df-card rounded-2xl p-4 lg:p-5 shadow-xl min-w-0 overflow-hidden">
               <div className="flex items-center gap-2 flex-wrap mb-4 lg:justify-end lg:-mt-11 relative z-10" data-no-swipe>
                 <div className="flex items-center gap-0.5 bg-[#0d0b09] p-1 rounded-xl border border-white/[0.08]">
                   {(
@@ -1011,10 +1011,10 @@ export const ProfilePage: React.FC = () => {
                   Sin partidas {chartMode === 'ranked' ? 'Ranked' : chartMode === 'turbo' ? 'Turbo' : ''} en los últimos {chartDays} días.
                 </p>
               ) : (
-                <div className={`flex items-end mt-5 h-[110px] lg:h-[148px] ${chartDays <= 7 ? 'gap-2 lg:gap-3' : 'gap-1 lg:gap-1.5'}`} data-no-swipe>
+                <div className={`flex items-end mt-5 h-[92px] lg:h-[112px] max-w-[640px] ${chartDays <= 7 ? 'gap-2 lg:gap-3' : 'gap-1 lg:gap-1.5'}`} data-no-swipe>
                   {period.days.map((day) => {
                     const total = day.wins + day.losses;
-                    const hPct = total > 0 ? Math.max(14, Math.round((total / period.maxDayTotal) * 100)) : 4;
+                    const hPct = total > 0 ? Math.max(10, Math.round((total / period.maxDayTotal) * 100)) : 0;
                     const winPct = total > 0 ? Math.round((day.wins / total) * 100) : 0;
                     const startLabel = day.date.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
                     const dateLabel = day.spanDays > 1
@@ -1023,8 +1023,8 @@ export const ProfilePage: React.FC = () => {
                     return (
                       <div key={day.date.toISOString()} className="flex flex-col items-center gap-1.5 flex-1 h-full justify-end min-w-0">
                         <div
-                          className="w-full rounded-lg overflow-hidden flex flex-col"
-                          style={{ height: `${hPct}%` }}
+                          className={`rounded-md overflow-hidden flex flex-col mx-auto ${total > 0 ? 'w-full max-w-[34px] lg:max-w-[44px]' : 'w-[60%] max-w-[24px]'}`}
+                          style={{ height: total > 0 ? `${hPct}%` : '3px' }}
                           role="img"
                           aria-label={`${dateLabel}: ${day.wins} victorias, ${day.losses} derrotas`}
                           title={`${dateLabel}: ${day.wins}V – ${day.losses}D`}
@@ -1035,7 +1035,7 @@ export const ProfilePage: React.FC = () => {
                               <div className="w-full bg-emerald-500 flex-1" style={{ height: `${winPct}%` }} />
                             </>
                           ) : (
-                            <div className="w-full h-full bg-slate-700/50 rounded-full" />
+                            <div className="w-full h-full bg-slate-600/40 rounded-full" />
                           )}
                         </div>
                         <span className={`font-mono text-slate-400 font-bold leading-none select-none ${chartDays <= 14 ? 'text-[11px]' : 'text-[9px]'}`}>{day.label}</span>
