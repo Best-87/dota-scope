@@ -508,8 +508,7 @@ export default function BattleReportTab({ accountId, matches, heroes }: BattleRe
                     {stratzReal.lanes.map((x) => (<span key={x.lane} className="px-2 py-1 rounded-full bg-white/[0.06] border border-white/10 text-slate-300">Línea {laneLabel(x.lane)}: {x.wins}V–{x.games-x.wins}D</span>))}
                   </div>
                 </div>
-              ) : (
-              )}
+              ) : null}
               {analytics.lanes.length === 0 ? (
                 <p className="text-xs text-slate-500">
                   No hay datos de línea disponibles en estas partidas.

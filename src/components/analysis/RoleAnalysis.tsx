@@ -148,8 +148,6 @@ export const RoleAnalysis: React.FC<RoleAnalysisProps> = ({ matches, accountId }
 
   return (
     <div className="space-y-6">
-      {stratzCovered > 0 && (
-      )}
       {(unknownCount > 0 || estimatedCount > 0) && (
         <div className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-slate-900/80 border border-slate-700/80 text-xs text-gray-300">
           <Info className="w-4 h-4 text-sky-400 flex-shrink-0 mt-0.5" />
