@@ -109,6 +109,18 @@ export const MatchPage: React.FC = () => {
     'autopsy' | 'laning' | 'learning' | 'scoreboard' | 'gold_xp' | 'wards' | 'position' | 'items'
   >('scoreboard');
 
+
+  const TAB_GUIDE: Record<typeof activeTab, { title: string; how: string; source: string; next: string }> = {
+    scoreboard: { title: '1 · Marcador General', how: 'Compara K/D/A, economía, daño, ítems y wards de los 10. Tu fila y el MVP van resaltados; toca un rol para reasignarlo si OpenDota lo infirió mal.', source: 'OpenDota · benchmarks = percentil vs héroe', next: 'Sigue en Fase de Líneas para ver de dónde salió la ventaja.' },
+    laning: { title: '2 · Fase de Líneas', how: 'Minuto 10 exacto: oro, XP, nivel y enfrentamiento por carril. Verde/dorado = ventaja de tu equipo; la diferencia, no el total, manda.', source: 'OpenDota parseada · STRATZ posición/línea si cubre la partida', next: 'Cruza con Patrimonio para ver si la ventaja se mantuvo.' },
+    gold_xp: { title: '3 · Patrimonio & Oro', how: 'Curvas de ventaja y patrimonio por jugador. Busca el quiebre: el minuto donde la curva cambia de signo o se despega.', source: 'OpenDota radiant_gold_adv / xp_adv por minuto', next: 'El Diagnóstico cruza ese quiebre con objetivos y peleas.' },
+    wards: { title: '4 · Mapa de Wards', how: 'Observer = visión, Sentry = true sight. Filtra por equipo y tiempo; una zona sin wards antes de una pelea es una señal, no una prueba.', source: 'OpenDota obs_log / sen_log · solo parseada', next: 'Compara con Mapa de Posición: ¿jugaron donde veían?' },
+    position: { title: '5 · Mapa de Posición', how: 'Densidad de presencia por zona. Dorado = mucho tiempo ahí; revisa si tu core farmeó seguro o expuesto.', source: 'OpenDota lane_pos · solo parseada', next: 'Ítems: ¿el timing llegó antes o después del quiebre?' },
+    items: { title: '6 · Timings de Ítems', how: 'Cuándo compró cada uno y build final. Un ítem clave 3+ min tarde vs popularidad explica peleas perdidas.', source: 'OpenDota purchase_log + itemPopularity', next: 'Diagnóstico: todo junto, con hechos e hipótesis separados.' },
+    autopsy: { title: '7 · Diagnóstico Táctico', how: 'Resumen, quiebre, evidencia, auditoría 1–5, factores y coach. Hecho = dato; hipótesis = lectura. Nunca se mezclan.', source: 'OpenDota + STRATZ + coach BOT AI/Pollinations/Gemini', next: 'Videos & Guías: recursos según las áreas débiles detectadas.' },
+    learning: { title: '8 · Videos & Guías IA', how: 'Recursos elegidos por las áreas a mejorar de esta partida, con relevancia y consejo clave. Regenera si cambias de foco.', source: 'Curaduría IA sobre el diagnóstico · YouTube/Liquipedia', next: 'Vuelve al Marcador y verifica el dato que originó cada consejo.' },
+  };
+
   const heroNameMap = useMemo(() => {
     const m: Record<number, string> = {};
     if (heroes) {
@@ -155,7 +167,7 @@ export const MatchPage: React.FC = () => {
         <p className="text-gray-400 mb-4">ID de partida no válido.</p>
         <button
           onClick={() => navigate(-1)}
-          className="px-4 py-2 bg-red-600 rounded-lg text-white font-medium text-sm"
+          className="px-4 py-2 bg-[#D6AD55] rounded-lg text-black text-white font-medium text-sm"
         >
           Volver
         </button>
@@ -284,51 +296,16 @@ export const MatchPage: React.FC = () => {
 
       {/* Navigation Tabs */}
       <MobileTabSelect ariaLabel="Sección de la partida" value={activeTab} onChange={(v) => setActiveTab(v as typeof activeTab)} options={[
-        { value: 'autopsy', label: '7 · Diagnóstico' },
-        { value: 'laning', label: '3 · Líneas' },
-        { value: 'learning', label: '8 · Coach y guías' },
-        { value: 'scoreboard', label: '1–2 · Resumen y jugadores' },
-        { value: 'gold_xp', label: '4 · Economía' },
-        { value: 'wards', label: '5 · Visión' },
-        ...(hasPositionData ? [{ value: 'position', label: '5 · Posición' }] : []),
-        { value: 'items', label: '6 · Ítems y builds' },
+        { value: 'scoreboard', label: '1 · Marcador General' },
+        { value: 'laning', label: '2 · Fase de Líneas' },
+        { value: 'gold_xp', label: '3 · Patrimonio & Oro' },
+        { value: 'wards', label: '4 · Mapa de Wards' },
+        ...(hasPositionData ? [{ value: 'position', label: '5 · Mapa de Posición' }] : []),
+        { value: 'items', label: '6 · Timings de Ítems' },
+        { value: 'autopsy', label: '7 · Diagnóstico Táctico' },
+        { value: 'learning', label: '8 · Videos & Guías IA' },
       ]} />
       <div className="hidden lg:flex items-center gap-2 border-b border-[#D6AD55]/18 pb-3 overflow-x-auto scrollbar-thin">
-        <button
-          onClick={() => setActiveTab('autopsy')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition shrink-0 ${
-            activeTab === 'autopsy'
-              ? 'bg-[#D6AD55] text-black border border-[#D6AD55] shadow'
-              : 'text-gray-400 hover:text-gray-200 hover:bg-slate-900/60'
-          }`}
-        >
-          <Flame className="w-4 h-4 text-rose-500 animate-pulse" />
-          <span>Diagnóstico Táctico</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('laning')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition shrink-0 ${
-            activeTab === 'laning'
-              ? 'bg-[#D6AD55] text-black border border-[#D6AD55] shadow'
-              : 'text-gray-400 hover:text-gray-200 hover:bg-slate-900/60'
-          }`}
-        >
-          <Compass className="w-4 h-4 text-emerald-400" />
-          <span>Fase de Líneas</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('learning')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition shrink-0 ${
-            activeTab === 'learning'
-              ? 'bg-[#D6AD55] text-black border border-[#D6AD55] shadow'
-              : 'text-gray-400 hover:text-gray-200 hover:bg-slate-900/60'
-          }`}
-        >
-          <PlayCircle className="w-4 h-4 text-red-400" />
-          <span>Videos & Guías IA</span>
-        </button>
 
         <button
           onClick={() => setActiveTab('scoreboard')}
@@ -342,17 +319,32 @@ export const MatchPage: React.FC = () => {
           <span>Marcador General</span>
         </button>
 
+
+        <button
+          onClick={() => setActiveTab('laning')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition shrink-0 ${
+            activeTab === 'laning'
+              ? 'bg-[#D6AD55] text-black border border-[#D6AD55] shadow'
+              : 'text-gray-400 hover:text-gray-200 hover:bg-slate-900/60'
+          }`}
+        >
+          <Compass className="w-4 h-4 text-[#D6AD55]" />
+          <span>Fase de Líneas</span>
+        </button>
+
+
         <button
           onClick={() => setActiveTab('gold_xp')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition shrink-0 ${
             activeTab === 'gold_xp'
-              ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow'
+              ? 'bg-[#D6AD55] text-black border border-[#D6AD55] shadow'
               : 'text-gray-400 hover:text-gray-200 hover:bg-slate-900/60'
           }`}
         >
-          <Coins className="w-4 h-4 text-amber-400" />
+          <Coins className="w-4 h-4 text-[#D6AD55]" />
           <span>Patrimonio & Oro</span>
         </button>
+
 
         <button
           onClick={() => setActiveTab('wards')}
@@ -366,6 +358,7 @@ export const MatchPage: React.FC = () => {
           <span>Mapa de Wards</span>
         </button>
 
+
         {hasPositionData && (
           <button
             onClick={() => setActiveTab('position')}
@@ -375,10 +368,11 @@ export const MatchPage: React.FC = () => {
                 : 'text-gray-400 hover:text-gray-200 hover:bg-slate-900/60'
             }`}
           >
-            <MapPin className="w-4 h-4 text-sky-400" />
+            <MapPin className="w-4 h-4 text-[#D6AD55]" />
             <span>Mapa de Posición</span>
           </button>
         )}
+
 
         <button
           onClick={() => setActiveTab('items')}
@@ -392,6 +386,42 @@ export const MatchPage: React.FC = () => {
           <span>Timings de Items</span>
         </button>
       </div>
+
+
+        <button
+          onClick={() => setActiveTab('autopsy')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition shrink-0 ${
+            activeTab === 'autopsy'
+              ? 'bg-[#D6AD55] text-black border border-[#D6AD55] shadow'
+              : 'text-gray-400 hover:text-gray-200 hover:bg-slate-900/60'
+          }`}
+        >
+          <Flame className="w-4 h-4 text-[#D6AD55]" />
+          <span>Diagnóstico Táctico</span>
+        </button>
+
+
+        <button
+          onClick={() => setActiveTab('learning')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition shrink-0 ${
+            activeTab === 'learning'
+              ? 'bg-[#D6AD55] text-black border border-[#D6AD55] shadow'
+              : 'text-gray-400 hover:text-gray-200 hover:bg-slate-900/60'
+          }`}
+        >
+          <PlayCircle className="w-4 h-4 text-[#D6AD55]" />
+          <span>Videos & Guías IA</span>
+        </button>
+      </div>
+
+      <section className="df-card p-3 sm:p-4 border border-[#D6AD55]/25" aria-label="Guía de lectura">
+        <div className="flex items-baseline justify-between gap-2 flex-wrap">
+          <h2 className="text-sm sm:text-base font-black text-[#D6AD55]">{TAB_GUIDE[activeTab].title}</h2>
+          <span className="text-[10px] uppercase tracking-wider text-[#A6A09A]">{TAB_GUIDE[activeTab].source}</span>
+        </div>
+        <p className="text-xs sm:text-sm text-gray-200 mt-1"><strong className="text-white">Cómo leerlo:</strong> {TAB_GUIDE[activeTab].how}</p>
+        <p className="text-[11px] text-[#A6A09A] mt-1">→ {TAB_GUIDE[activeTab].next}</p>
+      </section>
 
       {/* Tab Contents */}
       {activeTab === 'autopsy' && (
