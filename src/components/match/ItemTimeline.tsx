@@ -25,6 +25,8 @@ interface ItemTimelineProps {
   match: MatchDetail;
   focusAccountId?: number | null;
   roleOverrides?: TeamRoleOverrides;
+  stratzRoleOverrides?: TeamRoleOverrides;
+  stratzSourceLabel?: string;
 }
 
 const FATE_BADGE: Record<string, { text: string; className: string } | null> = {
@@ -75,6 +77,8 @@ export const ItemTimeline: React.FC<ItemTimelineProps> = ({
   match,
   focusAccountId,
   roleOverrides,
+  stratzRoleOverrides,
+  stratzSourceLabel = 'STRATZ',
 }) => {
   const { getHeroName, getItemName, items } = useConstants();
 
@@ -100,14 +104,14 @@ export const ItemTimeline: React.FC<ItemTimelineProps> = ({
     const isRad = isRadiant(selectedPlayer.player_slot);
     const team = match.players.filter((p) => isRadiant(p.player_slot) === isRad);
     const teamOverrides = isRad ? roleOverrides?.radiant : roleOverrides?.dire;
-    const detected = detectTeamPositions(team, teamOverrides);
+    const detected = detectTeamPositions(team, teamOverrides, { overrides: isRad ? stratzRoleOverrides?.radiant : stratzRoleOverrides?.dire, sourceLabel: stratzSourceLabel });
     for (const [pos, info] of detected.entries()) {
       if (info.player.player_slot === selectedPlayer.player_slot) {
         return { pos, info };
       }
     }
     return null;
-  }, [selectedPlayer, match.players, roleOverrides]);
+  }, [selectedPlayer, match.players, roleOverrides, stratzRoleOverrides, stratzSourceLabel]);
 
   const [popularity, setPopularity] = useState<HeroItemPopularity | null>(null);
   const [popLoading, setPopLoading] = useState(false);

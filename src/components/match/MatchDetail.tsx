@@ -42,6 +42,8 @@ interface MatchDetailProps {
   parseElapsedSeconds?: number;
   parseJobStatus?: string | null;
   roleOverrides?: TeamRoleOverrides;
+  stratzRoleOverrides?: TeamRoleOverrides;
+  stratzSourceLabel?: string;
   onChangePlayerRole?: (teamIsRadiant: boolean, playerSlot: number, newPos: DotaPosition) => void;
 }
 
@@ -53,6 +55,8 @@ export const MatchDetailComponent: React.FC<MatchDetailProps> = ({
   parseElapsedSeconds = 0,
   parseJobStatus = null,
   roleOverrides,
+  stratzRoleOverrides,
+  stratzSourceLabel = 'STRATZ',
   onChangePlayerRole,
 }) => {
   const { getHeroName } = useConstants();
@@ -70,12 +74,12 @@ export const MatchDetailComponent: React.FC<MatchDetailProps> = ({
   const matchMvp = React.useMemo(() => detectMatchMvp(match), [match]);
 
   const radiantRoles = React.useMemo(
-    () => detectTeamPositions(radiantPlayers, roleOverrides?.radiant),
-    [radiantPlayers, roleOverrides?.radiant]
+    () => detectTeamPositions(radiantPlayers, roleOverrides?.radiant, { overrides: stratzRoleOverrides?.radiant, sourceLabel: stratzSourceLabel }),
+    [radiantPlayers, roleOverrides?.radiant, stratzRoleOverrides?.radiant, stratzSourceLabel]
   );
   const direRoles = React.useMemo(
-    () => detectTeamPositions(direPlayers, roleOverrides?.dire),
-    [direPlayers, roleOverrides?.dire]
+    () => detectTeamPositions(direPlayers, roleOverrides?.dire, { overrides: stratzRoleOverrides?.dire, sourceLabel: stratzSourceLabel }),
+    [direPlayers, roleOverrides?.dire, stratzRoleOverrides?.dire, stratzSourceLabel]
   );
 
   const radRoleBySlot = React.useMemo(() => {

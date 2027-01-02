@@ -343,6 +343,28 @@ export function generateLocalCoachAnalysis(
   };
 }
 
+
+/**
+ * Prompt compacto para Pollinations: su API gratuita corta la respuesta
+ * JSON a 1.500 tokens y devuelve 422 si el JSON queda truncado
+ * (doc oficial APIDOCS). El prompt completo pedía arrays largos y
+ * provocaba ese 422. Aquí: pocos datos, arrays cortos, salida breve.
+ */
+export function buildCompactPrompt(match: MatchDetail, autopsy: AutopsyResult, heroNames: Record<number,string>): string {
+  const team = autopsy.targetTeamIsRadiant ? 'Radiant' : 'Dire';
+  const roles = ([1,2,3,4,5] as const).map((pos)=>{ const r=autopsy.roles[pos]; return r?`Pos${pos} ${heroNames[r.heroId]||r.heroId} ${r.score}/100`:null; }).filter(Boolean).join(', ');
+  const findings = autopsy.findings.slice(0,4).map((f)=>`- ${f.title}: ${f.description}`).join('\n');
+  const tip = autopsy.tippingPoint ? `Quiebre min ${autopsy.tippingPoint.minute}: -${autopsy.tippingPoint.goldSwing} oro (causa no confirmada).` : 'Sin quiebre brusco de oro.';
+  return `Coach Dota 2. Español. Solo datos dados, hechos vs hipótesis, no inventes eventos. Respuesta MUY breve.
+Partida ${match.match_id}: ${team} ${autopsy.isVictory?'ganó':'perdió'} ${match.radiant_score}-${match.dire_score}, ${Math.floor(match.duration/60)}min. Parseada: ${autopsy.hasParsedTelemetry?'sí':'no'}.
+Índices: Líneas ${autopsy.teamScores.laning}, Visión ${autopsy.teamScores.vision ?? 'N/D'}, Economía ${autopsy.teamScores.economy}, Peleas ${autopsy.teamScores.teamfight}, Objetivos ${autopsy.teamScores.objectives ?? 'N/D'}.
+Roles: ${roles}
+${tip}
+Observaciones:\n${findings}
+JSON válido, máximo: summary 2 frases, knownFacts 3, hypotheses 2, limitations 2, keyMoments 3, perRoleAdvice 5 (1 frase), generalTips 3.
+{"summary":"","knownFacts":[],"hypotheses":[],"limitations":[],"keyMoments":[],"perRoleAdvice":[{"role":"","advice":""}],"generalTips":[]}`;
+}
+
 // ─── Provider: Pollinations AI (via internal proxy or direct) ─────────────────
 
 async function callPollinationsAi(prompt: string, signal: AbortSignal): Promise<GeminiAnalysis> {
@@ -379,7 +401,12 @@ async function callPollinationsAi(prompt: string, signal: AbortSignal): Promise<
       });
 
       if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
+        const body = await response.text().catch(() => '');
+        const detail = body.slice(0, 160);
+        if (response.status === 422) throw new Error('Pollinations 422: respuesta JSON cortada por límite de tokens; reintentando más corto');
+        if (response.status === 402) throw new Error('Pollinations 402: límite gratuito diario alcanzado en esta red');
+        if (response.status === 413) throw new Error('Pollinations 413: prompt demasiado largo');
+        throw new Error(`HTTP ${response.status}${detail ? `: ${detail}` : ''}`);
       }
 
       const raw = await response.text();
@@ -492,7 +519,14 @@ export function useGeminiAnalysis() {
 
       // 2. Try Pollinations AI (via Vite proxy or direct)
       try {
-        const result = await callPollinationsAi(prompt, signal);
+        let result: GeminiAnalysis;
+        try {
+          result = await callPollinationsAi(buildCompactPrompt(match, autopsy, heroNames), signal);
+        } catch (e) {
+          if (e instanceof Error && e.message.includes('422')) {
+            result = await callPollinationsAi(buildCompactPrompt(match, autopsy, heroNames).slice(0, 2200), signal);
+          } else throw e;
+        }
         if (!signal.aborted) {
           setAnalysis(result);
           setStatus('done');

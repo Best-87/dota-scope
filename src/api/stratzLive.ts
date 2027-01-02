@@ -10,7 +10,7 @@ import type { StratzMatch } from '../utils/stratzSnapshot';
  */
 
 export const STRATZ_TOKEN_KEY = 'dotascope_stratz_token_v1';
-const CACHE_PREFIX = 'dotascope_stratz_live_v1:';
+const CACHE_PREFIX = 'dotascope_stratz_live_v2:';
 export const STRATZ_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 export const STRATZ_TOKEN_EVENT = 'dotascope-stratz-token-changed';
 
@@ -100,6 +100,13 @@ export function parseStratzMatches(
       position: parsePosition(me.position),
       lane: me.lane ?? null,
       mates,
+      players: (match.players || []).map((p) => ({
+        accountId: p.steamAccountId,
+        heroId: p.heroId,
+        position: parsePosition(p.position),
+        lane: p.lane ?? null,
+        isRadiant: p.isRadiant,
+      })),
     });
   }
   return out;

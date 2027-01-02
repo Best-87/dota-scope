@@ -1,5 +1,13 @@
 import snapshot from '../data/stratzSnapshot.json';
 
+export interface StratzMatchPlayer {
+  accountId: number;
+  heroId: number;
+  position: number | null;
+  lane: string | null;
+  isRadiant: boolean;
+}
+
 export interface StratzMatch {
   matchId: number;
   start: number;
@@ -8,6 +16,8 @@ export interface StratzMatch {
   position: number | null;
   lane: string | null;
   mates: string[];
+  /** Los 10 jugadores cuando viene de STRATZ en vivo; el snapshot solo trae al foco. */
+  players?: StratzMatchPlayer[];
 }
 
 interface StratzSnapshot {
