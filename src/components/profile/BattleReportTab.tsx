@@ -34,8 +34,11 @@ import {
   type MatchRecordEntry,
 } from '../../utils/matchAnalytics';
 import { pickPeriodWithMatches } from '../../utils/periodFallback';
+import { useStratzMatches } from '../../hooks/useStratzMatches';
+import { aggregateLanes, aggregatePositions, laneLabel, stratzByMatchId } from '../../utils/stratzSnapshot';
 
 interface BattleReportTabProps {
+  accountId?: number;
   matches: RecentMatch[];
   heroes: Record<number, HeroConstant>;
 }
@@ -52,7 +55,8 @@ const REPORT_TABS: { id: ReportTab; label: string }[] = [
   { id: 'summary', label: 'SUMMARY' },
 ];
 
-export default function BattleReportTab({ matches, heroes }: BattleReportTabProps) {
+export default function BattleReportTab({ accountId, matches, heroes }: BattleReportTabProps) {
+  const stratz = useStratzMatches(accountId ?? null);
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<ReportTab>('highlights');
   // Sin elección manual: 30 días, y si no hay partidas se amplía solo
@@ -78,6 +82,13 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
     };
   }, [filteredMatches]);
 
+  const stratzReal = useMemo(() => {
+    const map = stratzByMatchId(stratz.matches);
+    const covered = filteredMatches.filter((m) => map.get(m.match_id)?.position);
+    if (!covered.length || !stratz.matches) return null;
+    const sample = stratz.matches.filter((m) => filteredMatches.some((f) => f.match_id === m.matchId));
+    return { covered: covered.length, total: filteredMatches.length, lanes: aggregateLanes(sample), positions: aggregatePositions(sample) };
+  }, [stratz.matches, filteredMatches]);
   const analytics = useMemo(() => {
     if (filteredMatches.length === 0) return null;
     const general = getGeneralStats(filteredMatches);
@@ -490,6 +501,17 @@ export default function BattleReportTab({ matches, heroes }: BattleReportTabProp
               <h3 className="text-sm font-black text-white uppercase tracking-wider">
                 Comparativa por Línea / Rol
               </h3>
+              {stratzReal ? (
+                <div className="space-y-2">
+                  <p className="text-[11px] text-[#A6A09A]">Posición y línea reales STRATZ {stratz.live ? 'en vivo' : '(snapshot fechado)'} en {stratzReal.covered} de {stratzReal.total} partidas; reemplaza la inferencia OpenDota en esas partidas.</p>
+                  <div className="flex flex-wrap gap-1.5 text-[11px]">
+                    {stratzReal.positions.map((x) => (<span key={x.position} className="px-2 py-1 rounded-full bg-[#D6AD55]/12 border border-[#D6AD55]/30 text-[#ECCA7D]">Pos {x.position}: {x.wins}V–{x.games-x.wins}D · {x.winrate}%</span>))}
+                    {stratzReal.lanes.map((x) => (<span key={x.lane} className="px-2 py-1 rounded-full bg-white/[0.06] border border-white/10 text-slate-300">Línea {laneLabel(x.lane)}: {x.wins}V–{x.games-x.wins}D</span>))}
+                  </div>
+                </div>
+              ) : (
+                <p className="text-[11px] text-[#A6A09A]">Líneas inferidas de OpenDota. Pega tu token STRATZ en Más para posición real.</p>
+              )}
               {analytics.lanes.length === 0 ? (
                 <p className="text-xs text-slate-500">
                   No hay datos de línea disponibles en estas partidas.
