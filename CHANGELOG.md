@@ -4,6 +4,10 @@ Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más r
 
 **Plataforma de cada nota (obligatorio):** `[Web]` = solo navegador/PWA (PC y móvil web), `[Android]` = solo APK Android (incluye push/servidor para la APK), `[Ambas]` = Web y Android. Toda nota nueva debe empezar con una de estas tres etiquetas; si un cambio mezcla plataformas, se divide en notas separadas.
 
+## 1.8.88 — 2027-01-02
+
+- [Ambas] Gráfico de últimos días corregido: barras con ancho y alto máximos proporcionales en PC y móvil, días sin partidas como línea fina discreta.
+
 ## 1.8.87 — 2027-01-02
 
 - [Ambas] Interfaz más limpia: fuera explicaciones técnicas y de fuentes visibles; quedan solo datos, posiciones y resultados. Sin cambios de funcionalidad.
