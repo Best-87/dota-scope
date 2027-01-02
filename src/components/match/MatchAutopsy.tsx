@@ -49,6 +49,8 @@ import {
 } from '../../utils/matchAutopsy';
 import HeroIcon from '../common/HeroIcon';
 import { buildCoachPlan } from '../../utils/coachPlan';
+import { useStratzMatches } from '../../hooks/useStratzMatches';
+import { AreaChart, Area, ReferenceLine } from 'recharts';
 import { useConstants } from '../../hooks/useConstants';
 import { useGeminiAnalysis } from '../../hooks/useGeminiAnalysis';
 import { clearGeminiKey, getStoredGeminiKey, saveGeminiKey } from '../../config/ai';
@@ -108,6 +110,8 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
   const analyzedRef = useRef<string>(''); // track which match+team was analyzed
 
   const { status: aiStatus, analysis: aiAnalysis, error: aiError, analyze, reset: resetAi } = useGeminiAnalysis();
+  const stratz = useStratzMatches(focusAccountId ?? null);
+  const stratzThisMatch = stratz.matches?.find((m) => m.matchId === match.match_id) ?? null;
 
   // Hero name map for Gemini prompt
   const heroNameMap = React.useMemo(() => {
@@ -266,6 +270,49 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
           </div>
           </details>
         </div>
+      </div>
+
+
+      {/* ── Diagnóstico v2: fuentes + gráficos (preview) ── */}
+      <div className="bg-black/80 border border-[#D6AD55]/30 rounded-2xl p-4 shadow-xl space-y-3">
+        <div className="flex flex-wrap gap-1.5 text-[11px] font-bold">
+          <span className="px-2 py-1 rounded-full bg-[#D6AD55] text-black">Nuevo · Diagnóstico v2</span>
+          <span className="px-2 py-1 rounded-full border border-[#D6AD55]/40 text-[#ECCA7D]">OpenDota {autopsy.hasParsedTelemetry ? '· parseada' : '· sin parsear'}</span>
+          <span className="px-2 py-1 rounded-full border border-[#D6AD55]/40 text-[#ECCA7D]">STRATZ {stratzThisMatch ? (stratz.live ? '· en vivo' : '· snapshot') + ` · pos ${stratzThisMatch.position ?? '—'} · ${stratzThisMatch.lane ?? 'línea —'}` : '· sin esta partida'}</span>
+        </div>
+        {Array.isArray(match.radiant_gold_adv) && match.radiant_gold_adv.length > 2 ? (
+          <div>
+            <div className="flex justify-between text-xs"><strong className="text-[#F4F0E8]">Ventaja de oro por minuto</strong><span className="text-[#A6A09A]">OpenDota · hecho observado</span></div>
+            <div className="h-36 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={match.radiant_gold_adv.map((v,i)=>({min:i,oro:targetTeamIsRadiant?v:-v}))} margin={{top:6,right:8,left:0,bottom:0}}>
+                  <CartesianGrid stroke="#2a2418" strokeDasharray="3 3" />
+                  <XAxis dataKey="min" stroke="#A6A09A" fontSize={10} tickLine={false} axisLine={false} />
+                  <YAxis stroke="#A6A09A" fontSize={10} tickLine={false} axisLine={false} width={44} tickFormatter={(v:number)=>`${Math.round(v/1000)}k`} />
+                  <Tooltip contentStyle={{background:'#0d0b09',border:'1px solid #D6AD55',borderRadius:10,fontSize:12}} formatter={(v:any)=>[`${Number(v).toLocaleString()} oro`,'Ventaja']} labelFormatter={(m:any)=>`Minuto ${m}`} />
+                  <ReferenceLine y={0} stroke="#D6AD55" strokeDasharray="4 4" />
+                  {tippingPoint && <ReferenceLine x={tippingPoint.minute} stroke="#f87171" label={{value:'quiebre',fill:'#f87171',fontSize:10,position:'insideTopRight'}} />}
+                  <Area type="monotone" dataKey="oro" stroke="#D6AD55" fill="#D6AD55" fillOpacity={0.22} strokeWidth={2} />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+            <p className="text-[11px] text-[#A6A09A]">Hecho: la curva y el quiebre. Hipótesis: la causa (pelea, Roshan o torres) no la confirma la serie de oro.</p>
+          </div>
+        ) : <p className="text-xs text-[#A6A09A]">Sin serie de oro: partida sin parsear en OpenDota. Solicita el parseo para ver el gráfico.</p>}
+        <div className="grid grid-cols-5 gap-1.5 text-center">
+          {([['Líneas',teamScores.laning],['Visión',teamScores.vision],['Economía',teamScores.economy],['Peleas',teamScores.teamfight],['Objetivos',teamScores.objectives]] as const).map(([label,v])=>(
+            <div key={label} className="bg-[#0d0b09] border border-[#D6AD55]/20 rounded-xl p-2">
+              <div className="text-[10px] uppercase tracking-wide text-[#A6A09A]">{label}</div>
+              <div className="text-base font-black text-[#F4F0E8]">{v ?? 'N/D'}</div>
+              <div className="h-1.5 rounded bg-white/10 mt-1"><div className="h-full rounded bg-[#D6AD55]" style={{width:`${v ?? 0}%`}} /></div>
+            </div>))}
+        </div>
+        {(() => { const sum=(rad:boolean,f:(p:any)=>number)=> (match.players||[]).filter((p:any)=>(p.player_slot<128)===rad).reduce((a:number,p:any)=>a+(f(p)||0),0);
+          const rows=[['Daño a torres',sum(targetTeamIsRadiant,(p:any)=>p.tower_damage),sum(!targetTeamIsRadiant,(p:any)=>p.tower_damage)],['Observer wards',sum(targetTeamIsRadiant,(p:any)=>p.obs_placed||0),sum(!targetTeamIsRadiant,(p:any)=>p.obs_placed||0)],['Sentry wards',sum(targetTeamIsRadiant,(p:any)=>p.sen_placed||0),sum(!targetTeamIsRadiant,(p:any)=>p.sen_placed||0)]] as const;
+          return <div className="space-y-1.5">{rows.map(([label,a,b])=>{const max=Math.max(a,b,1);return(
+            <div key={label} className="text-xs"><div className="flex justify-between"><span className="text-[#F4F0E8] font-bold">{label}</span><span className="text-[#A6A09A]">{a.toLocaleString()} vs {b.toLocaleString()} rival</span></div>
+            <div className="flex gap-1 mt-0.5"><div className="h-2 rounded bg-[#D6AD55]" style={{width:`${(a/max)*50}%`}} /><div className="h-2 rounded bg-rose-500/70" style={{width:`${(b/max)*50}%`}} /></div></div>);})}
+            <p className="text-[11px] text-[#A6A09A]">Dorado: tu equipo · Rojo: rival · Fuente OpenDota{autopsy.hasParsedTelemetry?' parseada':' (wards pueden faltar sin parsear)'}.</p></div>; })()}
       </div>
 
       {/* ── Legend (collapsible) ── */}
