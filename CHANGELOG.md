@@ -4,6 +4,10 @@ Todas las versiones de DotaScope y sus cambios. La OTA publica la entrada más r
 
 **Plataforma de cada nota (obligatorio):** `[Web]` = solo navegador/PWA (PC y móvil web), `[Android]` = solo APK Android (incluye push/servidor para la APK), `[Ambas]` = Web y Android. Toda nota nueva debe empezar con una de estas tres etiquetas; si un cambio mezcla plataformas, se divide en notas separadas.
 
+## 1.8.81 — 2027-01-01
+
+- [Ambas] Posición real de STRATZ en Perfil: rol 1–5 y línea sin inferir, winrate por posición, héroe principal de cada rol y dúo del clan, desde un snapshot fechado generado por Muse con el token gratuito de STRATZ (el límite de IPs del token impide consultarlo en vivo desde el servidor; se refresca pidiendo a Muse). Cuentas fuera del snapshot siguen con la inferencia de OpenDota.
+
 ## 1.8.80 — 2027-01-01
 
 - [Android] Tocar la notificación de partida nueva ahora abre la app y esa partida: el aviso llevaba una acción de toque heredada de Cordova que ninguna pantalla de la app declaraba, así que el toque no resolvía a nada. Los avisos nuevos abren incluso con la APK anterior; instala la APK nueva para que también abran los avisos ya entregados en tu barra.

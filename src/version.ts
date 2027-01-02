@@ -1,6 +1,7 @@
 /** Versión visible de la app. Mantener en sync con package.json y CHANGELOG.md. */
-export const APP_VERSION = '1.8.80';
+export const APP_VERSION = '1.8.81';
 export const APP_CHANGELOG: string[] = [
+  '[Ambas] Posición real de STRATZ en Perfil: tu rol 1–5 y línea sin inferir, winrate por posición, héroe principal de cada rol y dúo del clan, desde un snapshot fechado que se refresca pidiendo a Muse. Si tu cuenta no está en el snapshot, la app sigue con la inferencia de OpenDota como siempre.',
   '[Android] Tocar la notificación de partida nueva ahora abre la app y esa partida: el aviso llevaba una acción de toque heredada de Cordova que ninguna pantalla de la app declaraba, así que el toque no resolvía a nada. Los avisos nuevos abren incluso con la APK anterior; instala la APK nueva para que también abran los avisos ya entregados en tu barra.',
   '[Ambas] La tarjeta de cierre 2026 ahora se ve de verdad y aparece en cada apertura de la app durante los días de fin de año: la foto salía rota y al cerrarla quedaba marcada como vista para siempre. Se cierra con el botón, tocando fuera o con atrás, y no bloquea el aviso de partida nueva.',
   '[Ambas] ¡Feliz Año Nuevo! Al abrir la app aparece la tarjeta de cierre 2026 de DotaScope y Cuba Libre GG, una sola vez por dispositivo durante los días de fin de año. Se cierra con el botón, tocando fuera o con atrás, y no bloquea el aviso de partida nueva.',
