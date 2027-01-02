@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { useConstants } from '../../hooks/useConstants';
+import { useNavigate } from 'react-router-dom';
+import { heroCardPath } from '../../utils/heroCard';
 
 interface HeroIconProps {
   heroId: number;
@@ -15,6 +17,7 @@ export const HeroIcon: React.FC<HeroIconProps> = ({
   className = '',
 }) => {
   const { getHeroIcon, getHeroName } = useConstants();
+  const navigate = useNavigate();
   const [hasError, setHasError] = useState(false);
 
   const iconUrl = getHeroIcon(heroId);
@@ -28,7 +31,7 @@ export const HeroIcon: React.FC<HeroIconProps> = ({
   }[size];
 
   return (
-    <div className={`inline-flex items-center gap-2 ${className}`}>
+    <div role="link" tabIndex={0} aria-label={`Ver tarjeta de ${heroName}`} onClick={(e)=>{e.stopPropagation();navigate(heroCardPath(heroId));}} onKeyDown={(e)=>{if(e.key==='Enter'){e.stopPropagation();navigate(heroCardPath(heroId));}}} className={`inline-flex items-center gap-2 cursor-pointer ${className}`}>
       <div
         className={`${sizeStyles} relative rounded overflow-hidden bg-slate-800 border border-slate-700/60 flex-shrink-0 flex items-center justify-center shadow`}
         title={heroName}
