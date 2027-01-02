@@ -33,6 +33,8 @@ interface LaningSectionProps {
   onRequestParse?: () => void;
   parseRequested?: boolean;
   roleOverrides?: TeamRoleOverrides;
+  stratzRoleOverrides?: TeamRoleOverrides;
+  stratzSourceLabel?: string;
 }
 
 export const LaningSection: React.FC<LaningSectionProps> = ({
@@ -41,6 +43,8 @@ export const LaningSection: React.FC<LaningSectionProps> = ({
   onRequestParse,
   parseRequested = false,
   roleOverrides,
+  stratzRoleOverrides,
+  stratzSourceLabel = 'STRATZ',
 }) => {
   const { getHeroName } = useConstants();
 
@@ -51,8 +55,8 @@ export const LaningSection: React.FC<LaningSectionProps> = ({
   );
 
   const laningSummary = useMemo(() => {
-    return calculateLaningSummary(match, roleOverrides);
-  }, [match, roleOverrides]);
+    return calculateLaningSummary(match, roleOverrides, stratzRoleOverrides, stratzSourceLabel);
+  }, [match, roleOverrides, stratzRoleOverrides, stratzSourceLabel]);
 
   const summaryMin = laningSummary.minute;
 
