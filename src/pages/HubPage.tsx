@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { usePlayerContext } from '../context/PlayerContext';
 import RecentChanges from '../components/common/RecentChanges';
+import StratzTokenSettings from '../components/common/StratzTokenSettings';
 
 const HUB_ITEMS = [
   {
@@ -115,7 +116,8 @@ export const HubPage: React.FC = () => {
       </div>
 
       {/* En PC los cambios recientes viven en el Hub (en móvil, en Más). */}
-      <div className="hidden sm:block max-w-3xl">
+      <div className="hidden sm:block max-w-3xl space-y-4">
+        <StratzTokenSettings />
         <RecentChanges />
       </div>
     </div>
