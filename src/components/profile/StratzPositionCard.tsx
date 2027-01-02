@@ -35,7 +35,7 @@ export const StratzPositionCard: React.FC<{
   getHeroName: (heroId: number) => string;
 }> = ({ accountId, getHeroName }) => {
   const snapshot = useMemo(() => stratzMatchesFor(accountId), [accountId]);
-  const [live, setLive] = useState<{ matches: StratzMatch[]; fetchedAt: number; guildId: number | null } | null>(
+  const [live, setLive] = useState<{ matches: StratzMatch[]; fetchedAt: number; guildId: number | null; guild?: { name: string | null; tag: string | null; memberCount: number | null; rank: number | null } | null } | null>(
     () => readStratzCache(accountId),
   );
   const [hasToken, setHasToken] = useState<boolean>(() => !!getStratzToken());
@@ -130,7 +130,7 @@ export const StratzPositionCard: React.FC<{
       <p className="text-xs text-[#A6A09A]">
         Últimas {matches.length} partidas con posición real 1–5 y línea, sin inferir.
         {best ? ` Tu mejor rol: Pos ${best.position} ${POS_NAMES[best.position]} (${best.winrate}% en ${best.games}).` : ''}
-        {isLive && live?.guildId ? ` Guild STRATZ #${live.guildId}.` : ''}
+        {isLive && live?.guild ? ` Guild ${live.guild.name || ''}${live.guild.tag ? ` [${live.guild.tag}]` : ''}${live.guild.memberCount ? ` · ${live.guild.memberCount} miembros` : ''}${live.guild.rank ? ` · rango ${live.guild.rank}` : ''}.` : isLive && live?.guildId ? ` Guild STRATZ #${live.guildId}.` : ''}
       </p>
       {error && <p className="text-[11px] text-amber-300">{error}. Sigo mostrando el último dato guardado.</p>}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">

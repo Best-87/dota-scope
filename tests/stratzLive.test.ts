@@ -53,6 +53,9 @@ test('fetchStratzLive: sin token no llama; con token cachea por cuenta', async (
     calls++;
     assert.equal(init.headers['User-Agent'], 'STRATZ_API');
     assert.match(init.headers.Authorization, /^Bearer /);
+    if (String(init.body).includes('guild(id:')) {
+      return { ok: true, status: 200, json: async () => ({ data: { guild: { id: 575276, name: 'UCI-KING', tag: 'UKING', memberCount: 49, rank: 31 } } }) } as any;
+    }
     return {
       ok: true,
       status: 200,
@@ -75,13 +78,14 @@ test('fetchStratzLive: sin token no llama; con token cachea por cuenta', async (
   };
   const first = await fetchStratzLive(1242630127, { fetchFn: fetchFn as any, now: 1000 });
   assert.equal(first.guildId, 575276);
+  assert.equal(first.guild?.tag, 'UKING');
   assert.equal(first.matches[0].win, false);
   const second = await fetchStratzLive(1242630127, { fetchFn: fetchFn as any, now: 2000 });
-  assert.equal(calls, 1, 'segunda vez sale de caché');
+  assert.equal(calls, 2, 'jugador + guild; segunda vez sale de caché');
   assert.equal(second.fetchedAt, 1000);
   // Otra cuenta no comparte caché.
   await fetchStratzLive(1697509855, { fetchFn: fetchFn as any, now: 3000 });
-  assert.equal(calls, 2);
+  assert.equal(calls, 4, 'cuenta nueva + su guild, sin compartir caché');
   clearStratzToken();
 });
 

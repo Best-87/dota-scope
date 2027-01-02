@@ -40,9 +40,18 @@ export function clearStratzToken(): void {
   saveStratzToken('');
 }
 
+export interface StratzGuild {
+  id: number;
+  name: string | null;
+  tag: string | null;
+  memberCount: number | null;
+  rank: number | null;
+}
+
 export interface StratzLiveData {
   fetchedAt: number;
   guildId: number | null;
+  guild?: StratzGuild | null;
   matches: StratzMatch[];
 }
 
@@ -171,9 +180,33 @@ export async function fetchStratzLive(
   };
   if (json.errors?.length) throw new StratzLiveError(200, json.errors[0].message);
   const player = json.data?.player;
+  const guildId = player?.guildMember?.guildId ?? null;
+  let guild: StratzGuild | null = null;
+  if (guildId) {
+    try {
+      const gRes = await doFetch('https://api.stratz.com/graphql', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+          'User-Agent': 'STRATZ_API',
+        },
+        body: JSON.stringify({
+          query: `{ guild(id: ${Math.trunc(guildId)}) { id name tag memberCount rank } }`,
+        }),
+      });
+      if (gRes.ok) {
+        const gJson = (await gRes.json()) as { data?: { guild?: StratzGuild } };
+        guild = gJson.data?.guild ?? null;
+      }
+    } catch {
+      guild = null; // el guild es extra; la posición ya llegó
+    }
+  }
   const data: StratzLiveData = {
     fetchedAt: now,
-    guildId: player?.guildMember?.guildId ?? null,
+    guildId,
+    guild,
     matches: parseStratzMatches(player?.matches || [], accountId),
   };
   writeStratzCache(accountId, data);
