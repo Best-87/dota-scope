@@ -61,6 +61,8 @@ interface MatchAutopsyProps {
   focusAccountId?: number | null;
   onSelectTab?: (tab: 'scoreboard' | 'autopsy' | 'laning' | 'learning' | 'gold_xp' | 'wards' | 'items') => void;
   roleOverrides?: TeamRoleOverrides;
+  stratzRoleOverrides?: TeamRoleOverrides;
+  stratzSourceLabel?: string;
   onChangePlayerRole?: (teamIsRadiant: boolean, playerSlot: number, newPos: DotaPosition) => void;
   onResetRoles?: (teamIsRadiant: boolean) => void;
 }
@@ -93,6 +95,8 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
   focusAccountId,
   onSelectTab,
   roleOverrides,
+  stratzRoleOverrides,
+  stratzSourceLabel = 'STRATZ',
   onChangePlayerRole,
   onResetRoles,
 }) => {
@@ -127,8 +131,8 @@ export const MatchAutopsy: React.FC<MatchAutopsyProps> = ({
             return !match.radiant_win;
           })();
     const teamOverrides = isRadTarget ? roleOverrides?.radiant : roleOverrides?.dire;
-    return analyzeMatchLoss(match, focusAccountId, teamOverrides, forceTeam);
-  }, [match, focusAccountId, teamFilter, roleOverrides]);
+    return analyzeMatchLoss(match, focusAccountId, teamOverrides, forceTeam, stratzRoleOverrides, stratzSourceLabel);
+  }, [match, focusAccountId, teamFilter, roleOverrides, stratzRoleOverrides, stratzSourceLabel]);
 
   const { isVictory, tippingPoint, findings, recommendations, roles, teamScores, targetTeamIsRadiant } = autopsy;
 
