@@ -1,0 +1,123 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>DotaScope · Análisis funcional</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#000;color:#F5F0E6;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:14px}
+header{position:sticky;top:0;z-index:9;background:rgba(0,0,0,.88);backdrop-filter:blur(18px);border-bottom:1px solid rgba(214,173,85,.25);padding:10px 12px}
+.logo{font-weight:900;font-size:20px}.gold{color:#D6AD55}.muted{color:#A6A09A;font-size:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}input,select,button{background:#111;color:#F5F0E6;border:1px solid rgba(214,173,85,.35);border-radius:999px;padding:8px 11px;font-size:13px}
+button{cursor:pointer}button.primary{background:#D6AD55;color:#000;font-weight:800;border-color:#D6AD55}button.active{background:#D6AD55;color:#000;font-weight:800}
+main{max-width:980px;margin:auto;padding:12px 12px 96px}.card{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);border-radius:20px;padding:14px;margin:10px 0;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+h1{font-size:24px;margin:4px 0}h2{font-size:17px;margin:2px 0 10px}h3{font-size:14px;color:#ECCA7D;margin:14px 0 6px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:10px 0;scrollbar-width:none}.tabs button{white-space:nowrap;flex:0 0 auto}
+.pill{display:inline-block;padding:3px 8px;border-radius:999px;border:1px solid rgba(214,173,85,.4);color:#ECCA7D;font-size:11px;font-weight:700;margin:2px}
+table{width:100%;border-collapse:collapse;font-size:12px}th,td{padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.07);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}tr.me{background:rgba(214,173,85,.13)}
+.scroll{overflow-x:auto}.bar{height:8px;background:rgba(255,255,255,.08);border-radius:99px;overflow:hidden;min-width:70px}.bar i{display:block;height:100%;background:#D6AD55}.bar.red i{background:#E05252}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.kpi{background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:10px}.kpi b{font-size:20px;display:block}
+img.hero{width:42px;height:24px;object-fit:cover;border-radius:6px;vertical-align:middle}img.item{width:34px;height:25px;object-fit:cover;border-radius:5px}
+.bottom{position:fixed;left:10px;right:10px;bottom:10px;z-index:9;background:rgba(18,18,18,.88);backdrop-filter:blur(18px);border:1px solid rgba(214,173,85,.3);border-radius:999px;display:flex;justify-content:space-around;padding:8px 4px;font-size:11px}
+.bottom span{flex:1;text-align:center;color:#A6A09A}.bottom .on{color:#D6AD55;font-weight:800}
+a{color:#ECCA7D}.err{color:#ff8a8a}.ok{color:#7ee2a0}svg{width:100%;height:auto;display:block}
+details{margin:8px 0}summary{cursor:pointer;color:#ECCA7D;font-weight:700}
+</style></head><body>
+<header><div class="row" style="justify-content:space-between"><div><span class="logo">Dota<span class="gold">Scope</span></span> <span class="pill">Preview funcional · PR #51</span></div><span class="muted" id="status">Cargando datos reales…</span></div>
+<div class="row" style="margin-top:8px"><input id="matchId" inputmode="numeric" value="9186346002" aria-label="ID de partida"><button class="primary" id="loadMatch">Analizar partida</button><input id="accountId" inputmode="numeric" value="1242630127" aria-label="ID de cuenta"><button id="loadRecent">Mis partidas</button></div>
+<div class="row" style="margin-top:8px"><input id="stratzToken" type="password" placeholder="Token STRATZ (solo tu dispositivo)" style="flex:1;min-width:180px"><button id="saveToken">Guardar STRATZ</button><span class="muted" id="stratzStatus"></span></div></header>
+<main><div id="recent"></div><div id="app"></div></main>
+<nav class="bottom"><span>Perfil</span><span>Historial</span><span>Battle</span><span>Héroes</span><span class="on">Análisis</span><span>Más</span></nav>
+<script>
+const $=s=>document.querySelector(s), fmt=n=>n==null?'N/D':Number(n).toLocaleString('es'), tm=s=>{s=Math.max(0,Math.round(s||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+let heroes={},items={},match=null,tab=1,stratzMatch=null,coach=localStorage.getItem('coach')||'bot';
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function j(url,opt){const r=await fetch(url,opt);if(!r.ok)throw new Error(url.split('/').slice(-2).join('/')+' HTTP '+r.status);return r.json()}
+const heroName=id=>heroes[id]?.localized_name||('Héroe '+id), heroImg=id=>heroes[id]?`https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/${heroes[id].name.replace('npc_dota_hero_','')}.png`:'';
+const itemName=id=>Object.values(items).find(x=>x.id===id)?.dname||('Ítem '+id), itemKey=id=>Object.entries(items).find(([,x])=>x.id===id)?.[0];
+const team=p=>p.player_slot<128?'Radiant':'Dire', sum=(arr,k)=>arr.reduce((a,p)=>a+(p[k]||0),0);
+function focus(){const a=+$('#accountId').value;return match.players.find(p=>p.account_id===a)||match.players[0]}
+function bar(v,max,red){return `<div class="bar ${red?'red':''}"><i style="width:${max?Math.min(100,Math.abs(v)/max*100):0}%"></i></div>`}
+function cmp(label,k,format=fmt){const r=match.players.filter(p=>team(p)==='Radiant'),d=match.players.filter(p=>team(p)==='Dire'),rv=sum(r,k),dv=sum(d,k),m=Math.max(rv,dv,1);
+ return `<tr><td>${label}</td><td>${format(rv)} ${bar(rv,m)}</td><td>${format(dv)} ${bar(dv,m,1)}</td></tr>`}
+function chart(){const g=match.radiant_gold_adv||[],x=match.radiant_xp_adv||[];if(!g.length)return '<p class="muted">N/D: partida sin parsear. Solicita parseo en OpenDota y vuelve.</p>';
+ const all=[...g,...x],min=Math.min(...all,0),max=Math.max(...all,0),W=900,H=260,P=30,X=i=>P+i/(g.length-1)*(W-2*P),Y=v=>H-P-(v-min)/(max-min||1)*(H-2*P);
+ const line=a=>a.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)).join(' ');
+ let bi=0,bd=0;for(let i=5;i<g.length;i++){const d=g[i]-g[i-5];if(Math.abs(d)>Math.abs(bd)){bd=d;bi=i}}
+ return `<svg viewBox="0 0 ${W} ${H}"><line x1="${P}" x2="${W-P}" y1="${Y(0)}" y2="${Y(0)}" stroke="#555"/><path d="${line(g)}" fill="none" stroke="#D6AD55" stroke-width="3"/><path d="${line(x)}" fill="none" stroke="#7ee2a0" stroke-width="2"/><line x1="${X(bi)}" x2="${X(bi)}" y1="${P}" y2="${H-P}" stroke="#E05252" stroke-dasharray="5"/><text x="${X(bi)+6}" y="24" fill="#ff8a8a" font-size="15">Quiebre min ${bi} (${bd>0?'+':''}${fmt(bd)} oro/5min)</text><text x="${P}" y="18" fill="#D6AD55" font-size="15">— Oro Radiant</text><text x="150" y="18" fill="#7ee2a0" font-size="15">— XP Radiant</text></svg>
+ <p class="muted">Hecho: curva OpenDota parseada. Hipótesis: la causa del quiebre se cruza con objetivos y peleas abajo; la curva sola no la confirma.</p>`}
+function playerRows(players){const maxD=Math.max(...match.players.map(p=>p.hero_damage||0),1);return players.map(p=>`<tr class="${p===focus()?'me':''}"><td><img class="hero" src="${heroImg(p.hero_id)}"> ${esc(heroName(p.hero_id))}<br><span class="muted">${esc(p.personaname||p.account_id||'Anónimo')}</span></td><td>${p.kills}/${p.deaths}/${p.assists}</td><td>${fmt(p.gold_per_min)}/${fmt(p.xp_per_min)}</td><td>${fmt(p.net_worth||p.total_gold)}</td><td>${fmt(p.hero_damage)} ${bar(p.hero_damage,maxD)}</td><td>${fmt(p.tower_damage)}</td><td>${p.last_hits}/${p.denies}</td><td>${p.obs_placed||0}/${p.sen_placed||0}</td></tr>`).join('')}
+function section1(){const r=match.players.filter(p=>team(p)==='Radiant'),d=match.players.filter(p=>team(p)==='Dire'),f=focus();
+ return `<div class="card"><span class="pill">OpenDota ${match.version?'· parseada':'· sin parsear'}</span><span class="pill">STRATZ ${stratzMatch?`pos ${stratzMatch.position||'—'} · ${stratzMatch.lane||''}`:'sin token/esta partida'}</span>
+ <h1>${match.radiant_win?'Radiant':'Dire'} ganó ${match.radiant_score}–${match.dire_score}</h1><p class="muted">Partida ${match.match_id} · ${tm(match.duration)} · ${new Date(match.start_time*1000).toLocaleString('es')} · Tu héroe: ${heroName(f.hero_id)} (${team(f)})</p>
+ <div class="grid"><div class="kpi"><span class="muted">Tu K/D/A</span><b>${f.kills}/${f.deaths}/${f.assists}</b></div><div class="kpi"><span class="muted">GPM/XPM</span><b>${f.gold_per_min}/${f.xp_per_min}</b></div><div class="kpi"><span class="muted">Daño torres equipo</span><b>${fmt(sum(team(f)==='Radiant'?r:d,'tower_damage'))}</b></div><div class="kpi"><span class="muted">Daño torres rival</span><b>${fmt(sum(team(f)==='Radiant'?d:r,'tower_damage'))}</b></div></div>
+ <p><b>Cómo leerlo:</b> primero resultado y tu línea; después líneas, patrimonio y diagnóstico. Hecho ≠ hipótesis.</p></div>
+ <div class="card"><h2>Marcador completo</h2><h3>Radiant</h3><div class="scroll"><table><tr><th>Héroe</th><th>K/D/A</th><th>GPM/XPM</th><th>Patrimonio</th><th>Daño héroes</th><th>Torres</th><th>LH/DN</th><th>Obs/Sen</th></tr>${playerRows(r)}</table></div>
+ <h3>Dire</h3><div class="scroll"><table><tr><th>Héroe</th><th>K/D/A</th><th>GPM/XPM</th><th>Patrimonio</th><th>Daño héroes</th><th>Torres</th><th>LH/DN</th><th>Obs/Sen</th></tr>${playerRows(d)}</table></div></div>`}
+function section2(){const rows=[...match.players].sort((a,b)=>(b.gold_t?.[10]||0)-(a.gold_t?.[10]||0)).map(p=>`<tr class="${p===focus()?'me':''}"><td><img class="hero" src="${heroImg(p.hero_id)}"> ${heroName(p.hero_id)} <span class="muted">${team(p)}</span></td><td>${fmt(p.gold_t?.[10])}</td><td>${fmt(p.xp_t?.[10])}</td><td>${fmt(p.lh_t?.[10])}</td><td>${p.lane_role||'N/D'}</td></tr>`).join('');
+ return `<div class="card"><h2>2 · Fase de líneas</h2><p class="muted">Oro/XP/LH al minuto 10, OpenDota parseada. STRATZ aporta posición/línea real de tu cuenta si guardas tu token.</p><div class="scroll"><table><tr><th>Héroe</th><th>Oro @10</th><th>XP @10</th><th>LH @10</th><th>Línea OpenDota</th></tr>${rows}</table></div></div>`}
+function section3(){const cp=[10,20,30].map(m=>{const r=match.players.filter(p=>team(p)==='Radiant'),d=match.players.filter(p=>team(p)==='Dire'),s=(a,k)=>a.reduce((v,p)=>v+(p[k]?.[m]||0),0);
+ return `<tr><td>Min ${m}</td><td>${fmt(s(r,'gold_t')-s(d,'gold_t'))}</td><td>${fmt(s(r,'xp_t')-s(d,'xp_t'))}</td><td>${fmt(s(r,'lh_t'))} / ${fmt(s(d,'lh_t'))}</td></tr>`}).join('');
+ return `<div class="card"><h2>3 · Patrimonio y oro</h2>${chart()}<table><tr><th>Checkpoint</th><th>Ventaja oro Radiant</th><th>Ventaja XP</th><th>LH R/D</th></tr>${cp}</table></div>`}
+function wardMap(){const pts=[];match.players.forEach(p=>{(p.obs_log||[]).forEach(w=>pts.push({...w,t:'obs',team:team(p)}));(p.sen_log||[]).forEach(w=>pts.push({...w,t:'sen',team:team(p)}))});
+ if(!pts.length)return '<p class="muted">N/D sin parsear.</p>';
+ return `<svg viewBox="0 0 400 400" style="background:linear-gradient(135deg,#10240f,#1c1608 55%,#240f0f);border-radius:16px">${pts.map(w=>`<circle cx="${(w.x||128)/255*400}" cy="${400-(w.y||128)/255*400}" r="${w.t==='obs'?5:3.5}" fill="${w.team==='Radiant'?'#D6AD55':'#E05252'}" opacity=".85"><title>${w.t} ${tm(w.time)}</title></circle>`).join('')}</svg><p class="muted">Dorado Radiant · rojo Dire · círculo grande Observer, pequeño Sentry. Toca un punto para ver hora.</p>`}
+function section4(){const buckets=[0,10,20,30,40].map(m=>{const c=t=>match.players.filter(p=>team(p)===t).reduce((a,p)=>a+[...(p.obs_log||[]),...(p.sen_log||[])].filter(w=>w.time>=m*60&&w.time<(m+10)*60).length,0);
+ return `<tr><td>${m}–${m+10} min</td><td>${c('Radiant')}</td><td>${c('Dire')}</td></tr>`}).join('');
+ return `<div class="card"><h2>4 · Mapa de wards</h2>${wardMap()}<table><tr><th>Tramo</th><th>Wards Radiant</th><th>Wards Dire</th></tr>${buckets}</table></div>`}
+function section5(){const f=focus();return `<div class="card"><h2>5 · Posición y línea</h2>
+ <p><b>Tu héroe:</b> ${heroName(f.hero_id)} · <b>Equipo:</b> ${team(f)} · <b>Línea OpenDota:</b> ${f.lane_role||'N/D'}</p>
+ <p><b>STRATZ:</b> ${stratzMatch?`posición ${stratzMatch.position||'—'}, línea ${stratzMatch.lane||'—'} (en vivo desde tu IP)`:'guarda tu token arriba y vuelve a analizar; sin token no se inventa.'}</p>
+ <div class="scroll"><table><tr><th>Héroe</th><th>Equipo</th><th>Línea</th><th>Participación kills</th></tr>${match.players.map(p=>{const tot=team(p)==='Radiant'?match.radiant_score:match.dire_score;return `<tr class="${p===f?'me':''}"><td>${heroName(p.hero_id)}</td><td>${team(p)}</td><td>${p.lane_role||'N/D'}</td><td>${tot?Math.round((p.kills+p.assists)/tot*100):0}%</td></tr>`}).join('')}</table></div></div>`}
+function section6(){const f=focus(),buys=(f.purchase_log||[]).filter(x=>x.time>0).slice(-30).map(x=>{const k=x.key;return `<tr><td>${tm(x.time)}</td><td style="text-align:left"><img class="item" src="https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/items/${k}.png"> ${esc(items[k]?.dname||k)}</td></tr>`}).join('');
+ const final=[0,1,2,3,4,5].map(i=>f['item_'+i]).filter(Boolean).map(id=>`<span class="pill"><img class="item" src="https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/items/${itemKey(id)}.png"> ${itemName(id)}</span>`).join('');
+ return `<div class="card"><h2>6 · Ítems y timings · ${heroName(f.hero_id)}</h2><p>${final||'Sin ítems finales N/D'}</p><table><tr><th>Hora</th><th>Compra</th></tr>${buys||'<tr><td colspan="2">N/D sin parsear</td></tr>'}</table></div>`}
+function coachText(){const f=focus(),r=match.players.filter(p=>team(p)==='Radiant'),d=match.players.filter(p=>team(p)==='Dire'),mine=team(f)==='Radiant'?r:d,foe=team(f)==='Radiant'?d:r;
+ const td=sum(mine,'tower_damage'),fd=sum(foe,'tower_damage'),obs=sum(mine,'obs_placed'),fobs=sum(foe,'obs_placed');
+ return `Con ${heroName(f.hero_id)} terminaste ${f.kills}/${f.deaths}/${f.assists}, ${f.gold_per_min} GPM. Tu equipo hizo ${fmt(td)} de daño a torres contra ${fmt(fd)} del rival y colocó ${obs} Observer contra ${fobs}. ${td<fd?'La prioridad siguiente: convertir cada pelea ganada en torre o Roshan antes de farmear; sin objetivos, la ventaja se evapora.':'Convirtieron mejor en objetivos; repite ese patrón tras cada pelea.'} Revisa el quiebre en Patrimonio y cruza esa hora con objetivos/peleas.`}
+function section7(){const objs=(match.objectives||[]).filter(o=>['CHAT_MESSAGE_ROSHAN_KILL','CHAT_MESSAGE_AEGIS','building_kill'].includes(o.type)).map(o=>`<tr><td>${tm(o.time)}</td><td style="text-align:left">${esc(o.type.replace('CHAT_MESSAGE_',''))} ${esc(o.key||o.unit||'')}</td><td>${o.team===2?'Radiant':o.team===3?'Dire':'—'}</td></tr>`).join('');
+ const fights=(match.teamfights||[]).map(tf=>{const s=t=>tf.players.filter((_,i)=>team(match.players[i])===t).reduce((a,p)=>a+(p.gold_delta||0),0);
+ return `<tr><td>${tm(tf.start)}</td><td>${tf.deaths}</td><td>${fmt(s('Radiant'))}</td><td>${fmt(s('Dire'))}</td></tr>`}).join('');
+ return `<div class="card"><h2>7 · Diagnóstico táctico</h2><div class="scroll"><table><tr><th>Factor</th><th>Radiant</th><th>Dire</th></tr>
+ ${cmp('Daño a héroes','hero_damage')}${cmp('Daño a torres','tower_damage')}${cmp('Patrimonio','net_worth')}${cmp('Last hits','last_hits')}${cmp('Denies','denies')}${cmp('Observer wards','obs_placed')}${cmp('Sentry wards','sen_placed')}${cmp('Curación','hero_healing')}${cmp('Stuns (s)','stuns',v=>fmt(Math.round(v)))}</table></div>
+ <h3>Objetivos con hora</h3><table><tr><th>Hora</th><th>Objetivo</th><th>Equipo</th></tr>${objs||'<tr><td colspan="3">N/D sin parsear</td></tr>'}</table>
+ <h3>Peleas de equipo</h3><table><tr><th>Inicio</th><th>Muertes</th><th>Oro Radiant</th><th>Oro Dire</th></tr>${fights||'<tr><td colspan="4">N/D sin parsear</td></tr>'}</table></div>
+ <div class="card"><h2>Plan de Acción del Coach</h2><div class="row">${['bot','pollinations','gemini'].map(c=>`<button data-coach="${c}" class="${coach===c?'active':''}">${c==='bot'?'BOT AI':c==='pollinations'?'Pollinations':'Gemini'}</button>`).join('')}<button class="primary" id="runCoach">Generar plan</button></div>
+ <div id="coachOut" style="margin-top:10px">${coach==='bot'?esc(coachText()):'<span class="muted">Pulsa Generar plan. Pollinations usa prompt compacto anti-422; Gemini pide tu clave solo en tu dispositivo.</span>'}</div></div>`}
+function section8(){const f=focus(),q=encodeURIComponent(heroName(f.hero_id)+' Dota 2 guía español');
+ return `<div class="card"><h2>8 · Videos y guías</h2><p>Guías según tu héroe y lo que falló en esta partida:</p>
+ <p><a target="_blank" href="https://www.youtube.com/results?search_query=${q}">▶ ${heroName(f.hero_id)}: guía y gameplay</a></p>
+ <p><a target="_blank" href="https://www.youtube.com/results?search_query=${encodeURIComponent('Dota 2 convertir ventaja en torres Roshan guía')}">▶ Convertir ventaja en torres y Roshan</a></p>
+ <p><a target="_blank" href="https://www.youtube.com/results?search_query=${encodeURIComponent('Dota 2 wards visión guía support')}">▶ Visión y wards por fase</a></p>
+ <p class="muted">Consejo: mira primero el minuto del quiebre en Patrimonio, luego la guía del objetivo que no convirtieron.</p></div>`}
+const sections=[null,section1,section2,section3,section4,section5,section6,section7,section8];
+const labels=['','1 Marcador','2 Líneas','3 Patrimonio','4 Wards','5 Posición','6 Ítems','7 Diagnóstico','8 Guías'];
+function render(){if(!match)return;$('#app').innerHTML=`<div class="tabs">${labels.slice(1).map((l,i)=>`<button data-tab="${i+1}" class="${tab===i+1?'active':''}">${l}</button>`).join('')}</div>`+sections[tab]();
+ document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=+b.dataset.tab;render();scrollTo({top:0,behavior:'smooth'})});
+ document.querySelectorAll('[data-coach]').forEach(b=>b.onclick=()=>{coach=b.dataset.coach;localStorage.setItem('coach',coach);render()});
+ const rc=$('#runCoach');if(rc)rc.onclick=runCoach}
+async function runCoach(){const out=$('#coachOut');out.textContent='Generando…';
+ try{if(coach==='bot'){out.textContent=coachText();return}
+  if(coach==='pollinations'){const p=('Coach Dota 2 en español, máximo 120 palabras, datos reales: '+coachText()).slice(0,900);
+   const r=await fetch('https://text.pollinations.ai/'+encodeURIComponent(p));if(!r.ok)throw new Error('Pollinations HTTP '+r.status+(r.status===422?' respuesta truncada, reintenta':r.status===402?' límite diario':''));out.textContent=await r.text();return}
+  let key=localStorage.getItem('geminiKey');if(!key){key=prompt('Clave Gemini (solo tu dispositivo)');if(!key)throw new Error('Sin clave');localStorage.setItem('geminiKey',key)}
+  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:'Coach Dota 2 español, breve y específico: '+coachText()}]}]})});
+  if(!r.ok)throw new Error('Gemini HTTP '+r.status);const d=await r.json();out.textContent=d.candidates?.[0]?.content?.parts?.map(x=>x.text).join('')||'Sin respuesta';
+ }catch(e){out.innerHTML='<span class="err">'+esc(e.message)+'</span><br><br>'+esc(coachText())}}
+async function loadStratz(){stratzMatch=null;const token=localStorage.getItem('stratzToken');$('#stratzStatus').textContent=token?'STRATZ guardado':'';
+ if(!token||!match)return;const a=+$('#accountId').value;
+ try{const q=`{player(steamAccountId:${a}){matches(request:{take:100}){id players{steamAccountId position lane}}}}`;
+  const d=await j('https://api.stratz.com/graphql',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token,'User-Agent':'STRATZ_API'},body:JSON.stringify({query:q})});
+  const m=d.data?.player?.matches?.find(x=>x.id===match.match_id);const p=m?.players?.find(x=>x.steamAccountId===a);
+  if(p){stratzMatch=p;$('#stratzStatus').innerHTML='<span class="ok">STRATZ en vivo ✓</span>'}else $('#stratzStatus').textContent='STRATZ: partida no en últimas 100';
+ }catch(e){$('#stratzStatus').innerHTML='<span class="err">STRATZ '+esc(e.message)+'</span>'}}
+async function loadMatch(id){$('#status').textContent='Cargando OpenDota…';try{
+ if(!Object.keys(heroes).length){[heroes,items]=await Promise.all([j('https://api.opendota.com/api/constants/heroes'),j('https://api.opendota.com/api/constants/items')])}
+ match=await j('https://api.opendota.com/api/matches/'+id);await loadStratz();tab=1;render();
+ $('#status').innerHTML='<span class="ok">Datos reales ✓</span>';
+}catch(e){$('#status').innerHTML='<span class="err">'+esc(e.message)+'</span>';$('#app').innerHTML='<div class="card err">No se pudo cargar: '+esc(e.message)+'</div>'}}
+$('#loadMatch').onclick=()=>loadMatch($('#matchId').value.trim());
+$('#saveToken').onclick=async()=>{const v=$('#stratzToken').value.trim();if(v)localStorage.setItem('stratzToken',v);$('#stratzToken').value='';await loadStratz();render()};
+$('#loadRecent').onclick=async()=>{const a=$('#accountId').value.trim();$('#recent').innerHTML='<div class="card">Cargando partidas…</div>';
+ try{if(!Object.keys(heroes).length){[heroes,items]=await Promise.all([j('https://api.opendota.com/api/constants/heroes'),j('https://api.opendota.com/api/constants/items')])}
+ const ms=await j(`https://api.opendota.com/api/players/${a}/recentMatches`);
+ $('#recent').innerHTML='<div class="card"><h2>Partidas recientes</h2>'+ms.slice(0,15).map(m=>`<p><button data-m="${m.match_id}">${heroName(m.hero_id)} · ${m.kills}/${m.deaths}/${m.assists} · ${((m.player_slot<128)===m.radiant_win)?'Victoria':'Derrota'} · ${new Date(m.start_time*1000).toLocaleDateString('es')}</button></p>`).join('')+'</div>';
+ document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{$('#matchId').value=b.dataset.m;$('#recent').innerHTML='';loadMatch(b.dataset.m)});
+ }catch(e){$('#recent').innerHTML='<div class="card err">'+esc(e.message)+'</div>'}};
+loadMatch($('#matchId').value);
+</script></body></html>
