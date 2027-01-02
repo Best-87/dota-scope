@@ -30,6 +30,9 @@ import Loading from '../components/common/Loading';
 import { usePlayerContext } from '../context/PlayerContext';
 import { useConstants } from '../hooks/useConstants';
 import { analyzeMatchLoss } from '../utils/matchAutopsy';
+import { useStratzMatches } from '../hooks/useStratzMatches';
+import { stratzMatchRoles } from '../utils/stratzMatchRoles';
+import { laneLabel } from '../utils/stratzSnapshot';
 import { formatDuration, formatMatchDateTime, formatTimeAgo, getGameModeName, isRadiant } from '../utils/formatting';
 import HeroIcon from '../components/common/HeroIcon';
 import {
@@ -119,13 +122,23 @@ export const MatchPage: React.FC = () => {
     return m;
   }, [heroes]);
 
+  // STRATZ en la partida abierta: posición/línea real por match_id
+  // (en vivo con tu token = los 10; snapshot = tu jugador). Sin cobertura,
+  // todo sigue con la inferencia OpenDota de siempre.
+  const stratz = useStratzMatches(accountId ?? null);
+  const stratzRoles = useMemo(() => {
+    const found = stratz.matches?.find((m) => m.matchId === matchId) ?? null;
+    return stratzMatchRoles(match?.players, found, accountId);
+  }, [stratz.matches, match?.players, matchId, accountId]);
+  const stratzSourceLabel = stratz.live ? 'STRATZ en vivo' : 'STRATZ (snapshot fechado)';
+
   const matchAutopsy = useMemo(() => {
     if (!match) return null;
     const focusP = match.players?.find((p) => accountId && p.account_id === accountId);
     const targetRad = focusP ? isRadiant(focusP.player_slot) : !match.radiant_win;
     const teamOverrides = targetRad ? roleOverrides.radiant : roleOverrides.dire;
-    return analyzeMatchLoss(match, accountId, teamOverrides);
-  }, [match, accountId, roleOverrides]);
+    return analyzeMatchLoss(match, accountId, teamOverrides, undefined, stratzRoles.overrides, stratzSourceLabel);
+  }, [match, accountId, roleOverrides, stratzRoles.overrides, stratzSourceLabel]);
 
   const hasPositionData = useMemo(() => {
     if (!match) return false;
@@ -242,6 +255,11 @@ export const MatchPage: React.FC = () => {
             ))}
           </div>
         )}
+        <p className="text-[11px] text-[#A6A09A]">
+          {stratzRoles.covered > 0
+            ? <>Posición real {stratzSourceLabel} en {stratzRoles.covered} de {stratzRoles.total} jugadores{stratzRoles.focusPosition ? <> · tú: Pos {stratzRoles.focusPosition}{stratzRoles.focusLane ? ` · línea ${laneLabel(stratzRoles.focusLane)}` : ''}</> : null}; el resto, inferencia OpenDota. Tu ajuste manual manda sobre STRATZ.</>
+            : <>Sin posición STRATZ para esta partida: roles inferidos de OpenDota como siempre. Con tu token en Más, STRATZ en vivo trae los 10.</>}
+        </p>
         {takeaways.length > 0 && (
           <ul className="space-y-1.5">
             {takeaways.map((t, i) => (
@@ -398,6 +416,8 @@ export const MatchPage: React.FC = () => {
           focusAccountId={accountId}
           onSelectTab={setActiveTab}
           roleOverrides={roleOverrides}
+          stratzRoleOverrides={stratzRoles.overrides}
+          stratzSourceLabel={stratzSourceLabel}
           onChangePlayerRole={handleChangePlayerRole}
           onResetRoles={handleResetRoles}
         />
@@ -410,6 +430,8 @@ export const MatchPage: React.FC = () => {
           onRequestParse={requestParse}
           parseRequested={parseRequested}
           roleOverrides={roleOverrides}
+          stratzRoleOverrides={stratzRoles.overrides}
+          stratzSourceLabel={stratzSourceLabel}
         />
       )}
 
@@ -430,6 +452,8 @@ export const MatchPage: React.FC = () => {
           parseElapsedSeconds={parseElapsedSeconds}
           parseJobStatus={parseJobStatus}
           roleOverrides={roleOverrides}
+          stratzRoleOverrides={stratzRoles.overrides}
+          stratzSourceLabel={stratzSourceLabel}
           onChangePlayerRole={handleChangePlayerRole}
         />
       )}
@@ -449,6 +473,8 @@ export const MatchPage: React.FC = () => {
           match={match}
           focusAccountId={accountId}
           roleOverrides={roleOverrides}
+          stratzRoleOverrides={stratzRoles.overrides}
+          stratzSourceLabel={stratzSourceLabel}
         />
       )}
     </div>
