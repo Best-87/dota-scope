@@ -13,9 +13,12 @@ import { Shield, Target, Award, Compass, Star, Info } from 'lucide-react';
 import type { RecentMatch } from '../../api/types';
 import { didWin, calculateKDA } from '../../utils/formatting';
 import { detectSoloMatchPosition, type DotaPosition } from '../../utils/positionDetector';
+import { useStratzMatches } from '../../hooks/useStratzMatches';
+import { stratzByMatchId } from '../../utils/stratzSnapshot';
 
 interface RoleAnalysisProps {
   matches: RecentMatch[];
+  accountId?: number | null;
 }
 
 type PositionKey = DotaPosition;
@@ -46,9 +49,11 @@ const POSITION_META: Record<PositionKey, { name: string; shortName: string; colo
   5: { name: 'Apoyo (Pos 5)', shortName: 'Pos 5', color: '#22c55e' },
 };
 
-export const RoleAnalysis: React.FC<RoleAnalysisProps> = ({ matches }) => {
+export const RoleAnalysis: React.FC<RoleAnalysisProps> = ({ matches, accountId }) => {
+  const stratz = useStratzMatches(accountId ?? null);
+  const stratzMap = React.useMemo(() => stratzByMatchId(stratz.matches), [stratz.matches]);
   // ── Use single source of truth for match position inference ─────────────────
-  const { roleStats, unknownCount, estimatedCount } = React.useMemo(() => {
+  const { roleStats, unknownCount, estimatedCount, stratzCovered } = React.useMemo(() => {
     const roles: Record<PositionKey, PositionData> = {
       1: { ...POSITION_META[1], games: 0, wins: 0, kills: 0, deaths: 0, assists: 0, gpm: 0, gpmGames: 0, xpm: 0, xpmGames: 0, lh: 0, lhGames: 0, estimatedGames: 0 },
       2: { ...POSITION_META[2], games: 0, wins: 0, kills: 0, deaths: 0, assists: 0, gpm: 0, gpmGames: 0, xpm: 0, xpmGames: 0, lh: 0, lhGames: 0, estimatedGames: 0 },
@@ -60,8 +65,13 @@ export const RoleAnalysis: React.FC<RoleAnalysisProps> = ({ matches }) => {
     let unknown = 0;
     let estimated = 0;
 
+    let stratzCovered = 0;
     for (const m of matches) {
-      const detected = detectSoloMatchPosition(m);
+      const real = stratzMap.get(m.match_id);
+      const detected = real?.position
+        ? { position: real.position as DotaPosition, isEstimated: false, confidence: 'high' as const }
+        : detectSoloMatchPosition(m);
+      if (real?.position) stratzCovered += 1;
       if (detected.position === null) {
         unknown += 1;
         continue;
@@ -118,8 +128,8 @@ export const RoleAnalysis: React.FC<RoleAnalysisProps> = ({ matches }) => {
       };
     });
 
-    return { roleStats: stats, unknownCount: unknown, estimatedCount: estimated };
-  }, [matches]);
+    return { roleStats: stats, unknownCount: unknown, estimatedCount: estimated, stratzCovered };
+  }, [matches, stratzMap]);
 
   // Only show positions with at least 1 game (filter empty ones in chart)
   const activeRoles = roleStats.filter((r) => r.games > 0);
@@ -138,6 +148,9 @@ export const RoleAnalysis: React.FC<RoleAnalysisProps> = ({ matches }) => {
 
   return (
     <div className="space-y-6">
+      {stratzCovered > 0 && (
+        <p className="text-[11px] text-[#A6A09A]">Posición real STRATZ {stratz.live ? 'en vivo' : '(snapshot fechado)'} en {stratzCovered} de {matches.length} partidas; el resto, inferencia OpenDota declarada.</p>
+      )}
       {(unknownCount > 0 || estimatedCount > 0) && (
         <div className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-slate-900/80 border border-slate-700/80 text-xs text-gray-300">
           <Info className="w-4 h-4 text-sky-400 flex-shrink-0 mt-0.5" />
